@@ -126,3 +126,49 @@ fn two_cases_both_violations() {
     let diags = check(sql);
     assert_eq!(diags.len(), 2);
 }
+
+#[test]
+fn message_keeps_null_apart_from_true() {
+    for (case, expected) in [
+        (
+            "CASE WHEN approved THEN TRUE ELSE FALSE END",
+            "simplified to approved IS TRUE",
+        ),
+        (
+            "CASE WHEN r.approved THEN false ELSE true END",
+            "to r.approved IS NOT TRUE",
+        ),
+        (
+            "CASE WHEN a = 1 OR b THEN TRUE ELSE FALSE END",
+            "to (a = 1 OR b) IS TRUE",
+        ),
+        (
+            "CASE WHEN a THEN 1 ELSE 0 END",
+            "if a boolean will do, use a IS TRUE",
+        ),
+    ] {
+        let diags = check(&format!("SELECT {case} FROM requests;"));
+        assert_eq!(diags.len(), 1, "{case}");
+        assert!(diags[0].message.contains(expected), "{}", diags[0].message);
+    }
+}
+
+#[test]
+fn cases_that_are_not_a_condition() {
+    for sql in [
+        "SELECT CASE a WHEN 1 THEN TRUE ELSE FALSE END FROM t",
+        "SELECT CASE WHEN a THEN TRUE ELSE TRUE END FROM t",
+        "SELECT CASE WHEN a THEN TRUE ELSE FALSE OR b END FROM t",
+        "SELECT CASE WHEN a THEN 'TRUE' ELSE 'FALSE' END FROM t",
+    ] {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn points_to_its_own_case() {
+    let sql = "SELECT 'CASE', CASE WHEN a THEN 2 ELSE 3 END -- CASE\nFROM t \
+               ORDER BY CASE WHEN CASE WHEN b THEN TRUE ELSE FALSE END THEN 1 ELSE 2 END";
+    let found: Vec<_> = check(sql).iter().map(|d| (d.line, d.col)).collect();
+    assert_eq!(found, [(2, 27)]);
+}

@@ -97,3 +97,31 @@ fn nested_case_violation() {
     let diags = check(sql);
     assert_eq!(diags.len(), 1);
 }
+
+#[test]
+fn else_has_to_be_the_tested_expression() {
+    for sql in [
+        "SELECT CASE WHEN deleted_at IS NULL THEN 'active' ELSE 'deleted' END FROM users;",
+        "SELECT CASE WHEN a IS NULL THEN b ELSE a + 1 END FROM t",
+        "SELECT CASE WHEN a IS NULL THEN b ELSE \"A\" END FROM t",
+        "SELECT CASE WHEN a IS NULL THEN 1 WHEN b THEN 2 ELSE a END FROM t",
+        "SELECT CASE WHEN a = 1 OR b IS NULL THEN 1 ELSE b END FROM t",
+        "SELECT CASE WHEN NOT a IS NULL THEN b ELSE NOT a END FROM t",
+    ] {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn whole_expressions_are_compared() {
+    let diags = check("SELECT CASE WHEN f(T.a, 1) IS NULL THEN 0 ELSE f( t.a,1 ) END FROM t");
+    assert_eq!(diags.len(), 1);
+}
+
+#[test]
+fn a_nested_case_is_reported_at_its_own_position() {
+    let sql = "SELECT CASE WHEN x THEN CASE WHEN a IS NULL THEN 0 ELSE a END ELSE 1 END FROM t";
+    let diags = check(sql);
+    assert_eq!(diags.len(), 1);
+    assert_eq!(diags[0].col, 25);
+}
