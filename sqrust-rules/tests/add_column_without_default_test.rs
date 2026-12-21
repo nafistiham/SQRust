@@ -169,3 +169,8 @@ fn each_column_is_checked_by_itself() {
     let diags = check_in("snowflake", "ALTER TABLE t ADD COLUMN a INT, b INT NOT NULL");
     assert_eq!(places(&diags), [(1, 33)]);
 }
+
+#[test]
+fn off_by_default_because_another_rule_reports_the_same() {
+    assert!(!AddColumnWithoutDefault.enabled_by_default());
+}

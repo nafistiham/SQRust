@@ -8,6 +8,12 @@ impl Rule for AddColumnWithoutDefault {
         "Lint/AddColumnWithoutDefault"
     }
 
+    /// `AlterTableAddNotNullWithoutDefault` reports the same columns, and says
+    /// what goes wrong.
+    fn enabled_by_default(&self) -> bool {
+        false
+    }
+
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
         find_unfilled_columns(ctx)
             .into_iter()
