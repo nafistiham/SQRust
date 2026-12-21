@@ -64,3 +64,38 @@ pub mod order_by_column_per_line;
 pub mod group_by_column_per_line;
 pub mod space_around_modulo;
 pub mod space_around_bitwise_operator;
+
+use sqrust_core::{line_col, FileContext};
+
+/// True if the tokens from `i` on are the given keywords in a row.
+pub(crate) fn phrase_at(ctx: &FileContext, i: usize, words: &[&str]) -> bool {
+    let tokens = ctx.tokens();
+    tokens.len() >= i + words.len()
+        && words
+            .iter()
+            .zip(&tokens[i..])
+            .all(|(word, token)| token.is_word(&ctx.source, word))
+}
+
+/// The line and column of every `clause` that has one of `earlier` before it on
+/// the same line. Both have to be in the same parentheses, so the `FROM` in
+/// `EXTRACT(YEAR FROM d)` is not taken for the clause.
+pub(crate) fn clause_after_on_same_line<'a>(
+    ctx: &'a FileContext,
+    clause: &'a [&'a str],
+    earlier: &'a [&'a [&'a str]],
+) -> impl Iterator<Item = (usize, usize)> + 'a {
+    let tokens = ctx.tokens();
+    let mut line_start = 0;
+    (0..tokens.len()).filter_map(move |i| {
+        if i > 0 && ctx.source[tokens[i - 1].start..tokens[i].start].contains('\n') {
+            line_start = i;
+        }
+        let follows_one = phrase_at(ctx, i, clause)
+            && (line_start..i).any(|j| {
+                tokens[j].depth == tokens[i].depth
+                    && earlier.iter().any(|words| phrase_at(ctx, j, words))
+            });
+        follows_one.then(|| line_col(&ctx.source, tokens[i].start))
+    })
+}
