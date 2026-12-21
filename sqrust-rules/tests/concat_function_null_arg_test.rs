@@ -108,3 +108,41 @@ fn line_col_are_nonzero() {
     assert!(diags[0].line >= 1);
     assert!(diags[0].col >= 1);
 }
+
+#[test]
+fn views_new_tables_and_inserts_are_checked() {
+    let query = "SELECT CONCAT(a, NULL) AS x FROM t";
+    for start in [
+        "",
+        "CREATE VIEW v AS ",
+        "CREATE TABLE v AS ",
+        "INSERT INTO v ",
+    ] {
+        assert_eq!(check(&format!("{start}{query}")).len(), 1, "{start}");
+    }
+}
+
+#[test]
+fn position_is_that_of_the_offending_part() {
+    let diags = check("SELECT CONCAT(a, b) AS x FROM t;\nSELECT CONCAT(a, NULL) AS x FROM t");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 8));
+}
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    ConcatFunctionNullArg.check(&ctx)
+}
+
+#[test]
+fn concat_that_skips_nulls_is_fine() {
+    for dialect in ["postgres", "postgresql", "duckdb"] {
+        assert!(check_in(dialect, "SELECT CONCAT(a, NULL) AS x FROM t").is_empty());
+    }
+    for dialect in ["mysql", "snowflake", "bigquery"] {
+        assert_eq!(
+            check_in(dialect, "SELECT CONCAT(a, NULL) AS x FROM t").len(),
+            1
+        );
+    }
+}
