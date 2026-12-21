@@ -109,3 +109,49 @@ fn bigint_matched_not_int() {
     assert_eq!(diags.len(), 1);
     assert_eq!(diags[0].message, "Data type 'bigint' should be 'BIGINT'");
 }
+
+#[test]
+fn a_column_with_the_name_of_a_type_is_fine() {
+    let queries = [
+        "SELECT payload:date::DATE AS event_date, e.end AS end_ts FROM raw_events AS e",
+        "SELECT o.date, o.time, u.text, date, time FROM o",
+        "INSERT INTO t (id, date) VALUES (1, 2)",
+        "SELECT a AS date, (SELECT b AS time) AS uuid FROM t",
+        "SELECT date(a) AS b, time - 1 AS c FROM t",
+        "CREATE TABLE t (date DATE, time TIME, PRIMARY KEY (date, time))",
+        "ALTER TABLE t ADD COLUMN date DATE",
+        "ALTER TABLE t DROP COLUMN date",
+        "CREATE TABLE t AS (SELECT date, time FROM u)",
+    ];
+    for sql in queries {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn a_type_is_reported_wherever_one_is_expected() {
+    let queries = [
+        "SELECT x::date FROM t",
+        "SELECT x::array<INT> FROM t",
+        "SELECT TRY_CAST(a AS date) AS b FROM t",
+        "SELECT CAST(a AS ARRAY<int>) AS b FROM t",
+        "SELECT date '2024-01-01' AS a",
+        "SELECT a + interval 1 DAY AS b FROM t",
+        "SELECT a - interval '1 day' AS b FROM t",
+        "CREATE TABLE IF NOT EXISTS s.t (a DATE, \"b\" date NOT NULL)",
+        "CREATE TABLE t (a INT, date date)",
+        "ALTER TABLE t ADD COLUMN IF NOT EXISTS a date",
+        "ALTER TABLE t ADD a date",
+        "ALTER TABLE t ALTER COLUMN date TYPE date",
+        "CREATE FUNCTION f(a int) RETURNS INT AS 'x'",
+        "DECLARE d date",
+    ];
+    for sql in queries {
+        assert_eq!(check(sql).len(), 1, "{sql}");
+    }
+}
+
+#[test]
+fn current_timestamp_belongs_to_the_functions_rule() {
+    assert!(check("SELECT current_timestamp() AS ts FROM t").is_empty());
+}
