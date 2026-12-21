@@ -1,4 +1,5 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
+use super::diagnostics;
+use sqrust_core::{Diagnostic, FileContext, Rule, TokenKind};
 
 pub struct BetweenReversedBounds;
 
@@ -8,127 +9,65 @@ impl Rule for BetweenReversedBounds {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        let source = &ctx.source;
-        let bytes = source.as_bytes();
-        let len = bytes.len();
-        let skip = ctx.skip_map();
-
-        let mut diags = Vec::new();
-        let mut i = 0;
-
-        while i < len {
-            if !skip.is_code(i) {
-                i += 1;
+        let tokens = ctx.tokens();
+        let mut found = Vec::new();
+        for (i, token) in tokens.iter().enumerate() {
+            let Some((low, high)) = bounds(ctx, i).filter(|(low, high)| low > high) else {
                 continue;
-            }
-
-            if let Some(after_between) = match_keyword_ci(bytes, len, skip, i, b"BETWEEN") {
-                let after_ws = skip_code_whitespace(bytes, len, skip, after_between);
-
-                if let Some((low_val, after_low)) = parse_number(bytes, len, skip, after_ws) {
-                    let after_low_ws = skip_code_whitespace(bytes, len, skip, after_low);
-
-                    if let Some(after_and) = match_keyword_ci(bytes, len, skip, after_low_ws, b"AND") {
-                        let after_and_ws = skip_code_whitespace(bytes, len, skip, after_and);
-
-                        if let Some((high_val, _)) = parse_number(bytes, len, skip, after_and_ws) {
-                            if low_val > high_val {
-                                let (line, col) = line_col(source, i);
-                                diags.push(Diagnostic {
-                                    rule: self.name(),
-                                    message: format!(
-                                        "BETWEEN bounds appear reversed ({} AND {}) — condition is always false",
-                                        low_val, high_val
-                                    ),
-                                    line,
-                                    col,
-                                });
-                            }
-                        }
-                    }
-                }
-            }
-
-            i += 1;
+            };
+            let is_negated = i > 0 && tokens[i - 1].is_word(&ctx.source, "NOT");
+            let result = if is_negated { "true" } else { "false" };
+            let message = format!(
+                "BETWEEN bounds appear reversed ({low} AND {high}) — condition is always {result}"
+            );
+            found.push((token.start, message));
         }
-
-        diags
+        diagnostics(ctx, self.name(), found)
     }
 }
 
-/// Parses a number (optionally negative) starting at `pos`.
-/// Returns `(value, end_offset)` if a number was found, else `None`.
-/// Supports integers and decimal numbers.
-fn parse_number(bytes: &[u8], len: usize, skip: &SkipMap, pos: usize) -> Option<(f64, usize)> {
-    if pos >= len || !skip.is_code(pos) {
+/// The bounds of the BETWEEN at token `i`, if both are plain numbers.
+fn bounds(ctx: &FileContext, i: usize) -> Option<(f64, f64)> {
+    let tokens = ctx.tokens();
+    if !tokens[i].is_word(&ctx.source, "BETWEEN") {
         return None;
     }
-
-    let mut p = pos;
-    let negative = bytes[p] == b'-';
-    if negative {
-        p += 1;
-        // After '-', must have whitespace-skip then a digit.
-        p = skip_code_whitespace(bytes, len, skip, p);
-    }
-
-    if p >= len || !skip.is_code(p) || !bytes[p].is_ascii_digit() {
+    let (low, and) = signed_number(ctx, i + 1)?;
+    if !tokens.get(and)?.is_word(&ctx.source, "AND") {
         return None;
     }
-
-    let start = p;
-    while p < len && skip.is_code(p) && bytes[p].is_ascii_digit() {
-        p += 1;
-    }
-
-    // Optional decimal part.
-    if p < len && skip.is_code(p) && bytes[p] == b'.' {
-        p += 1;
-        while p < len && skip.is_code(p) && bytes[p].is_ascii_digit() {
-            p += 1;
-        }
-    }
-
-    // Word boundary: must not be followed by alphanumeric or '_'.
-    if p < len && skip.is_code(p) && (bytes[p].is_ascii_alphanumeric() || bytes[p] == b'_') {
-        return None;
-    }
-
-    let num_str = std::str::from_utf8(&bytes[start..p]).ok()?;
-    let value: f64 = num_str.parse().ok()?;
-    let value = if negative { -value } else { value };
-
-    Some((value, p))
+    let (high, after) = signed_number(ctx, and + 1)?;
+    // In `2 * 60` the number is only the start of the bound.
+    let goes_on = tokens.get(after).is_some_and(|token| {
+        token.kind == TokenKind::Symbol && !"),;]".contains(token.text(&ctx.source))
+    });
+    (!goes_on).then_some((low, high))
 }
 
-fn match_keyword_ci(bytes: &[u8], len: usize, skip: &SkipMap, pos: usize, keyword: &[u8]) -> Option<usize> {
-    let kw_len = keyword.len();
-    if pos + kw_len > len {
-        return None;
-    }
-    for k in 0..kw_len {
-        let b = pos + k;
-        if !skip.is_code(b) {
-            return None;
-        }
-        if bytes[b].to_ascii_uppercase() != keyword[k] {
-            return None;
-        }
-    }
-    let end = pos + kw_len;
-    if end < len && skip.is_code(end) && (bytes[end].is_ascii_alphanumeric() || bytes[end] == b'_') {
-        return None;
-    }
-    Some(end)
+fn signed_number(ctx: &FileContext, i: usize) -> Option<(f64, usize)> {
+    let is_negative = ctx.tokens().get(i)?.is_symbol(&ctx.source, '-');
+    let (number, end) = number_at(ctx, i + usize::from(is_negative))?;
+    let number: f64 = number.parse().ok()?;
+    Some((if is_negative { -number } else { number }, end))
 }
 
-fn skip_code_whitespace(bytes: &[u8], len: usize, skip: &SkipMap, mut pos: usize) -> usize {
-    while pos < len && (bytes[pos] == b' ' || bytes[pos] == b'\t' || bytes[pos] == b'\n' || bytes[pos] == b'\r') {
-        pos += 1;
+/// The number that starts at token `i`, as written, and the token after it.
+/// The parts of `1.5` are separate tokens.
+pub(super) fn number_at(ctx: &FileContext, i: usize) -> Option<(&str, usize)> {
+    let tokens = ctx.tokens();
+    let start = tokens.get(i)?.start;
+    let mut end = i;
+    while let Some(token) = tokens.get(end) {
+        let continues = end == i || token.start == tokens[end - 1].end;
+        let is_part = token.kind == TokenKind::Word || token.is_symbol(&ctx.source, '.');
+        if !continues || !is_part {
+            break;
+        }
+        end += 1;
     }
-    // Also skip past any non-code bytes (inside comments/strings that start mid-whitespace).
-    while pos < len && !skip.is_code(pos) {
-        pos += 1;
-    }
-    pos
+    let text = &ctx.source[start..tokens[end.max(i + 1) - 1].end];
+    let is_number = text.contains(|c: char| c.is_ascii_digit())
+        && !text.starts_with(|c: char| c.is_alphabetic() || c == '_')
+        && text.parse::<f64>().is_ok();
+    is_number.then_some((text, end))
 }

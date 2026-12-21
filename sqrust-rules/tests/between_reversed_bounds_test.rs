@@ -100,3 +100,25 @@ fn empty_file_no_violation() {
     let diags = check("");
     assert!(diags.is_empty());
 }
+
+#[test]
+fn a_calculated_bound_is_not_compared() {
+    let queries = [
+        "SELECT a FROM t WHERE a BETWEEN 60 AND 2 * 60",
+        "SELECT a FROM t WHERE a BETWEEN 7 * 9 AND 60",
+        "SELECT a FROM t WHERE a BETWEEN 5 AND 1::int + 9",
+        "SELECT a FROM t WHERE a BETWEEN 5 AND 1e3",
+        "SELECT SUM(a) OVER (ORDER BY b ROWS BETWEEN 6 PRECEDING AND 1 FOLLOWING) FROM t",
+    ];
+    for sql in queries {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn message_says_what_the_result_is() {
+    let diags = check("SELECT a FROM t WHERE a NOT BETWEEN 50 AND 10 OR (a BETWEEN 5 AND -1)");
+    assert_eq!(diags.len(), 2);
+    assert!(diags[0].message.ends_with("always true"));
+    assert!(diags[1].message.ends_with("always false"));
+}
