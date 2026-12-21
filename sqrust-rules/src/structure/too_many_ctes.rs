@@ -1,5 +1,6 @@
-use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
-use sqlparser::ast::{Statement};
+use super::start_of;
+use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqlparser::ast::Statement;
 
 pub struct TooManyCtes {
     /// Maximum number of CTEs allowed per query. Queries with more CTEs than
@@ -30,7 +31,8 @@ impl Rule for TooManyCtes {
                 if let Some(with) = &query.with {
                     let n = with.cte_tables.len();
                     if n > self.max_ctes {
-                        let (line, col) = find_keyword_pos(ctx.sql(), ctx.skip_map(), "WITH");
+                        let first_extra = &with.cte_tables[self.max_ctes].alias.name;
+                        let (line, col) = start_of(first_extra.span).unwrap_or((1, 1));
                         diags.push(Diagnostic {
                             rule: self.name(),
                             message: format!(
@@ -48,52 +50,4 @@ impl Rule for TooManyCtes {
 
         diags
     }
-}
-
-// ── keyword position helper ───────────────────────────────────────────────────
-
-/// Find the first occurrence of a keyword (case-insensitive, word-boundary,
-/// outside strings/comments) in `source`. Returns a 1-indexed (line, col)
-/// pair. Falls back to (1, 1) if not found.
-fn find_keyword_pos(source: &str, skip_map: &SkipMap, keyword: &str) -> (usize, usize) {
-    let bytes = source.as_bytes();
-    let len = bytes.len();
-    let kw_upper: Vec<u8> = keyword.bytes().map(|b| b.to_ascii_uppercase()).collect();
-    let kw_len = kw_upper.len();
-
-    let mut i = 0;
-    while i + kw_len <= len {
-        if !skip_map.is_code(i) {
-            i += 1;
-            continue;
-        }
-
-        // Word boundary before.
-        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
-        if !before_ok {
-            i += 1;
-            continue;
-        }
-
-        // Case-insensitive match.
-        let matches = bytes[i..i + kw_len]
-            .iter()
-            .zip(kw_upper.iter())
-            .all(|(a, b)| a.eq_ignore_ascii_case(b));
-
-        if matches {
-            // Word boundary after.
-            let after = i + kw_len;
-            let after_ok = after >= len || !is_word_byte(bytes[after]);
-            let all_code = (i..i + kw_len).all(|k| skip_map.is_code(k));
-
-            if after_ok && all_code {
-                return line_col(source, i);
-            }
-        }
-
-        i += 1;
-    }
-
-    (1, 1)
 }

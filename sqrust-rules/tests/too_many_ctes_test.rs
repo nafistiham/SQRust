@@ -141,3 +141,11 @@ fn ten_ctes_default_max_one_violation() {
     let diags = check(&make_ctes(10));
     assert_eq!(diags.len(), 1);
 }
+
+#[test]
+fn position_is_the_first_cte_over_the_limit() {
+    let sql = "SELECT 'WITH';\nWITH a AS (SELECT 1), b AS (SELECT 2), c AS (SELECT 3), d AS (SELECT 4), e AS (SELECT 5),\n  \"six th\" AS (SELECT 6), g AS (SELECT 7) SELECT * FROM a";
+    let diags = check(sql);
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (3, 3));
+}
