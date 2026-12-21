@@ -17,21 +17,21 @@ fn rule_name_is_correct() {
 #[test]
 fn end_not_on_new_line_violation() {
     // END appears on the same line as ELSE content.
-    let sql = "SELECT\nCASE WHEN x=1 THEN 'a' ELSE 'b' END\nFROM t";
+    let sql = "SELECT\nCASE WHEN x=1 THEN 'a'\nELSE 'b' END\nFROM t";
     let diags = CaseEndNewLine.check(&ctx(sql));
     assert!(!diags.is_empty(), "expected violation when END is not on its own line");
 }
 
 #[test]
 fn end_immediately_after_then_violation() {
-    let sql = "SELECT\nCASE WHEN x > 0 THEN 'val' END\nFROM t";
+    let sql = "SELECT\nCASE\nWHEN x > 0 THEN 'val' END\nFROM t";
     let diags = CaseEndNewLine.check(&ctx(sql));
     assert!(!diags.is_empty(), "expected violation: THEN 'val' END on same line");
 }
 
 #[test]
 fn else_null_end_violation() {
-    let sql = "SELECT\nCASE WHEN x IS NULL THEN 0 ELSE NULL END\nFROM t";
+    let sql = "SELECT\nCASE WHEN x IS NULL THEN 0\nELSE NULL END\nFROM t";
     let diags = CaseEndNewLine.check(&ctx(sql));
     assert!(!diags.is_empty(), "expected violation: ELSE NULL END on same line");
 }
@@ -41,8 +41,8 @@ fn multiple_case_expressions_violations() {
     // Two CASE expressions each with END on the same line as their content.
     let sql = concat!(
         "SELECT\n",
-        "  CASE WHEN a = 1 THEN 'x' ELSE 'y' END,\n",
-        "  CASE WHEN b = 2 THEN 'p' ELSE 'q' END\n",
+        "  CASE WHEN a = 1 THEN 'x'\n  ELSE 'y' END,\n",
+        "  CASE WHEN b = 2 THEN 'p'\n  ELSE 'q' END\n",
         "FROM t"
     );
     let diags = CaseEndNewLine.check(&ctx(sql));
@@ -141,4 +141,26 @@ fn end_at_line_start_no_violation() {
 fn empty_file_no_violation() {
     let diags = CaseEndNewLine.check(&ctx(""));
     assert!(diags.is_empty());
+}
+
+#[test]
+fn case_on_one_line_no_violation() {
+    let sql = "SELECT\n  CASE WHEN total > 0 THEN 'paid' ELSE 'free' END AS plan\nFROM users;\n";
+    assert!(CaseEndNewLine.check(&ctx(sql)).is_empty());
+}
+
+#[test]
+fn each_nested_case_is_judged_on_its_own() {
+    let sql = "SELECT\n  CASE\n    WHEN a THEN CASE WHEN b THEN 1 END\n    ELSE 2 END AS c\nFROM t";
+    let diags = CaseEndNewLine.check(&ctx(sql));
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (4, 12));
+}
+
+#[test]
+fn end_of_a_block_is_not_the_end_of_a_case() {
+    let sql = "BEGIN\n  SELECT CASE WHEN a THEN 1 END; END;\n";
+    assert!(CaseEndNewLine.check(&ctx(sql)).is_empty());
+    let sql = "CASE\n  WHEN a THEN SELECT 1;\nEND CASE; SELECT\n  1 AS end";
+    assert!(CaseEndNewLine.check(&ctx(sql)).is_empty());
 }
