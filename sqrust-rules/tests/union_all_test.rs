@@ -93,3 +93,25 @@ fn violation_line_col_is_at_union_keyword() {
     // "SELECT a FROM t " is 16 chars, so UNION starts at col 17
     assert_eq!(diags[0].col, 17);
 }
+
+// ── by dialect ───────────────────────────────────────────────────────────────
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    assert!(ctx.parse_errors.is_empty(), "{:?}", ctx.parse_errors);
+    UnionAll.check(&ctx)
+}
+
+#[test]
+fn comment_before_the_quantifier_no_violation() {
+    let sql = "SELECT id FROM a UNION /* preserve duplicates */ ALL SELECT id FROM b;";
+    assert!(check_in("postgres", sql).is_empty());
+    assert!(check("SELECT 1 UNION -- rows\n /* keep */ ALL SELECT 2").is_empty());
+    assert!(check("SELECT 1 UNION /* unique */ DISTINCT SELECT 2").is_empty());
+}
+
+#[test]
+fn quantifier_in_a_comment_or_name_violation() {
+    assert_eq!(check("SELECT 1 UNION /* ALL */ SELECT 2").len(), 1);
+    assert_eq!(check("SELECT 1 UNION (SELECT \"ALL\" FROM t)").len(), 1);
+}
