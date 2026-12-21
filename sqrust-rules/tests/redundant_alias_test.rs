@@ -115,3 +115,24 @@ fn message_format_is_correct() {
         "Column alias 'foo' is identical to the column name — alias is redundant"
     );
 }
+
+#[test]
+fn quotes_can_change_the_name() {
+    for sql in [
+        "SELECT customer_id AS \"CUSTOMER_ID\" FROM customers;",
+        "SELECT \"Id\" AS id FROM t",
+        "SELECT \"Id\" AS \"ID\" FROM t",
+    ] {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+    assert_eq!(check("SELECT t.\"Id\" AS \"Id\" FROM t").len(), 1);
+}
+
+#[test]
+fn points_to_the_alias() {
+    let found: Vec<_> = check("SELECT a AS b, 'as c',\n  c   AS c, d d FROM t")
+        .iter()
+        .map(|d| (d.line, d.col))
+        .collect();
+    assert_eq!(found, [(2, 10), (2, 15)]);
+}
