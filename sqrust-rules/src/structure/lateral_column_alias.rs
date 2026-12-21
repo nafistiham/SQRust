@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 
-use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
+use super::{any_expr, start_of};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 use sqlparser::ast::{
     Expr, GroupByExpr, Ident, Query, Select, SelectItem, SetExpr, Statement, TableFactor,
 };
@@ -21,7 +22,7 @@ impl Rule for LateralColumnAlias {
 
         for stmt in &ctx.statements {
             if let Statement::Query(query) = stmt {
-                check_query(query, self.name(), ctx, &mut diags);
+                check_query(query, self.name(), &mut diags);
             }
         }
 
@@ -34,34 +35,32 @@ impl Rule for LateralColumnAlias {
 fn check_query(
     query: &Query,
     rule: &'static str,
-    ctx: &FileContext,
     diags: &mut Vec<Diagnostic>,
 ) {
     if let Some(with) = &query.with {
         for cte in &with.cte_tables {
-            check_query(&cte.query, rule, ctx, diags);
+            check_query(&cte.query, rule, diags);
         }
     }
 
-    check_set_expr(&query.body, rule, ctx, diags);
+    check_set_expr(&query.body, rule, diags);
 }
 
 fn check_set_expr(
     expr: &SetExpr,
     rule: &'static str,
-    ctx: &FileContext,
     diags: &mut Vec<Diagnostic>,
 ) {
     match expr {
         SetExpr::Select(sel) => {
-            check_select(sel, rule, ctx, diags);
+            check_select(sel, rule, diags);
         }
         SetExpr::Query(inner) => {
-            check_query(inner, rule, ctx, diags);
+            check_query(inner, rule, diags);
         }
         SetExpr::SetOperation { left, right, .. } => {
-            check_set_expr(left, rule, ctx, diags);
-            check_set_expr(right, rule, ctx, diags);
+            check_set_expr(left, rule, diags);
+            check_set_expr(right, rule, diags);
         }
         _ => {}
     }
@@ -70,60 +69,59 @@ fn check_set_expr(
 fn check_select(
     sel: &Select,
     rule: &'static str,
-    ctx: &FileContext,
     diags: &mut Vec<Diagnostic>,
 ) {
-    // Collect all aliases defined in the SELECT projection.
+    // Collect all aliases defined in the SELECT projection. The status in
+    // `SELECT UPPER(status) AS status ... WHERE status = 'x'` is the column.
     let aliases: HashSet<String> = sel
         .projection
         .iter()
         .filter_map(|item| {
-            if let SelectItem::ExprWithAlias { alias, .. } = item {
-                Some(alias.value.to_ascii_lowercase())
-            } else {
-                None
-            }
+            let SelectItem::ExprWithAlias { expr, alias } = item else {
+                return None;
+            };
+            let hides_column = any_expr(expr, &|e| is_column(e, &alias.value));
+            (!hides_column).then(|| alias.value.to_ascii_lowercase())
         })
         .collect();
 
     if aliases.is_empty() {
         // No aliases — nothing can be a lateral alias reference.
         // Still recurse into subqueries in FROM.
-        recurse_from(sel, rule, ctx, diags);
+        recurse_from(sel, rule, diags);
         return;
     }
 
     // Check WHERE clause.
     if let Some(selection) = &sel.selection {
-        collect_lateral_alias_refs(selection, &aliases, rule, ctx, diags);
+        collect_lateral_alias_refs(selection, &aliases, rule, diags);
     }
 
     // Check GROUP BY expressions.
     if let GroupByExpr::Expressions(exprs, _) = &sel.group_by {
         for expr in exprs {
-            collect_lateral_alias_refs(expr, &aliases, rule, ctx, diags);
+            collect_lateral_alias_refs(expr, &aliases, rule, diags);
         }
     }
 
     // Check HAVING clause.
     if let Some(having) = &sel.having {
-        collect_lateral_alias_refs(having, &aliases, rule, ctx, diags);
+        collect_lateral_alias_refs(having, &aliases, rule, diags);
     }
 
     // Recurse into subqueries in the FROM clause.
-    recurse_from(sel, rule, ctx, diags);
+    recurse_from(sel, rule, diags);
 }
 
 fn recurse_from(
     sel: &Select,
     rule: &'static str,
-    ctx: &FileContext,
     diags: &mut Vec<Diagnostic>,
 ) {
     for twj in &sel.from {
-        recurse_table_factor(&twj.relation, rule, ctx, diags);
+        recurse_table_factor(&twj.relation, rule, diags);
         for join in &twj.joins {
-            recurse_table_factor(&join.relation, rule, ctx, diags);
+            recurse_table_factor(&join.relation, rule, diags);
         }
     }
 }
@@ -131,12 +129,21 @@ fn recurse_from(
 fn recurse_table_factor(
     tf: &TableFactor,
     rule: &'static str,
-    ctx: &FileContext,
     diags: &mut Vec<Diagnostic>,
 ) {
     if let TableFactor::Derived { subquery, .. } = tf {
-        check_query(subquery, rule, ctx, diags);
+        check_query(subquery, rule, diags);
     }
+}
+
+/// True for the column `name`, with or without a table before it.
+fn is_column(expr: &Expr, name: &str) -> bool {
+    let column = match expr {
+        Expr::Identifier(column) => Some(column),
+        Expr::CompoundIdentifier(parts) => parts.last(),
+        _ => None,
+    };
+    column.is_some_and(|column| column.value.eq_ignore_ascii_case(name))
 }
 
 // ── Lateral alias detection ───────────────────────────────────────────────────
@@ -147,37 +154,36 @@ fn collect_lateral_alias_refs(
     expr: &Expr,
     aliases: &HashSet<String>,
     rule: &'static str,
-    ctx: &FileContext,
     diags: &mut Vec<Diagnostic>,
 ) {
     match expr {
         Expr::Identifier(ident) => {
-            check_ident(ident, aliases, rule, ctx, diags);
+            check_ident(ident, aliases, rule, diags);
         }
         Expr::BinaryOp { left, right, .. } => {
-            collect_lateral_alias_refs(left, aliases, rule, ctx, diags);
-            collect_lateral_alias_refs(right, aliases, rule, ctx, diags);
+            collect_lateral_alias_refs(left, aliases, rule, diags);
+            collect_lateral_alias_refs(right, aliases, rule, diags);
         }
         Expr::UnaryOp { expr: inner, .. } => {
-            collect_lateral_alias_refs(inner, aliases, rule, ctx, diags);
+            collect_lateral_alias_refs(inner, aliases, rule, diags);
         }
         Expr::Nested(inner) => {
-            collect_lateral_alias_refs(inner, aliases, rule, ctx, diags);
+            collect_lateral_alias_refs(inner, aliases, rule, diags);
         }
         Expr::IsNull(inner) | Expr::IsNotNull(inner) => {
-            collect_lateral_alias_refs(inner, aliases, rule, ctx, diags);
+            collect_lateral_alias_refs(inner, aliases, rule, diags);
         }
         Expr::Between {
             expr: e, low, high, ..
         } => {
-            collect_lateral_alias_refs(e, aliases, rule, ctx, diags);
-            collect_lateral_alias_refs(low, aliases, rule, ctx, diags);
-            collect_lateral_alias_refs(high, aliases, rule, ctx, diags);
+            collect_lateral_alias_refs(e, aliases, rule, diags);
+            collect_lateral_alias_refs(low, aliases, rule, diags);
+            collect_lateral_alias_refs(high, aliases, rule, diags);
         }
         Expr::InList { expr: e, list, .. } => {
-            collect_lateral_alias_refs(e, aliases, rule, ctx, diags);
+            collect_lateral_alias_refs(e, aliases, rule, diags);
             for item in list {
-                collect_lateral_alias_refs(item, aliases, rule, ctx, diags);
+                collect_lateral_alias_refs(item, aliases, rule, diags);
             }
         }
         Expr::Case {
@@ -187,16 +193,16 @@ fn collect_lateral_alias_refs(
             else_result,
         } => {
             if let Some(op) = operand {
-                collect_lateral_alias_refs(op, aliases, rule, ctx, diags);
+                collect_lateral_alias_refs(op, aliases, rule, diags);
             }
             for cond in conditions {
-                collect_lateral_alias_refs(cond, aliases, rule, ctx, diags);
+                collect_lateral_alias_refs(cond, aliases, rule, diags);
             }
             for res in results {
-                collect_lateral_alias_refs(res, aliases, rule, ctx, diags);
+                collect_lateral_alias_refs(res, aliases, rule, diags);
             }
             if let Some(else_e) = else_result {
-                collect_lateral_alias_refs(else_e, aliases, rule, ctx, diags);
+                collect_lateral_alias_refs(else_e, aliases, rule, diags);
             }
         }
         Expr::Function(func) => {
@@ -208,7 +214,7 @@ fn collect_lateral_alias_refs(
                         | sqlparser::ast::FunctionArg::Unnamed(arg) => arg,
                     };
                     if let sqlparser::ast::FunctionArgExpr::Expr(e) = fae {
-                        collect_lateral_alias_refs(e, aliases, rule, ctx, diags);
+                        collect_lateral_alias_refs(e, aliases, rule, diags);
                     }
                 }
             }
@@ -222,7 +228,6 @@ fn check_ident(
     ident: &Ident,
     aliases: &HashSet<String>,
     rule: &'static str,
-    ctx: &FileContext,
     diags: &mut Vec<Diagnostic>,
 ) {
     // Only flag unquoted identifiers (quote_style is None).
@@ -235,8 +240,7 @@ fn check_ident(
         return;
     }
 
-    let offset = find_identifier_offset(ctx.sql(), ctx.skip_map(), &ident.value);
-    let (line, col) = line_col(ctx.sql(), offset);
+    let (line, col) = start_of(ident.span).unwrap_or((1, 1));
 
     diags.push(Diagnostic {
         rule,
@@ -247,50 +251,4 @@ fn check_ident(
         line,
         col,
     });
-}
-
-// ── Source-text helpers ───────────────────────────────────────────────────────
-
-/// Finds the byte offset of the first whole-word, case-insensitive occurrence
-/// of `name` in `source`, skipping positions inside strings/comments.
-/// Returns 0 if not found.
-fn find_identifier_offset(source: &str, skip_map: &SkipMap, name: &str) -> usize {
-    let bytes = source.as_bytes();
-    let name_bytes: Vec<u8> = name.bytes().map(|b| b.to_ascii_lowercase()).collect();
-    let name_len = name_bytes.len();
-    let src_len = bytes.len();
-
-    let mut i = 0usize;
-
-    while i + name_len <= src_len {
-        if !skip_map.is_code(i) {
-            i += 1;
-            continue;
-        }
-
-        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
-        if !before_ok {
-            i += 1;
-            continue;
-        }
-
-        let matches = bytes[i..i + name_len]
-            .iter()
-            .zip(name_bytes.iter())
-            .all(|(&a, &b)| a.to_ascii_lowercase() == b);
-
-        if matches {
-            let after = i + name_len;
-            let after_ok = after >= src_len || !is_word_byte(bytes[after]);
-            let all_code = (i..i + name_len).all(|k| skip_map.is_code(k));
-
-            if after_ok && all_code {
-                return i;
-            }
-        }
-
-        i += 1;
-    }
-
-    0
 }

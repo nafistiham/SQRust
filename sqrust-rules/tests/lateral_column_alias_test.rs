@@ -97,3 +97,32 @@ fn message_contains_alias_name() {
     let msg = &diags[0].message;
     assert!(msg.contains("doubled"));
 }
+
+// ── by dialect ───────────────────────────────────────────────────────────────
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    assert!(ctx.parse_errors.is_empty(), "{:?}", ctx.parse_errors);
+    LateralColumnAlias.check(&ctx)
+}
+
+#[test]
+fn alias_that_repeats_a_column_name_no_violation() {
+    let sql = "SELECT status AS status FROM orders WHERE status = 'open';";
+    assert!(check_in("postgres", sql).is_empty());
+    for sql in [
+        "SELECT o.status AS status FROM orders o WHERE status = 'open'",
+        "SELECT Status AS status FROM orders WHERE status = 'open'",
+        "SELECT COALESCE(amount, 0) AS amount FROM orders WHERE amount > 0",
+        "SELECT CAST(TRIM(o.day) AS DATE) AS day FROM orders o WHERE day LIKE '2024%'",
+    ] {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn position_is_where_the_alias_is_used() {
+    let diags = check("SELECT a * 2 AS doubled\nFROM t\nWHERE doubled > 10");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (3, 7));
+}
