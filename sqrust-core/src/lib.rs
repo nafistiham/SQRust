@@ -40,6 +40,7 @@ pub struct FileContext {
     /// `source` with its Jinja tags replaced, if it has any.
     sql: Option<jinja::Parsed>,
     tokens: OnceLock<Vec<Token>>,
+    line_starts: OnceLock<Vec<usize>>,
 }
 
 impl FileContext {
@@ -67,6 +68,7 @@ impl FileContext {
             skip_map,
             sql,
             tokens: OnceLock::new(),
+            line_starts: OnceLock::new(),
         }
     }
 
@@ -78,6 +80,31 @@ impl FileContext {
     /// `source` the name of a `{{ ref('orders') }}` doesn't occur.
     pub fn sql(&self) -> &str {
         self.sql.as_ref().map_or(&self.source, |parsed| &parsed.sql)
+    }
+
+    /// True if the user selected one of these dialects. `postgresql` counts as
+    /// `postgres`.
+    pub fn is_dialect(&self, names: &[&str]) -> bool {
+        match self.dialect.as_deref() {
+            Some("postgresql") => names.contains(&"postgres"),
+            Some(dialect) => names.contains(&dialect),
+            None => false,
+        }
+    }
+
+    /// The 1-indexed line and column of an offset, counting characters. Unlike
+    /// the function `line_col`, it doesn't read the file from the start again,
+    /// which matters for a file with thousands of reports.
+    pub fn line_col(&self, offset: usize) -> (usize, usize) {
+        let starts = self.line_starts.get_or_init(|| {
+            let newlines = self.source.match_indices('\n').map(|(i, _)| i + 1);
+            std::iter::once(0).chain(newlines).collect()
+        });
+        let offset = offset.min(self.source.len());
+        let line = starts.partition_point(|&start| start <= offset);
+        let line_start = starts[line - 1];
+        let (_, col) = line_col(&self.source[line_start..], offset - line_start);
+        (line, col)
     }
 
     /// True if the position is inside a Jinja tag. What the syntax tree says
@@ -227,6 +254,25 @@ mod tests {
         let ctx = FileContext::from_source("", "t.sql");
         assert!(ctx.statements.is_empty());
         assert!(ctx.parse_errors.is_empty());
+    }
+
+    #[test]
+    fn line_col_agrees_with_the_function() {
+        let source = "SELECT 'é'\n\r\n  x 数\n";
+        let ctx = FileContext::from_source(source, "t.sql");
+        for offset in 0..source.len() + 2 {
+            assert_eq!(ctx.line_col(offset), line_col(source, offset), "{offset}");
+        }
+        assert_eq!(FileContext::from_source("", "t.sql").line_col(0), (1, 1));
+    }
+
+    #[test]
+    fn postgresql_is_another_name_for_postgres() {
+        let is_postgres = |dialect| {
+            FileContext::from_source_with_dialect("", "t.sql", dialect).is_dialect(&["postgres"])
+        };
+        assert!(is_postgres(Some("postgres")) && is_postgres(Some("postgresql")));
+        assert!(!is_postgres(Some("mysql")) && !is_postgres(None));
     }
 
     #[test]
