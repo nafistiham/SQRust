@@ -1,6 +1,16 @@
-use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
+use super::{diagnostics, is_dialect};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct CastWithoutLength;
+
+/// Each type, with the dialects where it has no limit unless one is given.
+/// Elsewhere a missing length can mean 1, 30 or 255 characters, or an error.
+const TYPES: &[(&str, &[&str])] = &[
+    ("VARCHAR", &["duckdb", "postgres", "snowflake"]),
+    ("NVARCHAR", &["duckdb", "postgres", "snowflake"]),
+    ("CHAR", &["duckdb", "mysql"]),
+    ("NCHAR", &["duckdb", "mysql"]),
+];
 
 impl Rule for CastWithoutLength {
     fn name(&self) -> &'static str {
@@ -8,148 +18,25 @@ impl Rule for CastWithoutLength {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        find_violations(&ctx.source, ctx.skip_map(), self.name())
-    }
-}
-
-// ── source-level scan ─────────────────────────────────────────────────────────
-
-/// Type names to detect (paired with their display name for the message).
-const TYPES: &[&str] = &["NVARCHAR", "NCHAR", "VARCHAR", "CHAR"];
-
-fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec<Diagnostic> {
-    let bytes = source.as_bytes();
-    let len = bytes.len();
-
-    if len == 0 {
-        return Vec::new();
-    }
-
-    let mut diags = Vec::new();
-
-    // Pattern: `AS <TYPE>)` where <TYPE> is not followed by `(`.
-    // We look for `AS ` (with optional spaces), then the type keyword, then `)`.
-    let as_kw = b"AS";
-    let as_len = as_kw.len();
-
-    let mut i = 0;
-    while i + as_len <= len {
-        // Skip positions inside string literals or comments.
-        if skip.is_skipped(i) {
-            i += 1;
-            continue;
-        }
-
-        // Check word boundary before `AS`.
-        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
-        if !before_ok {
-            i += 1;
-            continue;
-        }
-
-        // Case-insensitive match of `AS`.
-        if !bytes[i..i + as_len].eq_ignore_ascii_case(as_kw) {
-            i += 1;
-            continue;
-        }
-
-        // Ensure none of `AS` bytes are in string/comment.
-        let all_code = (0..as_len).all(|k| !skip.is_skipped(i + k));
-        if !all_code {
-            i += 1;
-            continue;
-        }
-
-        let as_end = i + as_len;
-
-        // Word boundary after `AS`.
-        let after_as_ok = as_end >= len || !is_word_byte(bytes[as_end]);
-        if !after_as_ok {
-            i += 1;
-            continue;
-        }
-
-        // Skip whitespace after `AS`.
-        let mut j = as_end;
-        while j < len && (bytes[j] == b' ' || bytes[j] == b'\t') {
-            j += 1;
-        }
-
-        // Try to match one of our type keywords.
-        if let Some(type_name) = match_type_keyword(bytes, len, j, skip) {
-            let type_end = j + type_name.len();
-
-            // Skip any whitespace between the type name and the next non-space char.
-            let mut k = type_end;
-            while k < len && (bytes[k] == b' ' || bytes[k] == b'\t') {
-                k += 1;
-            }
-
-            // If the next real character is `(`, the type has a length — not a violation.
-            if k < len && bytes[k] == b'(' {
-                i += 1;
+        let tokens = ctx.tokens();
+        let mut found = Vec::new();
+        for (i, token) in tokens.iter().enumerate().skip(1) {
+            let is_type = |(name, _): &&(&str, _)| token.is_word(&ctx.source, name);
+            let Some((name, unlimited_in)) = TYPES.iter().find(is_type) else {
                 continue;
-            }
-
-            // If the next real character is `)`, it is `CAST(... AS TYPE)` — violation.
-            if k < len && bytes[k] == b')' {
-                let (line, col) = line_col(source, i);
-                diags.push(Diagnostic {
-                    rule: rule_name,
-                    message: format!(
-                        "CAST to {type_name} without length is implementation-defined; \
-                         use {type_name}(N) with an explicit length",
-                        type_name = type_name,
-                    ),
-                    line,
-                    col,
-                });
-                i = k + 1;
-                continue;
+            };
+            let is_cast = tokens[i - 1].is_word(&ctx.source, "AS")
+                && tokens
+                    .get(i + 1)
+                    .is_some_and(|next| next.is_symbol(&ctx.source, ')'));
+            if is_cast && !is_dialect(ctx, unlimited_in) {
+                let message = format!(
+                    "CAST to {name} without length is implementation-defined; \
+                     use {name}(N) with an explicit length"
+                );
+                found.push((tokens[i - 1].start, message));
             }
         }
-
-        i += 1;
+        diagnostics(ctx, self.name(), found)
     }
-
-    diags
 }
-
-/// Attempts to match one of the tracked type keywords at position `pos`.
-/// Returns `Some(&str)` with the canonical (uppercase) type name on success,
-/// `None` otherwise.
-fn match_type_keyword(
-    bytes: &[u8],
-    len: usize,
-    pos: usize,
-    skip: &SkipMap,
-) -> Option<&'static str> {
-    for &type_name in TYPES {
-        let kw = type_name.as_bytes();
-        let kw_len = kw.len();
-        if pos + kw_len > len {
-            continue;
-        }
-        // Case-insensitive match.
-        if !bytes[pos..pos + kw_len].eq_ignore_ascii_case(kw) {
-            continue;
-        }
-        // Ensure none of these bytes are inside string/comment.
-        let all_code = (0..kw_len).all(|k| !skip.is_skipped(pos + k));
-        if !all_code {
-            continue;
-        }
-        // Word boundary after the type keyword.
-        let after = pos + kw_len;
-        let after_ok = after >= len || !is_word_byte(bytes[after]);
-        if !after_ok {
-            continue;
-        }
-        return Some(type_name);
-    }
-    None
-}
-
-// ── skip set (string literals and line comments) ──────────────────────────────
-
-// ── helpers ───────────────────────────────────────────────────────────────────

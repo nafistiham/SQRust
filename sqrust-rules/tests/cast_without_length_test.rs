@@ -145,3 +145,38 @@ fn varchar_inside_line_comment_no_violation() {
     let diags = check("SELECT col FROM t -- CAST(col AS VARCHAR)");
     assert!(diags.is_empty());
 }
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    CastWithoutLength.check(&ctx)
+}
+
+#[test]
+fn a_type_without_limit_needs_no_length() {
+    for dialect in ["duckdb", "postgres", "snowflake"] {
+        assert!(
+            check_in(dialect, "SELECT CAST(id AS VARCHAR) AS id_text FROM orders").is_empty(),
+            "{dialect}"
+        );
+    }
+    assert!(check_in("mysql", "SELECT CAST(id AS CHAR) AS id_text FROM orders").is_empty());
+    assert_eq!(
+        check_in("mysql", "SELECT CAST(id AS VARCHAR) AS id_text FROM orders").len(),
+        1
+    );
+    assert_eq!(
+        check_in(
+            "postgres",
+            "SELECT CAST(id AS CHAR) AS first_letter FROM orders"
+        )
+        .len(),
+        1
+    );
+}
+
+#[test]
+fn comments_and_line_breaks_are_allowed() {
+    let diags = check("SELECT CAST(a\n  AS /* x */ VARCHAR\n) AS b FROM t");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 3));
+}
