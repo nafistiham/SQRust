@@ -220,6 +220,10 @@ impl Rule for PreferExtract {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
+        // A dialect with YEAR() has MONTH(), DAY() and the rest as well.
+        if super::is_native(ctx, "YEAR") {
+            return Vec::new();
+        }
         if !ctx.parse_errors.is_empty() {
             return Vec::new();
         }
