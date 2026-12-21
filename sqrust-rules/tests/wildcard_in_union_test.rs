@@ -88,3 +88,26 @@ fn qualified_wildcard_in_union_flagged() {
     let d = check("SELECT t.* FROM t UNION ALL SELECT id FROM u");
     assert_eq!(d.len(), 1);
 }
+
+// ── by dialect ───────────────────────────────────────────────────────────────
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    assert!(ctx.parse_errors.is_empty(), "{:?}", ctx.parse_errors);
+    WildcardInUnion.check(&ctx)
+}
+
+#[test]
+fn wildcard_in_the_third_branch_flagged_at_its_position() {
+    let sql = "SELECT id FROM a UNION ALL SELECT id FROM b UNION ALL SELECT * FROM c;";
+    let diags = check_in("postgres", sql);
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (1, 62));
+}
+
+#[test]
+fn every_branch_has_its_own_position() {
+    let sql = "SELECT '*' AS text, 2 * 3 FROM a UNION ALL SELECT b.* FROM b\nUNION ALL (SELECT * FROM c)";
+    let positions: Vec<_> = check(sql).iter().map(|d| (d.line, d.col)).collect();
+    assert_eq!(positions, [(1, 53), (2, 19)]);
+}
