@@ -99,3 +99,19 @@ fn line_col_nonzero() {
     assert!(diags[0].line >= 1);
     assert!(diags[0].col >= 1);
 }
+
+/// Check the way a user of this dialect would.
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    assert_eq!(ctx.parse_errors, Vec::<String>::new(), "{sql}");
+    NoIFFunction.check(&ctx)
+}
+
+#[test]
+fn native_to_bigquery_and_duckdb_and_mysql() {
+    let sql = "SELECT IF(a, 1, 2) FROM t";
+    assert!(check_in("bigquery", sql).is_empty());
+    assert!(check_in("duckdb", sql).is_empty());
+    assert!(check_in("mysql", sql).is_empty());
+    assert_eq!(check_in("postgres", sql).len(), 1);
+}

@@ -213,6 +213,9 @@ impl Rule for NoIFFunction {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
+        if super::is_native(ctx, "IF") {
+            return Vec::new();
+        }
         if !ctx.parse_errors.is_empty() {
             return Vec::new();
         }
