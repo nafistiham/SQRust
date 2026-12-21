@@ -10,7 +10,7 @@ impl Rule for DropColumnIfExists {
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
         let source = &ctx.source;
         let skip = ctx.skip_map();
-        let lower = source.to_lowercase();
+        let lower = source.to_ascii_lowercase();
         let bytes = lower.as_bytes();
         let len = bytes.len();
 
@@ -22,7 +22,7 @@ impl Rule for DropColumnIfExists {
         let mut i = 0;
 
         while i + pat_len <= len {
-            if !skip.is_skipped(i) && lower[i..].starts_with(pattern) {
+            if !skip.is_skipped(i) && lower.as_bytes()[i..].starts_with(pattern.as_bytes()) {
                 // Verify word boundary before "drop"
                 let before_ok = i == 0 || {
                     let b = bytes[i - 1];

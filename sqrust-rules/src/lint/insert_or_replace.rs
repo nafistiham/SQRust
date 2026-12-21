@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{SqliteOnConflict, Statement};
 
 pub struct InsertOrReplace;
@@ -16,7 +16,7 @@ impl Rule for InsertOrReplace {
 
         let mut diags = Vec::new();
         let source = &ctx.source;
-        let source_upper = source.to_uppercase();
+        let source_upper = source.to_ascii_uppercase();
 
         // Advance search_from past each REPLACE keyword we flag or skip.
         let mut search_from = 0usize;
@@ -116,7 +116,7 @@ fn find_keyword_inner(
             let (line, col) = line_col(source, abs);
             return (line, col, after);
         }
-        pos = abs + 1;
+        pos = next_char(source_upper, abs);
     }
 
     (1, 1, start)

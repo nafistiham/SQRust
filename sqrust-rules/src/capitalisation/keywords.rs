@@ -66,7 +66,7 @@ impl Rule for Keywords {
                                     let (line, col) = line_col(source, word_start);
                                     let found =
                                         std::str::from_utf8(word_bytes).unwrap_or("?").to_string();
-                                    let upper = found.to_uppercase();
+                                    let upper = found.to_ascii_uppercase();
                                     diags.push(Diagnostic {
                                         rule: self.name(),
                                         message: format!(

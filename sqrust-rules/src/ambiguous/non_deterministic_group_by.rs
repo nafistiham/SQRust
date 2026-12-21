@@ -123,12 +123,12 @@ fn check_expr_for_non_deterministic(
                 .name
                 .0
                 .last()
-                .map(|ident| ident.value.to_lowercase())
+                .map(|ident| ident.value.to_ascii_lowercase())
                 .unwrap_or_default();
 
             if NON_DETERMINISTIC.contains(&name_lower.as_str()) {
                 // Use the upper-cased version for source lookup and message.
-                let name_upper = name_lower.to_uppercase();
+                let name_upper = name_lower.to_ascii_uppercase();
                 let occ = counters.entry(name_upper.clone()).or_insert(0);
                 let occurrence = *occ;
                 *occ += 1;

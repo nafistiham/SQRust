@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{
     Expr, Function, FunctionArg, FunctionArgExpr, FunctionArguments, Query, Select, SelectItem,
     SetExpr, Statement, TableFactor, WindowType,
@@ -165,9 +165,9 @@ fn check_function(func: &Function, ctx: &FileContext, diags: &mut Vec<Diagnostic
 fn find_func_name_pos(source: &str, name: &str) -> (usize, usize) {
     // Use only the last identifier component (strip schema qualifiers).
     let bare = name.rsplit('.').next().unwrap_or(name);
-    let upper_name = bare.to_uppercase();
+    let upper_name = bare.to_ascii_uppercase();
     let kw_len = upper_name.len();
-    let upper_src = source.to_uppercase();
+    let upper_src = source.to_ascii_uppercase();
     let bytes = upper_src.as_bytes();
     let len = bytes.len();
 
@@ -190,7 +190,7 @@ fn find_func_name_pos(source: &str, name: &str) -> (usize, usize) {
                 return line_col(source, abs);
             }
 
-            pos = abs + 1;
+            pos = next_char(&upper_src, abs);
         } else {
             break;
         }

@@ -53,7 +53,7 @@ fn check_select(sel: &Select, src: &str, rule: &'static str, diags: &mut Vec<Dia
     let mut aliases: HashSet<String> = HashSet::new();
     for item in &sel.projection {
         if let SelectItem::ExprWithAlias { alias, .. } = item {
-            aliases.insert(alias.value.to_lowercase());
+            aliases.insert(alias.value.to_ascii_lowercase());
         }
     }
 
@@ -95,7 +95,7 @@ fn find_alias_refs(
 ) {
     match expr {
         Expr::Identifier(ident) => {
-            let lower = ident.value.to_lowercase();
+            let lower = ident.value.to_ascii_lowercase();
             if aliases.contains(&lower) {
                 if let Some(off) = find_word_in_source(src, &ident.value, start_offset) {
                     let (line, col) = line_col(src, off);

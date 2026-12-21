@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{next_char, Diagnostic, FileContext, Rule};
 
 
 pub struct ClauseOnNewLine;
@@ -114,7 +114,7 @@ impl Rule for ClauseOnNewLine {
             if line_end >= bytes.len() {
                 break;
             }
-            line_start = line_end + 1;
+            line_start = next_char(src, line_end);
             line_idx += 1;
         }
 

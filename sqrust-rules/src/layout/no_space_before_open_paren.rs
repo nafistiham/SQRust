@@ -74,10 +74,10 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
                 if j < len && bytes[j] == b'(' && !skip[j] {
                     let word = std::str::from_utf8(&bytes[word_start..word_end])
                         .unwrap_or("")
-                        .to_uppercase();
+                        .to_ascii_uppercase();
 
                     if !is_keyword_before_paren(&word) {
-                        let col = tab_start - line_start + 1;
+                        let col = source[line_start..tab_start].chars().count() + 1;
                         diags.push(Diagnostic {
                             rule: rule_name,
                             message: format!(

@@ -418,6 +418,14 @@ pub fn is_word_byte(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_'
 }
 
+/// The offset of the character after the one at `offset`. Searching on from
+/// `offset + 1` instead panics when that character takes more than one byte.
+pub fn next_char(text: &str, offset: usize) -> usize {
+    (offset + 1..text.len())
+        .find(|&i| text.is_char_boundary(i))
+        .unwrap_or(text.len())
+}
+
 /// The 1-indexed line and column of a byte offset. The column counts
 /// characters, so it matches what an editor shows on a line with accents.
 pub fn line_col(source: &str, offset: usize) -> (usize, usize) {
@@ -663,6 +671,13 @@ mod tests {
         let map = SkipMap::build("a", None);
         assert!(!map.is_code(1));
         assert!(!map.is_skipped(1));
+    }
+
+    #[test]
+    fn next_char_steps_over_wide_characters() {
+        assert_eq!(next_char("aé", 0), 1);
+        assert_eq!(next_char("éa", 0), 2);
+        assert_eq!(next_char("a", 0), 1);
     }
 
     #[test]

@@ -10,7 +10,7 @@ impl Rule for AlterViewStatement {
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
         let source = &ctx.source;
         let skip = ctx.skip_map();
-        let lower = source.to_lowercase();
+        let lower = source.to_ascii_lowercase();
         let bytes = lower.as_bytes();
         let len = bytes.len();
         let mut diags = Vec::new();
@@ -22,7 +22,7 @@ impl Rule for AlterViewStatement {
                 continue;
             }
 
-            if !lower[i..].starts_with("alter") {
+            if !lower.as_bytes()[i..].starts_with(b"alter") {
                 i += 1;
                 continue;
             }
@@ -67,7 +67,7 @@ impl Rule for AlterViewStatement {
             }
 
             let next_word_end = j + view_len;
-            let next_word_ok = lower[j..].starts_with("view");
+            let next_word_ok = lower.as_bytes()[j..].starts_with(b"view");
 
             let view_after_ok = next_word_end >= len || {
                 let b = bytes[next_word_end];

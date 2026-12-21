@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{ObjectType, Statement};
 
 pub struct DropViewIfExists;
@@ -16,7 +16,7 @@ impl Rule for DropViewIfExists {
 
         let mut diags = Vec::new();
         let source = &ctx.source;
-        let source_upper = source.to_uppercase();
+        let source_upper = source.to_ascii_uppercase();
 
         // Track how many DROP VIEW violations we have found so we can locate each
         // occurrence in the source text.
@@ -101,7 +101,7 @@ fn find_nth_keyword(
             }
             count += 1;
         }
-        search_from = abs + 1;
+        search_from = next_char(source_upper, abs);
     }
 
     (1, 1)

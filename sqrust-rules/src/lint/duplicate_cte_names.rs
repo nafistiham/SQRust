@@ -35,7 +35,7 @@ fn check_query(query: &Query, source: &str, diags: &mut Vec<Diagnostic>) {
         let mut reported: std::collections::HashSet<String> = std::collections::HashSet::new();
 
         for cte in &with.cte_tables {
-            let name_lower = cte.alias.name.value.to_lowercase();
+            let name_lower = cte.alias.name.value.to_ascii_lowercase();
             let count = seen.entry(name_lower.clone()).or_insert(0);
             *count += 1;
 

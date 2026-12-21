@@ -12,7 +12,7 @@ impl Rule for SetVariableStatement {
         let skip = ctx.skip_map();
         let mut diags = Vec::new();
 
-        let lower = source.to_lowercase();
+        let lower = source.to_ascii_lowercase();
         let bytes = lower.as_bytes();
         let src_bytes = source.as_bytes();
         let len = bytes.len();

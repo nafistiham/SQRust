@@ -243,6 +243,7 @@ mod recursive_cte_test;
 mod redundant_alias_test;
 mod redundant_between_test;
 mod regexp_function_test;
+mod robustness_test;
 mod scalar_subquery_in_select_test;
 mod select_column_per_line_test;
 mod select_distinct_order_by_test;

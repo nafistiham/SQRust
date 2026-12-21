@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Expr, Query, SelectItem, SetExpr, Statement, TableFactor};
 
 pub struct SelfAlias;
@@ -38,7 +38,7 @@ fn check_set_expr(expr: &SetExpr, source: &str, diags: &mut Vec<Diagnostic>) {
             for item in &sel.projection {
                 if let SelectItem::ExprWithAlias { expr, alias } = item {
                     if let Some(col_name) = extract_column_name(expr) {
-                        if alias.value.to_lowercase() == col_name.to_lowercase() {
+                        if alias.value.to_ascii_lowercase() == col_name.to_ascii_lowercase() {
                             let (line, col) =
                                 find_alias_position(source, &col_name, &alias.value);
                             diags.push(Diagnostic {
@@ -91,9 +91,9 @@ fn extract_column_name(expr: &Expr) -> Option<String> {
 /// Find the position of `AS <alias>` in source after the column name appears.
 /// Returns 1-indexed (line, col). Falls back to (1, 1).
 fn find_alias_position(source: &str, col_name: &str, alias: &str) -> (usize, usize) {
-    let source_lower = source.to_lowercase();
-    let alias_lower = alias.to_lowercase();
-    let col_lower = col_name.to_lowercase();
+    let source_lower = source.to_ascii_lowercase();
+    let alias_lower = alias.to_ascii_lowercase();
+    let col_lower = col_name.to_ascii_lowercase();
     let bytes = source_lower.as_bytes();
     let src_len = bytes.len();
 
@@ -129,7 +129,7 @@ fn find_alias_position(source: &str, col_name: &str, alias: &str) -> (usize, usi
                 }
             }
         }
-        search_from = col_abs + 1;
+        search_from = next_char(&source_lower, col_abs);
     }
 
     // Fallback: find the alias as a whole word anywhere.
@@ -153,7 +153,7 @@ fn find_alias_position(source: &str, col_name: &str, alias: &str) -> (usize, usi
         if before_ok && after_ok {
             return line_col(source, abs);
         }
-        search_from = abs + 1;
+        search_from = next_char(&source_lower, abs);
     }
 
     (1, 1)

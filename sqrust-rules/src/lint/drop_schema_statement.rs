@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{ObjectType, Statement};
 
 pub struct DropSchemaStatement;
@@ -16,7 +16,7 @@ impl Rule for DropSchemaStatement {
 
         let mut diags = Vec::new();
         let source = &ctx.source;
-        let source_upper = source.to_uppercase();
+        let source_upper = source.to_ascii_uppercase();
 
         // Track occurrence indices separately for SCHEMA and DATABASE drops so
         // that each can be located independently in the source text.
@@ -109,7 +109,7 @@ fn find_nth_keyword(
             }
             count += 1;
         }
-        search_from = abs + 1;
+        search_from = next_char(source_upper, abs);
     }
 
     (1, 1)

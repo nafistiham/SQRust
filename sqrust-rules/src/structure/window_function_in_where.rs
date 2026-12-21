@@ -189,8 +189,8 @@ fn collect_window_fns_in_expr(
 /// Falls back to (1, 1).
 fn find_function_pos(source: &str, func_name: &str) -> (usize, usize) {
     let bytes = source.as_bytes();
-    let upper = source.to_uppercase();
-    let name_upper = func_name.to_uppercase();
+    let upper = source.to_ascii_uppercase();
+    let name_upper = func_name.to_ascii_uppercase();
     let name_len = name_upper.len();
     let len = bytes.len();
 
@@ -198,8 +198,7 @@ fn find_function_pos(source: &str, func_name: &str) -> (usize, usize) {
     while i + name_len <= len {
         let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
         if before_ok {
-            let slice = &upper[i..];
-            if slice.starts_with(name_upper.as_str()) {
+            if upper.as_bytes()[i..].starts_with(name_upper.as_bytes()) {
                 let after = i + name_len;
                 let after_ok = after >= len || !is_word_byte(bytes[after]);
                 if after_ok {

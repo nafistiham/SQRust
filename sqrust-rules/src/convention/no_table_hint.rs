@@ -19,14 +19,14 @@ impl Rule for NoTableHint {
 
         for hint in HINTS {
             // Build the pattern: ( + hint + )
-            let pattern = format!("({})", hint.to_lowercase());
-            let lower = source.to_lowercase();
+            let pattern = format!("({})", hint.to_ascii_lowercase());
+            let lower = source.to_ascii_lowercase();
             let pat_len = pattern.len();
             let bytes = lower.as_bytes();
             let len = bytes.len();
             let mut i = 0;
             while i + pat_len <= len {
-                if !skip.is_skipped(i) && lower[i..].starts_with(&pattern) {
+                if !skip.is_skipped(i) && lower.as_bytes()[i..].starts_with(pattern.as_bytes()) {
                     // Check all bytes in the match are not in the skip set
                     let all_code = (i..i + pat_len).all(|k| !skip.is_skipped(k));
                     if all_code {

@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 use sqlparser::ast::Statement;
 use std::collections::{HashMap, HashSet};
 
@@ -26,7 +26,7 @@ impl Rule for DuplicateColumnInCreate {
                 let mut reported: HashSet<String> = HashSet::new();
 
                 for col_def in columns {
-                    let lower = col_def.name.value.to_lowercase();
+                    let lower = col_def.name.value.to_ascii_lowercase();
                     let count = seen.entry(lower.clone()).or_insert(0);
                     *count += 1;
 
@@ -56,8 +56,8 @@ impl Rule for DuplicateColumnInCreate {
 /// Finds the second occurrence of `name` (case-insensitive, whole-word) in `source`
 /// and returns its 1-indexed (line, col). Falls back to (1, 1) if not found.
 fn find_second_occurrence(source: &str, name: &str) -> (usize, usize) {
-    let source_lower = source.to_lowercase();
-    let name_lower = name.to_lowercase();
+    let source_lower = source.to_ascii_lowercase();
+    let name_lower = name.to_ascii_lowercase();
     let name_len = name_lower.len();
     let bytes = source_lower.as_bytes();
     let src_len = bytes.len();
@@ -89,7 +89,7 @@ fn find_second_occurrence(source: &str, name: &str) -> (usize, usize) {
             }
         }
 
-        search_from = abs + 1;
+        search_from = next_char(&source_lower, abs);
     }
 
     // Fallback: return position of first occurrence if second not found distinctly.

@@ -94,7 +94,7 @@ fn check_projection(
     for item in projection {
         if let SelectItem::ExprWithAlias { alias, .. } = item {
             let alias_str = alias.value.as_str();
-            let key = alias_str.to_lowercase();
+            let key = alias_str.to_ascii_lowercase();
             let occ = *alias_counts.get(&key).unwrap_or(&0);
             *alias_counts.entry(key).or_insert(0) += 1;
 

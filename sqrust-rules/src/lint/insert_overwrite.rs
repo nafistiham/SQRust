@@ -36,7 +36,7 @@ fn find_two_word_keyword(
     word2: &str,
     skip: &SkipMap,
 ) -> Vec<(usize, usize)> {
-    let lower = source.to_lowercase();
+    let lower = source.to_ascii_lowercase();
     let w1_len = word1.len();
     let w2_len = word2.len();
     let bytes = lower.as_bytes();
@@ -50,7 +50,7 @@ fn find_two_word_keyword(
             continue;
         }
 
-        if !lower[i..].starts_with(word1) {
+        if !lower.as_bytes()[i..].starts_with(word1.as_bytes()) {
             i += 1;
             continue;
         }
@@ -76,7 +76,7 @@ fn find_two_word_keyword(
                 j += 1;
             }
 
-            if j + w2_len <= len && !skip.is_skipped(j) && lower[j..].starts_with(word2) {
+            if j + w2_len <= len && !skip.is_skipped(j) && lower.as_bytes()[j..].starts_with(word2.as_bytes()) {
                 // Word boundary after word2
                 let after_w2 = j + w2_len;
                 let after_w2_ok = after_w2 >= len

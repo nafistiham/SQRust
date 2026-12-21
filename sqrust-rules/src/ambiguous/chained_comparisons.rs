@@ -215,8 +215,8 @@ fn check_expr(expr: &Expr, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
 /// Finds the first word-boundary occurrence of `keyword` (case-insensitive) in
 /// `source` and returns `Some((line, col))`, or `None` if not found.
 fn find_keyword_position(source: &str, keyword: &str) -> Option<(usize, usize)> {
-    let upper = source.to_uppercase();
-    let kw_upper = keyword.to_uppercase();
+    let upper = source.to_ascii_uppercase();
+    let kw_upper = keyword.to_ascii_uppercase();
     let bytes = upper.as_bytes();
     let kw_bytes = kw_upper.as_bytes();
     let kw_len = kw_bytes.len();

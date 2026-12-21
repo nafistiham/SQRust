@@ -106,7 +106,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
                     }
 
                     // Otherwise: AS is on its own line after an identifier — flag it.
-                    let col = i - line_start + 1;
+                    let col = source[line_start..i].chars().count() + 1;
                     diags.push(Diagnostic {
                         rule: rule_name,
                         message: "Table alias AS keyword is on a new line — place the alias on the same line as the table name".to_string(),

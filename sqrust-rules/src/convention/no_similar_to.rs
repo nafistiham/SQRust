@@ -28,7 +28,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
         return Vec::new();
     }
 
-    let lower = source.to_lowercase();
+    let lower = source.to_ascii_lowercase();
     let bytes = lower.as_bytes();
     let len = bytes.len();
 

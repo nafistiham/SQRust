@@ -42,7 +42,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
         // Check for <=> (null-safe equality operator, MySQL/MariaDB-specific)
         if i + 2 < len && bytes[i] == b'<' && bytes[i + 1] == b'=' && bytes[i + 2] == b'>' {
             if !skip[i] && !skip[i + 1] && !skip[i + 2] {
-                let col = i - line_start + 1;
+                let col = source[line_start..i].chars().count() + 1;
                 diags.push(Diagnostic {
                     rule: rule_name,
                     message: "The <=> null-safe equality operator is MySQL/MariaDB-specific — use 'IS NOT DISTINCT FROM' (ANSI) or 'COALESCE(a, sentinel) = COALESCE(b, sentinel)' for portable null-safe comparison".to_string(),
@@ -56,7 +56,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
 
         // Check for IS NOT DISTINCT FROM (case-insensitive)
         if let Some(end) = match_is_not_distinct_from(bytes, skip, i) {
-            let col = i - line_start + 1;
+            let col = source[line_start..i].chars().count() + 1;
             diags.push(Diagnostic {
                 rule: rule_name,
                 message: "IS NOT DISTINCT FROM has inconsistent support across databases — verify your target dialect supports it, or use COALESCE-based comparison".to_string(),
@@ -69,7 +69,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
 
         // Check for IS DISTINCT FROM (case-insensitive) — but not IS NOT DISTINCT FROM
         if let Some(end) = match_is_distinct_from(bytes, skip, i) {
-            let col = i - line_start + 1;
+            let col = source[line_start..i].chars().count() + 1;
             diags.push(Diagnostic {
                 rule: rule_name,
                 message: "IS DISTINCT FROM has inconsistent support across databases — verify your target dialect supports it".to_string(),

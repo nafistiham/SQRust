@@ -78,7 +78,7 @@ fn check_table_factor(tf: &TableFactor, source: &str, diags: &mut Vec<Diagnostic
 /// Returns a 1-indexed (line, col) pair; falls back to (1, 1) if not found.
 fn find_subquery_position(source: &str, _subquery: &Query) -> (usize, usize) {
     // Locate the first `(SELECT` in source (case-insensitive).
-    let source_upper = source.to_uppercase();
+    let source_upper = source.to_ascii_uppercase();
     let needle = "(SELECT";
 
     // Walk all occurrences and return the first one (leftmost).

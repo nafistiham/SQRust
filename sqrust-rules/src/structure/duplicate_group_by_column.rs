@@ -56,7 +56,7 @@ fn check_select(sel: &Select, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     if let GroupByExpr::Expressions(exprs, _) = &sel.group_by {
         let mut seen: Vec<String> = Vec::new();
         for expr in exprs {
-            let normalized = format!("{}", expr).to_lowercase();
+            let normalized = format!("{}", expr).to_ascii_lowercase();
             if seen.contains(&normalized) {
                 let (line, col) = find_group_by_pos(&ctx.source);
                 diags.push(Diagnostic {

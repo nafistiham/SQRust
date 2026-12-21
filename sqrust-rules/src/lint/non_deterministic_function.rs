@@ -176,7 +176,7 @@ fn walk_expr(
                 .name
                 .0
                 .last()
-                .map(|ident| ident.value.to_uppercase())
+                .map(|ident| ident.value.to_ascii_uppercase())
                 .unwrap_or_default();
 
             if NON_DETERMINISTIC.contains(&name_upper.as_str()) {

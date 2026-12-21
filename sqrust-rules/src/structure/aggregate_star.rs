@@ -101,7 +101,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
                 .map(|b| b.to_ascii_uppercase() as char)
                 .collect();
 
-            let col = i - line_start + 1;
+            let col = source[line_start..i].chars().count() + 1;
             diags.push(Diagnostic {
                 rule: rule_name,
                 message: format!(

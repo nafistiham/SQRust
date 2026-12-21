@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct CreateSequenceStatement;
 
@@ -10,7 +10,7 @@ impl Rule for CreateSequenceStatement {
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
         let source = &ctx.source;
         let skip = ctx.skip_map();
-        let lower = source.to_lowercase();
+        let lower = source.to_ascii_lowercase();
         let bytes = lower.as_bytes();
         let len = bytes.len();
         let mut diags = Vec::new();
@@ -24,7 +24,7 @@ impl Rule for CreateSequenceStatement {
             }
 
             // Look for "create" keyword (case-insensitive via lower).
-            if !lower[i..].starts_with("create") {
+            if !lower.as_bytes()[i..].starts_with(b"create") {
                 i += 1;
                 continue;
             }
@@ -130,7 +130,7 @@ fn contains_word_boundary_keyword(text: &str, keyword: &str) -> bool {
         if before_ok && after_ok {
             return true;
         }
-        search_from = abs + 1;
+        search_from = next_char(text, abs);
     }
 
     false

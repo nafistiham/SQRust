@@ -55,7 +55,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
             if after_ok && after < len {
                 // Pattern 1: SELECT immediately followed by * (no space).
                 if bytes[after] == b'*' && !skip[after] {
-                    let col = i - line_start + 1;
+                    let col = source[line_start..i].chars().count() + 1;
                     diags.push(Diagnostic {
                         rule: rule_name,
                         message: "No space between SELECT and * — write 'SELECT *' with exactly one space".to_string(),
@@ -75,7 +75,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
                     }
                     let space_count = space_end - after;
                     if space_count >= 2 && space_end < len && bytes[space_end] == b'*' && !skip[space_end] {
-                        let col = i - line_start + 1;
+                        let col = source[line_start..i].chars().count() + 1;
                         diags.push(Diagnostic {
                             rule: rule_name,
                             message: "Multiple spaces between SELECT and * — write 'SELECT *' with exactly one space".to_string(),

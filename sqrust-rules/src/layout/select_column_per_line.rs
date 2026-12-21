@@ -32,7 +32,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
     while i < line_count {
         // Look for a line containing the SELECT keyword (outside strings/comments).
         let line_offset = offset_of_line(&lines, i);
-        let line_upper = lines[i].to_uppercase();
+        let line_upper = lines[i].to_ascii_uppercase();
 
         if !contains_keyword_on_line(&line_upper, "SELECT", lines[i], line_offset, skip) {
             i += 1;
@@ -48,7 +48,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
 
         while i < line_count {
             let candidate_offset = offset_of_line(&lines, i);
-            let candidate_upper = lines[i].to_uppercase();
+            let candidate_upper = lines[i].to_ascii_uppercase();
 
             // Check if this line ends the SELECT list.
             if line_starts_clause(&candidate_upper, lines[i], candidate_offset, skip) {
@@ -191,7 +191,7 @@ fn find_inline_comma_col(line: &str, line_offset: usize, skip: &[bool], depth: &
                 }
                 if bytes[j] != b' ' && bytes[j] != b'\t' {
                     // There is a non-whitespace, non-comment character after the comma.
-                    return i + 1; // 1-indexed column of the comma
+                    return line[..i].chars().count() + 1; // 1-indexed column of the comma
                 }
                 j += 1;
             }

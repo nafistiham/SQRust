@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Expr, Query, SelectItem, SetExpr, Statement, TableFactor};
 
 pub struct RedundantAlias;
@@ -37,10 +37,10 @@ fn check_set_expr(expr: &SetExpr, source: &str, diags: &mut Vec<Diagnostic>) {
         SetExpr::Select(sel) => {
             for item in &sel.projection {
                 if let SelectItem::ExprWithAlias { expr, alias } = item {
-                    let alias_lower = alias.value.to_lowercase();
+                    let alias_lower = alias.value.to_ascii_lowercase();
                     let col_name = extract_column_name(expr);
                     if let Some(name) = col_name {
-                        if name.to_lowercase() == alias_lower {
+                        if name.to_ascii_lowercase() == alias_lower {
                             let (line, col) = find_alias_position(source, &alias_lower);
                             diags.push(Diagnostic {
                                 rule: "Convention/RedundantAlias",
@@ -96,7 +96,7 @@ fn extract_column_name(expr: &Expr) -> Option<&str> {
 /// Finds the first occurrence of `AS <alias>` (case-insensitive) in `source`
 /// and returns its 1-indexed (line, col). Falls back to (1, 1) if not found.
 fn find_alias_position(source: &str, alias: &str) -> (usize, usize) {
-    let source_lower = source.to_lowercase();
+    let source_lower = source.to_ascii_lowercase();
     let pattern = format!("as {}", alias);
 
     let mut search_from = 0usize;
@@ -123,7 +123,7 @@ fn find_alias_position(source: &str, alias: &str) -> (usize, usize) {
         if before_ok && after_ok {
             return line_col(source, abs);
         }
-        search_from = abs + 1;
+        search_from = next_char(&source_lower, abs);
     }
 
     (1, 1)

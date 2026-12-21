@@ -204,7 +204,7 @@ fn check_expr(expr: &Expr, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
 /// Finds the position of "IN (" or "IN(" followed by "SELECT" in the source.
 /// Falls back to finding plain "IN" keyword position. Falls back to (1, 1).
 fn find_in_subquery_pos(source: &str) -> (usize, usize) {
-    let upper = source.to_uppercase();
+    let upper = source.to_ascii_uppercase();
     let bytes = upper.as_bytes();
     let len = bytes.len();
 

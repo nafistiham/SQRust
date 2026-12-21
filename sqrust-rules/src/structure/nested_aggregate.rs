@@ -124,13 +124,13 @@ fn walk_expr(
                 .name
                 .0
                 .last()
-                .map(|id| id.value.to_lowercase())
+                .map(|id| id.value.to_ascii_lowercase())
                 .unwrap_or_default();
 
             if is_aggregate(&outer_name) {
                 // Check if any argument contains a nested aggregate call.
                 if args_contain_aggregate(func) {
-                    let name_upper = outer_name.to_uppercase();
+                    let name_upper = outer_name.to_ascii_uppercase();
                     let occ = counters.entry(name_upper.clone()).or_insert(0);
                     let occurrence = *occ;
                     *occ += 1;
@@ -256,7 +256,7 @@ fn contains_aggregate(expr: &Expr) -> bool {
                 .name
                 .0
                 .last()
-                .map(|id| id.value.to_lowercase())
+                .map(|id| id.value.to_ascii_lowercase())
                 .unwrap_or_default();
             if is_aggregate(&name) {
                 return true;

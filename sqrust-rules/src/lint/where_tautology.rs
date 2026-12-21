@@ -15,7 +15,7 @@ impl Rule for WhereTautology {
 
         let source = &ctx.source;
         let skip = SkipSet::build(source);
-        let upper = source.to_uppercase();
+        let upper = source.to_ascii_uppercase();
         let bytes = upper.as_bytes();
         let len = bytes.len();
 

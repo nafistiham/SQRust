@@ -100,7 +100,7 @@ fn right_side_guarded(source: &str, _skip: &[bool], op_offset: usize) -> bool {
     }
 
     // It's a function call — check if it's a null guard
-    let func_name = source[start..i].to_uppercase();
+    let func_name = source[start..i].to_ascii_uppercase();
     NULL_GUARDS.contains(&func_name.as_str())
 }
 
@@ -134,7 +134,7 @@ fn function_name_before(source: &str, open_paren: usize, _close_paren: usize) ->
     if name_start >= name_end {
         return false;
     }
-    let func_name = source[name_start..name_end].to_uppercase();
+    let func_name = source[name_start..name_end].to_ascii_uppercase();
     NULL_GUARDS.contains(&func_name.as_str())
 }
 

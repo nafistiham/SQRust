@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 use sqlparser::ast::Statement;
 
 pub struct DeepCteChain {
@@ -30,7 +30,7 @@ impl Rule for DeepCteChain {
                     let cte_names: Vec<String> = with
                         .cte_tables
                         .iter()
-                        .map(|cte| cte.alias.name.value.to_uppercase())
+                        .map(|cte| cte.alias.name.value.to_ascii_uppercase())
                         .collect();
 
                     // For each CTE, produce a string representation of its body
@@ -38,7 +38,7 @@ impl Rule for DeepCteChain {
                     let cte_bodies: Vec<String> = with
                         .cte_tables
                         .iter()
-                        .map(|cte| format!("{}", cte.query).to_uppercase())
+                        .map(|cte| format!("{}", cte.query).to_ascii_uppercase())
                         .collect();
 
                     // depth[i] = length of the longest chain ending at CTE i.
@@ -110,7 +110,7 @@ fn contains_word(text: &str, word: &str) -> bool {
         if before_ok && after_ok {
             return true;
         }
-        pos = abs + 1;
+        pos = next_char(text, abs);
     }
 
     false
@@ -119,7 +119,7 @@ fn contains_word(text: &str, word: &str) -> bool {
 /// Find the byte offset of the first `WITH` keyword in source (case-insensitive,
 /// word-boundary) and return a 1-indexed (line, col) pair. Falls back to (1, 1).
 fn find_with_pos(source: &str) -> (usize, usize) {
-    let source_upper = source.to_uppercase();
+    let source_upper = source.to_ascii_uppercase();
     let bytes = source_upper.as_bytes();
     let kw = b"WITH";
     let kw_len = kw.len();
@@ -147,7 +147,7 @@ fn find_with_pos(source: &str) -> (usize, usize) {
         if before_ok && after_ok {
             return line_col(source, abs);
         }
-        pos = abs + 1;
+        pos = next_char(&source_upper, abs);
     }
 
     (1, 1)

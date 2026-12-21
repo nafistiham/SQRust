@@ -71,8 +71,8 @@ fn check_table_factor(tf: &TableFactor, ctx: &FileContext, diags: &mut Vec<Diagn
 
 fn check_alias_used(alias: &str, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     let source = &ctx.source;
-    let source_upper = source.to_uppercase();
-    let alias_upper = alias.to_uppercase();
+    let source_upper = source.to_ascii_uppercase();
+    let alias_upper = alias.to_ascii_uppercase();
 
     // Find position of alias definition: look for `AS <alias>` in the source.
     let def_pos = match find_alias_definition(source, ctx.skip_map(), alias) {

@@ -70,8 +70,8 @@ fn collect_cross_table_eq(expr: &Expr, ctx: &FileContext, count: &mut usize, dia
                     (left.as_ref(), right.as_ref())
                 {
                     if l_parts.len() >= 2 && r_parts.len() >= 2 {
-                        let l_table = l_parts[0].value.to_lowercase();
-                        let r_table = r_parts[0].value.to_lowercase();
+                        let l_table = l_parts[0].value.to_ascii_lowercase();
+                        let r_table = r_parts[0].value.to_ascii_lowercase();
                         if l_table != r_table {
                             let occ = *count;
                             *count += 1;

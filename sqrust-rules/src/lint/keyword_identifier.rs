@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Expr, Query, Select, SelectItem, SetExpr, Statement, TableFactor};
 use std::collections::HashSet;
 
@@ -105,7 +105,7 @@ fn check_select(
                 check_expr_for_keyword(expr, source, blocked, diags);
                 // Check the alias.
                 if alias.quote_style.is_none() {
-                    let lower = alias.value.to_lowercase();
+                    let lower = alias.value.to_ascii_lowercase();
                     if blocked.contains(lower.as_str()) {
                         let (line, col) = find_identifier_position(source, &lower);
                         diags.push(Diagnostic {
@@ -156,7 +156,7 @@ fn check_expr_for_keyword(
     match expr {
         Expr::Identifier(ident) => {
             if ident.quote_style.is_none() {
-                let lower = ident.value.to_lowercase();
+                let lower = ident.value.to_ascii_lowercase();
                 if blocked.contains(lower.as_str()) {
                     let (line, col) = find_identifier_position(source, &lower);
                     diags.push(Diagnostic {
@@ -175,7 +175,7 @@ fn check_expr_for_keyword(
             // Check the last part — the column name portion (e.g. `t.name` → check `name`).
             if let Some(last) = parts.last() {
                 if last.quote_style.is_none() {
-                    let lower = last.value.to_lowercase();
+                    let lower = last.value.to_ascii_lowercase();
                     if blocked.contains(lower.as_str()) {
                         let (line, col) = find_identifier_position(source, &lower);
                         diags.push(Diagnostic {
@@ -200,7 +200,7 @@ fn check_expr_for_keyword(
 /// Finds the first whole-word occurrence of `name` in `source` (case-insensitive)
 /// and returns its 1-indexed (line, col). Falls back to (1, 1) if not found.
 fn find_identifier_position(source: &str, name: &str) -> (usize, usize) {
-    let source_lower = source.to_lowercase();
+    let source_lower = source.to_ascii_lowercase();
     let bytes = source_lower.as_bytes();
     let name_len = name.len();
     let src_len = bytes.len();
@@ -225,7 +225,7 @@ fn find_identifier_position(source: &str, name: &str) -> (usize, usize) {
         if before_ok && after_ok {
             return line_col(source, abs);
         }
-        search_from = abs + 1;
+        search_from = next_char(&source_lower, abs);
     }
 
     (1, 1)

@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{AssignmentTarget, ObjectName, Statement};
 use std::collections::HashMap;
 
@@ -27,7 +27,7 @@ impl Rule for UpdateSetDuplicate {
                 for assignment in assignments {
                     if let AssignmentTarget::ColumnName(col_name) = &assignment.target {
                         let name = extract_column_name(col_name);
-                        let lower = name.to_lowercase();
+                        let lower = name.to_ascii_lowercase();
                         let entry = counts.entry(lower.clone()).or_insert(0);
                         *entry += 1;
                         if *entry == 1 {
@@ -71,8 +71,8 @@ fn extract_column_name(obj: &ObjectName) -> &str {
 /// `col_name\s*=` (case-insensitive) outside strings/comments in `source`.
 /// Falls back to (1, 1) if fewer than two occurrences are found.
 fn find_second_occurrence(source: &str, col_name: &str) -> (usize, usize) {
-    let source_lower = source.to_lowercase();
-    let name_lower = col_name.to_lowercase();
+    let source_lower = source.to_ascii_lowercase();
+    let name_lower = col_name.to_ascii_lowercase();
     let name_len = name_lower.len();
     let bytes = source_lower.as_bytes();
     let len = bytes.len();
@@ -110,7 +110,7 @@ fn find_second_occurrence(source: &str, col_name: &str) -> (usize, usize) {
             }
         }
 
-        search_from = abs + 1;
+        search_from = next_char(&source_lower, abs);
     }
 
     (1, 1)

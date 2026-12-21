@@ -18,7 +18,7 @@ fn func_name_lower(func: &sqlparser::ast::Function) -> String {
     func.name
         .0
         .last()
-        .map(|ident| ident.value.to_lowercase())
+        .map(|ident| ident.value.to_ascii_lowercase())
         .unwrap_or_default()
 }
 
@@ -80,7 +80,7 @@ fn walk_expr(
                 let occ = *count;
                 *count += 1;
 
-                let offset = find_occurrence(source, &lower.to_uppercase(), occ);
+                let offset = find_occurrence(source, &lower.to_ascii_uppercase(), occ);
                 let (line, col) = line_col(source, offset);
                 diags.push(Diagnostic {
                     rule,

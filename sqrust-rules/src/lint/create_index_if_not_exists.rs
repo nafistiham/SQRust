@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{CreateIndex, Statement};
 
 pub struct CreateIndexIfNotExists;
@@ -16,7 +16,7 @@ impl Rule for CreateIndexIfNotExists {
 
         let mut diags = Vec::new();
         let source = &ctx.source;
-        let source_upper = source.to_uppercase();
+        let source_upper = source.to_ascii_uppercase();
 
         // Track how many CREATE INDEX violations we have found so we can locate each
         // occurrence in the source text.
@@ -103,7 +103,7 @@ fn find_nth_create_index(
                 count += 1;
             }
         }
-        search_from = abs + 1;
+        search_from = next_char(source_upper, abs);
     }
 
     (1, 1)
@@ -122,7 +122,7 @@ fn is_create_index_at(source_upper: &str, pos: usize, len: usize) -> bool {
     }
 
     // Optional UNIQUE keyword
-    if i + 6 <= len && &source_upper[i..i + 6] == "UNIQUE" {
+    if i + 6 <= len && source_upper.as_bytes()[i..i + 6] == *b"UNIQUE" {
         let after_unique = i + 6;
         let word_boundary = after_unique >= len
             || {
@@ -142,7 +142,7 @@ fn is_create_index_at(source_upper: &str, pos: usize, len: usize) -> bool {
     if i + 5 > len {
         return false;
     }
-    if &source_upper[i..i + 5] != "INDEX" {
+    if source_upper.as_bytes()[i..i + 5] != *b"INDEX" {
         return false;
     }
     let after_index = i + 5;

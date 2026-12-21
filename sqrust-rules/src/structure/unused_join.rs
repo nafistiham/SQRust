@@ -104,7 +104,7 @@ fn check_select(
     for twj in &sel.from {
         for join in &twj.joins {
             if let Some(ref_name) = table_factor_ref_name(&join.relation) {
-                let ref_upper = ref_name.to_uppercase();
+                let ref_upper = ref_name.to_ascii_uppercase();
                 if !used.contains(&ref_upper) {
                     // Not used in SELECT/WHERE/HAVING/GROUP BY/ORDER BY.
                     let source = &ctx.source;
@@ -146,7 +146,7 @@ fn collect_qualifiers_in_expr(expr: &Expr, qualifiers: &mut std::collections::Ha
     match expr {
         Expr::CompoundIdentifier(parts) if parts.len() >= 2 => {
             // First part is the table/alias qualifier.
-            qualifiers.insert(parts[0].value.to_uppercase());
+            qualifiers.insert(parts[0].value.to_ascii_uppercase());
         }
         Expr::BinaryOp { left, right, .. } => {
             collect_qualifiers_in_expr(left, qualifiers);

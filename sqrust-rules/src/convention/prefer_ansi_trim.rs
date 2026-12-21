@@ -22,13 +22,13 @@ impl Rule for PreferAnsiTrim {
                 "RTRIM() is non-standard; use TRIM(TRAILING ' ' FROM col) or TRIM(col) for portable SQL",
             ),
         ] {
-            let lower = source.to_lowercase();
+            let lower = source.to_ascii_lowercase();
             let kw_len = keyword.len();
             let bytes = lower.as_bytes();
             let len = bytes.len();
             let mut i = 0;
             while i + kw_len <= len {
-                if !skip.is_skipped(i) && lower[i..].starts_with(keyword) {
+                if !skip.is_skipped(i) && lower.as_bytes()[i..].starts_with(keyword.as_bytes()) {
                     let all_code = (i..i + kw_len).all(|k| !skip.is_skipped(k));
                     if all_code {
                         let before_ok = i == 0 || {

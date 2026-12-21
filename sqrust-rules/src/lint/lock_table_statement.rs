@@ -12,7 +12,7 @@ impl Rule for LockTableStatement {
         let skip = ctx.skip_map();
         let mut diags = Vec::new();
 
-        let lower = source.to_lowercase();
+        let lower = source.to_ascii_lowercase();
 
         for (offset, line, col) in find_keyword_with_offset(source, "lock", skip) {
             // Find the next non-whitespace token after LOCK
@@ -55,14 +55,14 @@ fn find_keyword_with_offset(
     keyword: &str,
     skip: &SkipMap,
 ) -> Vec<(usize, usize, usize)> {
-    let lower = source.to_lowercase();
+    let lower = source.to_ascii_lowercase();
     let kw_len = keyword.len();
     let bytes = lower.as_bytes();
     let len = bytes.len();
     let mut results = Vec::new();
     let mut i = 0;
     while i + kw_len <= len {
-        if !skip.is_skipped(i) && lower[i..].starts_with(keyword) {
+        if !skip.is_skipped(i) && lower.as_bytes()[i..].starts_with(keyword.as_bytes()) {
             let before_ok = i == 0
                 || {
                     let b = bytes[i - 1];

@@ -46,7 +46,7 @@ impl Rule for NoCurrentTimestampInWhere {
             }
 
             // Check if the stripped line contains WHERE/HAVING/ON (word-boundary).
-            let upper = line_to_check.to_uppercase();
+            let upper = line_to_check.to_ascii_uppercase();
             let has_clause = contains_word(&upper, "WHERE")
                 || contains_word(&upper, "HAVING")
                 || contains_word(&upper, "ON");
@@ -181,7 +181,7 @@ fn contains_word(haystack: &str, word: &str) -> bool {
 /// Returns the 1-indexed column of the first whole-word occurrence of `word`
 /// in `line` (case-insensitive).  Falls back to 1.
 fn find_word_col(line: &str, word: &str) -> usize {
-    let line_upper = line.to_uppercase();
+    let line_upper = line.to_ascii_uppercase();
     let h = line_upper.as_bytes();
     let w = word.as_bytes();
     let h_len = h.len();

@@ -2,7 +2,7 @@ pub mod config;
 pub mod scan;
 pub use config::Config;
 pub use scan::{
-    apply_edits, is_word_byte, line_col, line_spans, LineSpan, Region, SkipMap, Token, TokenKind,
+    apply_edits, is_word_byte, line_col, line_spans, next_char, LineSpan, Region, SkipMap, Token, TokenKind,
 };
 
 use sqlparser::ast::Statement;

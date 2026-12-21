@@ -11,7 +11,7 @@ fn func_name_upper(func: &sqlparser::ast::Function) -> String {
     func.name
         .0
         .last()
-        .map(|ident| ident.value.to_uppercase())
+        .map(|ident| ident.value.to_ascii_uppercase())
         .unwrap_or_default()
 }
 

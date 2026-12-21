@@ -199,7 +199,7 @@ fn split_clause<'a>(text: &'a str, skip: &[bool]) -> Vec<(String, usize)> {
 /// - collapse runs of whitespace to a single space
 /// - trim leading/trailing whitespace
 fn normalize_condition(raw: &str) -> String {
-    let lower = raw.to_lowercase();
+    let lower = raw.to_ascii_lowercase();
     // Collapse whitespace runs.
     let mut result = String::with_capacity(lower.len());
     let mut prev_space = true; // start as true to trim leading whitespace

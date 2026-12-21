@@ -137,8 +137,8 @@ fn make_diagnostic(
 /// Finds the 1-indexed (line, col) of the first occurrence of `name` in `source`.
 /// Falls back to (1, 1) if not found.
 fn find_name_position(source: &str, name: &str) -> (usize, usize) {
-    let source_upper = source.to_uppercase();
-    let name_upper = name.to_uppercase();
+    let source_upper = source.to_ascii_uppercase();
+    let name_upper = name.to_ascii_uppercase();
     if let Some(pos) = source_upper.find(&name_upper) {
         return line_col(source, pos);
     }

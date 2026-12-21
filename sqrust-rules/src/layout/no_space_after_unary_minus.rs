@@ -60,7 +60,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
             continue;
         }
 
-        let col = i - line_start + 1;
+        let col = source[line_start..i].chars().count() + 1;
         diags.push(Diagnostic {
             rule: rule_name,
             message: "Space after unary minus operator — write '-expr' not '- expr'".to_string(),

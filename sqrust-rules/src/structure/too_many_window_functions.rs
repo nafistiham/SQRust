@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Expr, Function, FunctionArg, FunctionArgExpr, FunctionArguments, Query, Select, SelectItem, SetExpr, Statement, TableFactor, WindowType};
 
 pub struct TooManyWindowFunctions {
@@ -207,8 +207,8 @@ fn check_expr_for_subqueries(
 /// Find the first occurrence of `keyword` (case-insensitive, word-boundary)
 /// in `source`. Returns a 1-indexed (line, col) pair. Falls back to (1, 1).
 fn find_keyword_pos(source: &str, keyword: &str) -> (usize, usize) {
-    let upper = source.to_uppercase();
-    let kw_upper = keyword.to_uppercase();
+    let upper = source.to_ascii_uppercase();
+    let kw_upper = keyword.to_ascii_uppercase();
     let kw_len = kw_upper.len();
     let bytes = upper.as_bytes();
     let len = bytes.len();
@@ -234,7 +234,7 @@ fn find_keyword_pos(source: &str, keyword: &str) -> (usize, usize) {
             return line_col(source, abs);
         }
 
-        pos = abs + 1;
+        pos = next_char(&upper, abs);
     }
 
     (1, 1)

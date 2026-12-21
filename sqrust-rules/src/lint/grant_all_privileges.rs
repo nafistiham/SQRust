@@ -14,7 +14,7 @@ impl Rule for GrantAllPrivileges {
         let skip = ctx.skip_map();
 
         let mut diags = Vec::new();
-        let upper = source.to_uppercase();
+        let upper = source.to_ascii_uppercase();
         let upper_bytes = upper.as_bytes();
 
         let mut i = 0;
@@ -26,7 +26,7 @@ impl Rule for GrantAllPrivileges {
             }
 
             // Look for "GRANT" keyword (word-boundary, case-insensitive via upper).
-            if !upper[i..].starts_with("GRANT") {
+            if !upper.as_bytes()[i..].starts_with(b"GRANT") {
                 i += 1;
                 continue;
             }
@@ -58,7 +58,7 @@ impl Rule for GrantAllPrivileges {
             }
 
             // Check if next word is ALL (word-boundary).
-            if j + 3 <= len && &upper[j..j + 3] == "ALL" {
+            if j + 3 <= len && upper.as_bytes()[j..j + 3] == *b"ALL" {
                 let all_end = j + 3;
                 let all_after_ok = all_end >= len || {
                     let b = upper_bytes[all_end];

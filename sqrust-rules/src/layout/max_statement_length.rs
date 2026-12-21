@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{next_char, Diagnostic, FileContext, Rule};
 
 pub struct MaxStatementLength {
     pub max_lines: usize,
@@ -113,7 +113,7 @@ fn split_statements(source: &str) -> Vec<(usize, &str)> {
                 b';' => {
                     // Include the `;` in the statement text (end is i+1).
                     statements.push((start, &source[start..=i]));
-                    start = i + 1;
+                    start = next_char(source, i);
                 }
                 _ => {}
             }

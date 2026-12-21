@@ -152,7 +152,7 @@ fn is_aggregate_function(func: &Function) -> bool {
         .name
         .0
         .last()
-        .map(|i| i.value.to_lowercase())
+        .map(|i| i.value.to_ascii_lowercase())
         .unwrap_or_default();
     AGGREGATE_FUNCTIONS.contains(&name.as_str())
 }

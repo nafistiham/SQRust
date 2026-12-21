@@ -100,8 +100,8 @@ fn recurse_table_factor(
 /// word-boundary-checked) in `source` and returns a 1-indexed (line, col).
 /// Falls back to (1, 1) if not found.
 fn find_nth_keyword_position(source: &str, keyword: &str, n: usize) -> (usize, usize) {
-    let upper = source.to_uppercase();
-    let kw_upper = keyword.to_uppercase();
+    let upper = source.to_ascii_uppercase();
+    let kw_upper = keyword.to_ascii_uppercase();
     let bytes = upper.as_bytes();
     let kw_bytes = kw_upper.as_bytes();
     let kw_len = kw_bytes.len();

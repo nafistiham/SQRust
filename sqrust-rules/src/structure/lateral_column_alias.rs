@@ -79,7 +79,7 @@ fn check_select(
         .iter()
         .filter_map(|item| {
             if let SelectItem::ExprWithAlias { alias, .. } = item {
-                Some(alias.value.to_lowercase())
+                Some(alias.value.to_ascii_lowercase())
             } else {
                 None
             }
@@ -230,7 +230,7 @@ fn check_ident(
         return;
     }
 
-    let name_lower = ident.value.to_lowercase();
+    let name_lower = ident.value.to_ascii_lowercase();
     if !aliases.contains(&name_lower) {
         return;
     }

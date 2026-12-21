@@ -89,12 +89,12 @@ fn collect_table_factor_name(
 ) {
     if let TableFactor::Table { name, alias, .. } = tf {
         let effective = if let Some(table_alias) = alias {
-            table_alias.name.value.to_lowercase()
+            table_alias.name.value.to_ascii_lowercase()
         } else {
             // Use the last part of the qualified name as the effective name.
             name.0
                 .last()
-                .map(|ident| ident.value.to_lowercase())
+                .map(|ident| ident.value.to_ascii_lowercase())
                 .unwrap_or_default()
         };
 

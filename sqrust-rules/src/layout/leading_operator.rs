@@ -18,7 +18,7 @@ impl Rule for LeadingOperator {
 
         for (idx, line) in lines.iter().enumerate() {
             let trimmed = line.trim_start();
-            let upper = trimmed.to_uppercase();
+            let upper = trimmed.to_ascii_uppercase();
 
             // 1-indexed column of the operator keyword in the original line
             let leading_spaces = line.len() - trimmed.len();

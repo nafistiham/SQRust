@@ -174,7 +174,7 @@ fn is_function_on_bare_column(expr: &Expr) -> Option<String> {
         .name
         .0
         .last()
-        .map(|i| i.value.to_uppercase())
+        .map(|i| i.value.to_ascii_uppercase())
         .unwrap_or_default();
 
     Some(name)

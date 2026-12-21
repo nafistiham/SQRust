@@ -29,13 +29,13 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
             continue;
         }
 
-        let upper = trimmed.to_uppercase();
+        let upper = trimmed.to_ascii_uppercase();
 
         // Check for trailing AND (word-bounded: preceded by a space or tab).
         if upper.ends_with(" AND") || upper.ends_with("\tAND") {
             // Ensure the AND is a standalone word — not something like "GRAND".
             let keyword_start = trimmed.len() - 3; // len of "AND"
-            let col = keyword_start + 1; // 1-indexed
+            let col = trimmed[..keyword_start].chars().count() + 1;
             diags.push(Diagnostic {
                 rule: rule_name,
                 message: "AND at end of line; prefer leading operators \u{2014} move AND to the start of the next line".to_string(),
@@ -49,7 +49,7 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
         // Guard against "ORDER", "COLOR", etc. — OR must be preceded by whitespace.
         if upper.ends_with(" OR") || upper.ends_with("\tOR") {
             let keyword_start = trimmed.len() - 2; // len of "OR"
-            let col = keyword_start + 1; // 1-indexed
+            let col = trimmed[..keyword_start].chars().count() + 1;
             diags.push(Diagnostic {
                 rule: rule_name,
                 message: "OR at end of line; prefer leading operators \u{2014} move OR to the start of the next line".to_string(),

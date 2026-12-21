@@ -10,7 +10,7 @@ impl Rule for CreateViewWithSelectStar {
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
         let source = &ctx.source;
         let skip = ctx.skip_map();
-        let lower = source.to_lowercase();
+        let lower = source.to_ascii_lowercase();
         let bytes = lower.as_bytes();
         let len = bytes.len();
 
@@ -22,7 +22,7 @@ impl Rule for CreateViewWithSelectStar {
         let mut i = 0;
 
         while i + create_len <= len {
-            if !skip.is_skipped(i) && lower[i..].starts_with(create_kw) {
+            if !skip.is_skipped(i) && lower.as_bytes()[i..].starts_with(create_kw.as_bytes()) {
                 let before_ok = i == 0 || {
                     let b = bytes[i - 1];
                     !b.is_ascii_alphanumeric() && b != b'_'
@@ -93,7 +93,7 @@ fn contains_select_star(window: &str) -> bool {
     let pat_len = pat.len();
     let mut i = 0;
     while i + pat_len <= len {
-        if window[i..].starts_with(pat) {
+        if window.as_bytes()[i..].starts_with(pat.as_bytes()) {
             // Word boundary before
             let before_ok = i == 0 || {
                 let b = bytes[i - 1];
@@ -123,7 +123,7 @@ fn find_keyword_in(window: &str, keyword: &str) -> Option<usize> {
     let len = bytes.len();
     let mut i = 0;
     while i + kw_len <= len {
-        if window[i..].starts_with(keyword) {
+        if window.as_bytes()[i..].starts_with(keyword.as_bytes()) {
             let before_ok = i == 0 || {
                 let b = bytes[i - 1];
                 !b.is_ascii_alphanumeric() && b != b'_'

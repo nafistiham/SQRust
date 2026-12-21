@@ -98,7 +98,7 @@ fn is_coalesce_single_arg(expr: &Expr) -> bool {
             .name
             .0
             .last()
-            .map(|ident| ident.value.to_uppercase())
+            .map(|ident| ident.value.to_ascii_uppercase())
             .unwrap_or_default();
 
         if func_name != "COALESCE" {
@@ -218,8 +218,8 @@ fn find_coalesce_pos(source: &str) -> (usize, usize) {
 /// Finds the first occurrence of a keyword (case-insensitive, word-boundary)
 /// in `source` and returns a 1-indexed (line, col). Falls back to (1, 1).
 fn find_keyword_pos(source: &str, keyword: &str) -> (usize, usize) {
-    let upper = source.to_uppercase();
-    let kw_upper = keyword.to_uppercase();
+    let upper = source.to_ascii_uppercase();
+    let kw_upper = keyword.to_ascii_uppercase();
     let bytes = upper.as_bytes();
     let kw_bytes = kw_upper.as_bytes();
     let kw_len = kw_bytes.len();

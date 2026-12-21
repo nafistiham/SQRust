@@ -117,8 +117,8 @@ fn check_case_expr(bytes: &[u8], len: usize, skip: &SkipMap, source: &str, after
         return None;
     }
 
-    let first = branch_values[0].to_lowercase();
-    let all_same = branch_values.iter().all(|v| v.to_lowercase() == first);
+    let first = branch_values[0].to_ascii_lowercase();
+    let all_same = branch_values.iter().all(|v| v.to_ascii_lowercase() == first);
 
     if all_same {
         Some(case_kw_start)
@@ -158,7 +158,7 @@ fn extract_single_token_literal(bytes: &[u8], len: usize, skip: &SkipMap, _sourc
         let raw = std::str::from_utf8(&bytes[start..p]).ok()?;
         // Normalize: lowercase the content (strip outer quotes for comparison).
         let inner = &raw[1..raw.len().saturating_sub(1)];
-        return Some((inner.to_lowercase(), p));
+        return Some((inner.to_ascii_lowercase(), p));
     }
 
     // NULL keyword.

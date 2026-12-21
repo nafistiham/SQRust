@@ -84,7 +84,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
         return Vec::new();
     }
 
-    let lower = source.to_lowercase();
+    let lower = source.to_ascii_lowercase();
     let lower_bytes = lower.as_bytes();
 
     let is_null_kw = b"is null";

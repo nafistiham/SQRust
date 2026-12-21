@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Expr, Query, Select, SelectItem, SetExpr, Statement, TableFactor, Value};
 
 pub struct RedundantBetween;
@@ -182,8 +182,8 @@ fn check_expr(expr: &Expr, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
 /// Finds the first word-boundary occurrence of `keyword` (case-insensitive) in
 /// `source` and returns a 1-indexed (line, col). Falls back to (1, 1).
 fn find_keyword_position(source: &str, keyword: &str) -> (usize, usize) {
-    let upper = source.to_uppercase();
-    let kw_upper = keyword.to_uppercase();
+    let upper = source.to_ascii_uppercase();
+    let kw_upper = keyword.to_ascii_uppercase();
     let kw_len = kw_upper.len();
     let bytes = upper.as_bytes();
     let len = bytes.len();
@@ -207,7 +207,7 @@ fn find_keyword_position(source: &str, keyword: &str) -> (usize, usize) {
                 return line_col(source, abs);
             }
 
-            pos = abs + 1;
+            pos = next_char(&upper, abs);
         } else {
             break;
         }

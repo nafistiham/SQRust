@@ -104,7 +104,7 @@ fn is_concat_with_null(expr: &Expr) -> bool {
         .name
         .0
         .last()
-        .map(|ident| ident.value.to_uppercase())
+        .map(|ident| ident.value.to_ascii_uppercase())
         .unwrap_or_default();
 
     // Only flag CONCAT, not CONCAT_WS or any other function.
@@ -216,8 +216,8 @@ fn check_expr(expr: &Expr, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
 /// Finds the first occurrence of `keyword` (case-insensitive, word-boundary)
 /// in `source` and returns a 1-indexed (line, col). Falls back to (1, 1).
 fn find_keyword_pos(source: &str, keyword: &str) -> (usize, usize) {
-    let upper = source.to_uppercase();
-    let kw_upper = keyword.to_uppercase();
+    let upper = source.to_ascii_uppercase();
+    let kw_upper = keyword.to_ascii_uppercase();
     let bytes = upper.as_bytes();
     let kw_bytes = kw_upper.as_bytes();
     let kw_len = kw_bytes.len();

@@ -56,7 +56,7 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
                 let next = bytes[i];
                 let is_close_star = next == b'*' && i + 1 < len && bytes[i + 1] == b'/';
                 if next != b' ' && next != b'\t' && next != b'\n' && next != b'\r' && !is_close_star {
-                    let col = comment_start - line_start + 1;
+                    let col = source[line_start..comment_start].chars().count() + 1;
                     diags.push(Diagnostic {
                         rule: rule_name,
                         message: "Block comment '/*' should be followed by a space — write '/* comment */' not '/*comment*/'".to_string(),
@@ -100,7 +100,7 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
             if i < len {
                 let next = bytes[i];
                 if next != b' ' && next != b'\t' && next != b'\n' && next != b'\r' {
-                    let col = comment_start - line_start + 1;
+                    let col = source[line_start..comment_start].chars().count() + 1;
                     diags.push(Diagnostic {
                         rule: rule_name,
                         message: "Line comment '--' should be followed by a space — write '-- comment' not '--comment'".to_string(),

@@ -60,7 +60,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
             // We only reach here when before_ok is true.
             if after < len && is_word_byte(bytes[after]) && !skip[after] {
                 // AS immediately followed by word char with no space — violation.
-                let col = i - line_start + 1;
+                let col = source[line_start..i].chars().count() + 1;
                 diags.push(Diagnostic {
                     rule: rule_name,
                     message: "Missing space after AS — write 'AS alias' not 'ASalias'".to_string(),

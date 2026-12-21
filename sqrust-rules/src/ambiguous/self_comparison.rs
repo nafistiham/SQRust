@@ -121,7 +121,7 @@ fn self_comparison_name<'a>(left: &'a Expr, right: &'a Expr) -> Option<String> {
 
     match (l, r) {
         (Expr::Identifier(li), Expr::Identifier(ri)) => {
-            if li.value.to_lowercase() == ri.value.to_lowercase() {
+            if li.value.to_ascii_lowercase() == ri.value.to_ascii_lowercase() {
                 Some(li.value.clone())
             } else {
                 None
@@ -132,7 +132,7 @@ fn self_comparison_name<'a>(left: &'a Expr, right: &'a Expr) -> Option<String> {
                 && lparts
                     .iter()
                     .zip(rparts.iter())
-                    .all(|(a, b)| a.value.to_lowercase() == b.value.to_lowercase())
+                    .all(|(a, b)| a.value.to_ascii_lowercase() == b.value.to_ascii_lowercase())
             {
                 let name = lparts
                     .iter()
@@ -220,8 +220,8 @@ fn check_expr(expr: &Expr, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
 /// Finds the first word-boundary occurrence of `name` (case-insensitive) in
 /// `source` and returns a 1-indexed (line, col). Falls back to (1, 1).
 fn find_identifier_position(source: &str, name: &str) -> (usize, usize) {
-    let upper = source.to_uppercase();
-    let name_upper = name.to_uppercase();
+    let upper = source.to_ascii_uppercase();
+    let name_upper = name.to_ascii_uppercase();
     let bytes = upper.as_bytes();
     let name_bytes = name_upper.as_bytes();
     let name_len = name_bytes.len();

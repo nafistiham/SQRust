@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Query, SelectItem, SetExpr, Statement, TableFactor, Value};
 
 pub struct SelectNullExpression;
@@ -81,7 +81,7 @@ fn check_table_factor(tf: &TableFactor, ctx: &FileContext, diags: &mut Vec<Diagn
 /// and return its 1-indexed (line, col). Falls back to (1, 1).
 fn find_null_pos(source: &str) -> (usize, usize) {
     let keyword = "NULL";
-    let upper_src = source.to_uppercase();
+    let upper_src = source.to_ascii_uppercase();
     let kw_len = keyword.len();
     let bytes = upper_src.as_bytes();
     let len = bytes.len();
@@ -105,7 +105,7 @@ fn find_null_pos(source: &str) -> (usize, usize) {
                 return line_col(source, abs);
             }
 
-            pos = abs + 1;
+            pos = next_char(&upper_src, abs);
         } else {
             break;
         }

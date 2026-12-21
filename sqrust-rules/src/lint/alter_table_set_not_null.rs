@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 
 pub struct AlterTableSetNotNull;
 
@@ -10,7 +10,7 @@ impl Rule for AlterTableSetNotNull {
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
         let source = &ctx.source;
         let skip = ctx.skip_map();
-        let upper = source.to_uppercase();
+        let upper = source.to_ascii_uppercase();
 
         let mut diags = Vec::new();
 
@@ -44,7 +44,7 @@ impl Rule for AlterTableSetNotNull {
 
                 // Check if this position is inside a string or comment — skip if so.
                 if skip[abs] {
-                    search_from = abs + 1;
+                    search_from = next_char(&upper, abs);
                     continue;
                 }
 
@@ -71,7 +71,7 @@ impl Rule for AlterTableSetNotNull {
                     });
                 }
 
-                search_from = abs + 1;
+                search_from = next_char(&upper, abs);
             }
         }
 

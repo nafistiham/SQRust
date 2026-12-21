@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Query, SelectItem, SetExpr, Statement, TableFactor};
 use std::collections::HashMap;
 
@@ -45,7 +45,7 @@ fn check_set_expr(expr: &SetExpr, source: &str, diags: &mut Vec<Diagnostic>) {
                 let canonical = match item {
                     SelectItem::UnnamedExpr(expr) => canonical_expr_name(expr),
                     SelectItem::ExprWithAlias { alias, .. } => {
-                        Some(alias.value.to_lowercase())
+                        Some(alias.value.to_ascii_lowercase())
                     }
                     // Wildcards and qualified wildcards are ignored.
                     SelectItem::Wildcard(_) | SelectItem::QualifiedWildcard(_, _) => None,
@@ -102,10 +102,10 @@ fn check_table_factor(tf: &TableFactor, source: &str, diags: &mut Vec<Diagnostic
 /// Returns `None` for expressions that can't be meaningfully compared (literals, function calls, etc.).
 fn canonical_expr_name(expr: &sqlparser::ast::Expr) -> Option<String> {
     match expr {
-        sqlparser::ast::Expr::Identifier(id) => Some(id.value.to_lowercase()),
+        sqlparser::ast::Expr::Identifier(id) => Some(id.value.to_ascii_lowercase()),
         sqlparser::ast::Expr::CompoundIdentifier(parts) => {
             // Use the last part (the column name), ignoring table/schema qualifiers.
-            parts.last().map(|id| id.value.to_lowercase())
+            parts.last().map(|id| id.value.to_ascii_lowercase())
         }
         _ => None,
     }
@@ -114,7 +114,7 @@ fn canonical_expr_name(expr: &sqlparser::ast::Expr) -> Option<String> {
 /// Finds the first whole-word occurrence of `name` in `source` (case-insensitive)
 /// and returns its 1-indexed (line, col). Falls back to (1, 1) if not found.
 fn find_identifier_position(source: &str, name: &str) -> (usize, usize) {
-    let source_lower = source.to_lowercase();
+    let source_lower = source.to_ascii_lowercase();
     let bytes = source_lower.as_bytes();
     let name_len = name.len();
     let src_len = bytes.len();
@@ -139,7 +139,7 @@ fn find_identifier_position(source: &str, name: &str) -> (usize, usize) {
         if before_ok && after_ok {
             return line_col(source, abs);
         }
-        search_from = abs + 1;
+        search_from = next_char(&source_lower, abs);
     }
 
     (1, 1)

@@ -236,8 +236,8 @@ fn check_expr(expr: &Expr, diags: &mut Vec<Diagnostic>, source: &str, occ: &mut 
 /// Finds the (line, col) of the `nth` (0-indexed) whole-word, case-insensitive
 /// occurrence of `phrase` in `source`. Returns (1, 1) if not found.
 fn find_nth_phrase(source: &str, phrase: &str, nth: usize) -> (usize, usize) {
-    let phrase_upper = phrase.to_uppercase();
-    let source_upper = source.to_uppercase();
+    let phrase_upper = phrase.to_ascii_uppercase();
+    let source_upper = source.to_ascii_uppercase();
     let phrase_bytes = phrase_upper.as_bytes();
     let src_bytes = source_upper.as_bytes();
     let phrase_len = phrase_bytes.len();

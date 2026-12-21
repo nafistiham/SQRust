@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{ColumnOption, Statement, TableConstraint};
 
 pub struct MultiplePrimaryKeys;
@@ -16,7 +16,7 @@ impl Rule for MultiplePrimaryKeys {
 
         let mut diags = Vec::new();
         let source = &ctx.source;
-        let source_upper = source.to_uppercase();
+        let source_upper = source.to_ascii_uppercase();
 
         for stmt in &ctx.statements {
             if let Statement::CreateTable(create_table) = stmt {
@@ -74,7 +74,7 @@ fn count_primary_keys(create_table: &sqlparser::ast::CreateTable) -> usize {
 /// Scans for "CREATE" followed eventually by the table name on the same
 /// statement. Falls back to (1, 1).
 fn find_create_table_position(source: &str, source_upper: &str, table_name: &str) -> (usize, usize) {
-    let table_upper = table_name.to_uppercase();
+    let table_upper = table_name.to_ascii_uppercase();
     let bytes = source_upper.as_bytes();
     let len = bytes.len();
     let create_kw = b"CREATE";
@@ -107,7 +107,7 @@ fn find_create_table_position(source: &str, source_upper: &str, table_name: &str
             }
         }
 
-        search_from = abs + 1;
+        search_from = next_char(source_upper, abs);
     }
 
     (1, 1)

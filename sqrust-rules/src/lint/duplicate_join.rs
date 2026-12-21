@@ -104,7 +104,7 @@ fn table_factor_name(tf: &TableFactor, src: &str, start: usize) -> Option<(Strin
             let full_name = name
                 .0
                 .iter()
-                .map(|i| i.value.to_lowercase())
+                .map(|i| i.value.to_ascii_lowercase())
                 .collect::<Vec<_>>()
                 .join(".");
             let last = name.0.last()?.value.clone();

@@ -40,7 +40,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
 
         // Pattern 1: `[` immediately followed by a space.
         if bytes[i] == b'[' && i + 1 < len && bytes[i + 1] == b' ' && !skip[i + 1] {
-            let col = i - line_start + 1;
+            let col = source[line_start..i].chars().count() + 1;
             diags.push(Diagnostic {
                 rule: rule_name,
                 message: "Space after '[' in bracket-quoted identifier \
@@ -53,7 +53,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
 
         // Pattern 2: a space immediately followed by `]`.
         if bytes[i] == b' ' && i + 1 < len && bytes[i + 1] == b']' && !skip[i + 1] {
-            let col = i - line_start + 1;
+            let col = source[line_start..i].chars().count() + 1;
             diags.push(Diagnostic {
                 rule: rule_name,
                 message: "Space before ']' in bracket-quoted identifier \

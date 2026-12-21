@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Join, JoinConstraint, JoinOperator, Query, SetExpr, Statement, TableFactor};
 
 pub struct NaturalJoin;
@@ -107,8 +107,8 @@ fn recurse_table_factor(
 /// in `source`. Returns a 1-indexed (line, col) pair. Falls back to (1, 1) if
 /// not found.
 fn find_keyword_pos(source: &str, keyword: &str) -> (usize, usize) {
-    let upper = source.to_uppercase();
-    let kw_upper = keyword.to_uppercase();
+    let upper = source.to_ascii_uppercase();
+    let kw_upper = keyword.to_ascii_uppercase();
     let kw_len = kw_upper.len();
     let bytes = upper.as_bytes();
     let len = bytes.len();
@@ -133,7 +133,7 @@ fn find_keyword_pos(source: &str, keyword: &str) -> (usize, usize) {
                 return line_col(source, abs);
             }
 
-            pos = abs + 1;
+            pos = next_char(&upper, abs);
         } else {
             break;
         }

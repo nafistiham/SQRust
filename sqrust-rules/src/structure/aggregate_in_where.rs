@@ -129,7 +129,7 @@ fn collect_aggregates_in_expr(
                 .name
                 .0
                 .last()
-                .map(|ident| ident.value.to_uppercase())
+                .map(|ident| ident.value.to_ascii_uppercase())
                 .unwrap_or_default();
 
             if AGGREGATES.contains(&name_upper.as_str()) {

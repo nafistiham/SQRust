@@ -20,7 +20,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
         return Vec::new();
     }
 
-    let upper = source.to_uppercase();
+    let upper = source.to_ascii_uppercase();
     let upper_bytes = upper.as_bytes();
 
     let mut diags = Vec::new();

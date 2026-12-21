@@ -96,7 +96,7 @@ fn recurse_table_factor(
 /// Finds the byte position of the first `SELECT` keyword in `source` and
 /// returns a 1-indexed (line, col). Falls back to (1, 1) if not found.
 fn find_select_position(source: &str) -> (usize, usize) {
-    let upper = source.to_uppercase();
+    let upper = source.to_ascii_uppercase();
     let bytes = upper.as_bytes();
     let kw = b"SELECT";
 

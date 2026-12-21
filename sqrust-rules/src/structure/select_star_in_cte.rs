@@ -1,4 +1,4 @@
-use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{is_word_byte, line_col, next_char, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Query, SelectItem, SetExpr, Statement, TableFactor};
 
 pub struct SelectStarInCTE;
@@ -182,11 +182,11 @@ fn check_table_factor_for_nested_ctes(
 /// it. Falls back to (1, 1).
 fn find_star_after_select(source: &str, cte_name: &str) -> (usize, usize) {
     let bytes = source.as_bytes();
-    let upper = source.to_uppercase();
+    let upper = source.to_ascii_uppercase();
     let len = bytes.len();
 
     // Find the CTE name in source (case-insensitive).
-    let name_upper = cte_name.to_uppercase();
+    let name_upper = cte_name.to_ascii_uppercase();
     let name_len = name_upper.len();
 
     let mut search = 0usize;
@@ -206,7 +206,7 @@ fn find_star_after_select(source: &str, cte_name: &str) -> (usize, usize) {
                 return line_col(source, star_offset);
             }
         }
-        search = abs + 1;
+        search = next_char(&upper, abs);
     }
 
     (1, 1)
@@ -226,7 +226,7 @@ fn find_select_star_after(source: &str, upper: &str, start: usize) -> Option<usi
     while i + kw_len <= len {
         let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
         if before_ok {
-            let matches = upper[i..].starts_with("SELECT");
+            let matches = upper.as_bytes()[i..].starts_with(b"SELECT");
             if matches {
                 let after = i + kw_len;
                 let after_ok = after >= len || !is_word_byte(bytes[after]);
@@ -249,8 +249,7 @@ fn find_select_star_after(source: &str, upper: &str, start: usize) -> Option<usi
     while j + from_len <= len {
         let before_ok = j == 0 || !is_word_byte(bytes[j - 1]);
         if before_ok {
-            let upper_slice = &upper[j..];
-            if upper_slice.starts_with("FROM") {
+            if upper.as_bytes()[j..].starts_with(b"FROM") {
                 let after = j + from_len;
                 let after_ok = after >= len || !is_word_byte(bytes[after]);
                 if after_ok {

@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 
 pub struct AddColumnWithoutDefault;
 
@@ -10,7 +10,7 @@ impl Rule for AddColumnWithoutDefault {
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
         let source = &ctx.source;
         let skip = ctx.skip_map();
-        let lower = source.to_lowercase();
+        let lower = source.to_ascii_lowercase();
         let bytes = lower.as_bytes();
         let len = bytes.len();
         let mut diags = Vec::new();
@@ -24,7 +24,7 @@ impl Rule for AddColumnWithoutDefault {
             }
 
             // Look for "add" keyword (case-insensitive via lower).
-            if !lower[i..].starts_with("add") {
+            if !lower.as_bytes()[i..].starts_with(b"add") {
                 i += 1;
                 continue;
             }
@@ -55,7 +55,7 @@ impl Rule for AddColumnWithoutDefault {
                 j += 1;
             }
 
-            if j >= len || skip.is_skipped(j) || !lower[j..].starts_with("column") {
+            if j >= len || skip.is_skipped(j) || !lower.as_bytes()[j..].starts_with(b"column") {
                 i += 1;
                 continue;
             }
@@ -131,7 +131,7 @@ fn contains_word_boundary_keyword(text: &str, keyword: &str) -> bool {
         if before_ok && after_ok {
             return true;
         }
-        search_from = abs + 1;
+        search_from = next_char(text, abs);
     }
 
     false

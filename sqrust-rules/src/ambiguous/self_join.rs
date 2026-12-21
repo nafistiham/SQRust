@@ -88,9 +88,9 @@ fn collect_table_ref(
         let table_name = name
             .0
             .last()
-            .map(|i| i.value.to_lowercase())
+            .map(|i| i.value.to_ascii_lowercase())
             .unwrap_or_default();
-        let alias_name = alias.as_ref().map(|a| a.name.value.to_lowercase());
+        let alias_name = alias.as_ref().map(|a| a.name.value.to_ascii_lowercase());
         refs.push((table_name, alias_name));
     }
 }

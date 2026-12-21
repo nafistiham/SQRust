@@ -61,7 +61,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
             let after = i + kw.len();
             // Check: keyword immediately followed by '(' with no space.
             if after < len && bytes[after] == b'(' && !skip[after] {
-                let col = i - line_start + 1;
+                let col = source[line_start..i].chars().count() + 1;
                 let kw_str = std::str::from_utf8(kw).unwrap_or("?");
                 diags.push(Diagnostic {
                     rule: rule_name,

@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{
     Expr, Function, FunctionArg, FunctionArgExpr, FunctionArguments, OrderByExpr, Query, Select,
     SelectItem, SetExpr, Statement, TableFactor, WindowFrameBound, WindowFrameUnits, WindowType,
@@ -239,7 +239,7 @@ fn is_rows_unbounded_all(frame: &sqlparser::ast::WindowFrame) -> bool {
 /// and return its 1-indexed (line, col). Falls back to (1, 1).
 fn find_over_pos(source: &str) -> (usize, usize) {
     let keyword = "OVER";
-    let upper = source.to_uppercase();
+    let upper = source.to_ascii_uppercase();
     let kw_len = keyword.len();
     let bytes = upper.as_bytes();
     let len = bytes.len();
@@ -263,7 +263,7 @@ fn find_over_pos(source: &str) -> (usize, usize) {
                 return line_col(source, abs);
             }
 
-            pos = abs + 1;
+            pos = next_char(&upper, abs);
         } else {
             break;
         }

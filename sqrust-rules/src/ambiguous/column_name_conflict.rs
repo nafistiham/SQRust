@@ -78,11 +78,11 @@ fn recurse_table_subqueries(
 /// - Other `UnnamedExpr` → None (no predictable name)
 fn output_name(item: &SelectItem) -> Option<String> {
     match item {
-        SelectItem::ExprWithAlias { alias, .. } => Some(alias.value.to_lowercase()),
+        SelectItem::ExprWithAlias { alias, .. } => Some(alias.value.to_ascii_lowercase()),
         SelectItem::UnnamedExpr(expr) => match expr {
-            Expr::Identifier(ident) => Some(ident.value.to_lowercase()),
+            Expr::Identifier(ident) => Some(ident.value.to_ascii_lowercase()),
             Expr::CompoundIdentifier(parts) => {
-                parts.last().map(|p| p.value.to_lowercase())
+                parts.last().map(|p| p.value.to_ascii_lowercase())
             }
             _ => None,
         },

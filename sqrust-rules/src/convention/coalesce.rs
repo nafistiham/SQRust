@@ -129,7 +129,7 @@ impl Rule for Coalesce {
                     rule: self.name(),
                     message: format!(
                         "Use COALESCE instead of {}()",
-                        func_name.to_uppercase()
+                        func_name.to_ascii_uppercase()
                     ),
                     line,
                     col,

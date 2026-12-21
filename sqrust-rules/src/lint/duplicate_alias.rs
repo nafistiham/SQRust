@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Query, SelectItem, SetExpr, Statement, TableFactor};
 use std::collections::HashMap;
 
@@ -44,7 +44,7 @@ fn check_set_expr(expr: &SetExpr, source: &str, diags: &mut Vec<Diagnostic>) {
 
             for item in &sel.projection {
                 if let SelectItem::ExprWithAlias { alias, .. } = item {
-                    let name = alias.value.to_lowercase();
+                    let name = alias.value.to_ascii_lowercase();
                     let count = seen.entry(name.clone()).or_insert(0);
                     *count += 1;
                     if *count == 2 {
@@ -97,7 +97,7 @@ fn check_table_factor(tf: &TableFactor, source: &str, diags: &mut Vec<Diagnostic
 /// Finds the first occurrence of `AS <alias>` (case-insensitive) in `source`
 /// and returns its 1-indexed (line, col). Falls back to (1, 1) if not found.
 fn find_alias_position(source: &str, alias: &str) -> (usize, usize) {
-    let source_lower = source.to_lowercase();
+    let source_lower = source.to_ascii_lowercase();
     let pattern = format!("as {}", alias);
 
     let mut search_from = 0usize;
@@ -126,7 +126,7 @@ fn find_alias_position(source: &str, alias: &str) -> (usize, usize) {
         if before_ok && after_ok {
             return line_col(source, abs);
         }
-        search_from = abs + 1;
+        search_from = next_char(&source_lower, abs);
     }
 
     (1, 1)

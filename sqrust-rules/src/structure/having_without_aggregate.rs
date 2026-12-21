@@ -111,7 +111,7 @@ fn has_aggregate(expr: &Expr) -> bool {
                 .name
                 .0
                 .last()
-                .map(|i| i.value.to_uppercase())
+                .map(|i| i.value.to_ascii_uppercase())
                 .unwrap_or_default();
             matches!(
                 name.as_str(),

@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 
 pub struct AlterTableAddNotNullWithoutDefault;
 
@@ -14,7 +14,7 @@ impl Rule for AlterTableAddNotNullWithoutDefault {
         let skip = ctx.skip_map();
 
         let mut diags = Vec::new();
-        let upper = source.to_uppercase();
+        let upper = source.to_ascii_uppercase();
         let upper_bytes = upper.as_bytes();
 
         let mut i = 0;
@@ -26,7 +26,7 @@ impl Rule for AlterTableAddNotNullWithoutDefault {
             }
 
             // Look for "ALTER" keyword (word-boundary, case-insensitive via upper).
-            if !upper[i..].starts_with("ALTER") {
+            if !upper.as_bytes()[i..].starts_with(b"ALTER") {
                 i += 1;
                 continue;
             }
@@ -57,7 +57,7 @@ impl Rule for AlterTableAddNotNullWithoutDefault {
                 j += 1;
             }
 
-            if j >= len || skip[j] || !upper[j..].starts_with("TABLE") {
+            if j >= len || skip[j] || !upper.as_bytes()[j..].starts_with(b"TABLE") {
                 i += 1;
                 continue;
             }
@@ -147,7 +147,7 @@ fn find_word_boundary_keyword(text: &str, keyword: &str) -> Option<usize> {
         if before_ok && after_ok {
             return Some(abs);
         }
-        search_from = abs + 1;
+        search_from = next_char(text, abs);
     }
 
     None

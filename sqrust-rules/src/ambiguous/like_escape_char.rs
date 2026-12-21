@@ -131,6 +131,6 @@ fn has_backslash_escape(content: &[u8]) -> bool {
 /// (ignoring leading whitespace).
 fn has_escape_clause(s: &str) -> bool {
     let trimmed = s.trim_start();
-    let upper: String = trimmed.chars().take(6).collect::<String>().to_uppercase();
+    let upper: String = trimmed.chars().take(6).collect::<String>().to_ascii_uppercase();
     upper.starts_with("ESCAPE")
 }

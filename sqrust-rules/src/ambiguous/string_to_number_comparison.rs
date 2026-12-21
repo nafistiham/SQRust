@@ -104,7 +104,7 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
                 if bytes[i] == b'\'' {
                     let token_start = i;
                     let token_line = line;
-                    let token_col = token_start - line_start + 1;
+                    let token_col = source[line_start..token_start].chars().count() + 1;
 
                     // Scan past the single-quoted string
                     i += 1; // skip opening quote
@@ -159,7 +159,7 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
                 if bytes[i].is_ascii_digit() {
                     let num_start = i;
                     let num_line = line;
-                    let num_col = num_start - line_start + 1;
+                    let num_col = source[line_start..num_start].chars().count() + 1;
 
                     let num_end = skip_numeric_literal(bytes, len, i);
                     if num_end == num_start {

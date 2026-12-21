@@ -41,7 +41,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
         if bytes[i] == b',' {
             let comma_pos = i;
             let comma_line = line;
-            let comma_col = comma_pos - line_start + 1;
+            let comma_col = source[line_start..comma_pos].chars().count() + 1;
 
             // Scan forward past whitespace/newlines/inline-comments to find the next token.
             let mut j = i + 1;

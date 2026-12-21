@@ -60,7 +60,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
                         .all(|k| bytes[k] == b' ' || bytes[k] == b'\t');
 
                     if !only_ws_before {
-                        let col = i - line_start + 1;
+                        let col = source[line_start..i].chars().count() + 1;
                         diags.push(Diagnostic {
                             rule: rule_name,
                             message: "Closing parenthesis of a multi-line expression should be on its own line".to_string(),

@@ -93,7 +93,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
 
         if b == b' ' {
             let run_start = i;
-            let run_start_col = run_start - line_start + 1;
+            let run_start_col = source[line_start..run_start].chars().count() + 1;
 
             let mut run_end = i;
             while run_end < len && bytes[run_end] == b' ' {

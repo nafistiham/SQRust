@@ -53,7 +53,7 @@ impl Rule for ImplicitBooleanComparison {
             };
 
             let op_start = i;
-            let op_col = op_start - line_start + 1;
+            let op_col = source[line_start..op_start].chars().count() + 1;
             i += op_len;
 
             // Skip whitespace after operator

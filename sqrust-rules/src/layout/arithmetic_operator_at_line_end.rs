@@ -65,7 +65,7 @@ impl Rule for ArithmeticOperatorAtLineEnd {
             // trimmed has the same leading content as line, just trailing whitespace stripped,
             // so trimmed.len() characters are already the exact byte-length up to (and
             // including) the operator.
-            let col = trimmed.len();
+            let col = trimmed.chars().count();
 
             diags.push(Diagnostic {
                 rule: self.name(),

@@ -132,7 +132,7 @@ fn collect_select_names(projection: &[SelectItem]) -> HashSet<String> {
                 }
             }
             SelectItem::ExprWithAlias { alias, .. } => {
-                names.insert(alias.value.to_lowercase());
+                names.insert(alias.value.to_ascii_lowercase());
             }
         }
     }
@@ -143,10 +143,10 @@ fn collect_select_names(projection: &[SelectItem]) -> HashSet<String> {
 /// Returns `None` for complex expressions like function calls or arithmetic.
 fn extract_identifier_name(expr: &Expr) -> Option<String> {
     match expr {
-        Expr::Identifier(ident) => Some(ident.value.to_lowercase()),
+        Expr::Identifier(ident) => Some(ident.value.to_ascii_lowercase()),
         Expr::CompoundIdentifier(parts) => {
             // Use the last part (the column name).
-            parts.last().map(|i| i.value.to_lowercase())
+            parts.last().map(|i| i.value.to_ascii_lowercase())
         }
         _ => None,
     }
@@ -156,8 +156,8 @@ fn extract_identifier_name(expr: &Expr) -> Option<String> {
 /// in `source` at a word boundary and returns a 1-indexed (line, col).
 /// Falls back to (1, 1) if not found.
 fn find_nth_keyword_position(source: &str, keyword: &str, n: usize) -> (usize, usize) {
-    let upper = source.to_uppercase();
-    let kw_upper = keyword.to_uppercase();
+    let upper = source.to_ascii_uppercase();
+    let kw_upper = keyword.to_ascii_uppercase();
     let bytes = upper.as_bytes();
     let kw_bytes = kw_upper.as_bytes();
     let kw_len = kw_bytes.len();

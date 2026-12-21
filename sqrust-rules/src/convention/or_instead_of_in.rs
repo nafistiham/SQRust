@@ -155,10 +155,10 @@ fn collect_or_equalities(expr: &Expr, out: &mut Vec<(String, usize)>, src: &str,
 
 fn expr_to_col_name(expr: &Expr) -> Option<String> {
     match expr {
-        Expr::Identifier(i) => Some(i.value.to_lowercase()),
+        Expr::Identifier(i) => Some(i.value.to_ascii_lowercase()),
         Expr::CompoundIdentifier(parts) => {
             // Use the full dotted path for qualified refs
-            Some(parts.iter().map(|p| p.value.to_lowercase()).collect::<Vec<_>>().join("."))
+            Some(parts.iter().map(|p| p.value.to_ascii_lowercase()).collect::<Vec<_>>().join("."))
         }
         _ => None,
     }
