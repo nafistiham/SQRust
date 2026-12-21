@@ -8,52 +8,42 @@ impl Rule for PreferAnsiTrim {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        let source = &ctx.source;
-        let skip = ctx.skip_map();
-        let mut diags = Vec::new();
-
-        for (keyword, message) in &[
-            (
-                "ltrim",
-                "LTRIM() is non-standard; use TRIM(LEADING ' ' FROM col) or TRIM(col) for portable SQL",
-            ),
-            (
-                "rtrim",
-                "RTRIM() is non-standard; use TRIM(TRAILING ' ' FROM col) or TRIM(col) for portable SQL",
-            ),
-        ] {
-            let lower = source.to_ascii_lowercase();
-            let kw_len = keyword.len();
-            let bytes = lower.as_bytes();
-            let len = bytes.len();
-            let mut i = 0;
-            while i + kw_len <= len {
-                if !skip.is_skipped(i) && lower.as_bytes()[i..].starts_with(keyword.as_bytes()) {
-                    let all_code = (i..i + kw_len).all(|k| !skip.is_skipped(k));
-                    if all_code {
-                        let before_ok = i == 0 || {
-                            let b = bytes[i - 1];
-                            !b.is_ascii_alphanumeric() && b != b'_'
-                        };
-                        let after_pos = i + kw_len;
-                        // Must be followed by '(' to be a function call
-                        let after_ok = after_pos < len && bytes[after_pos] == b'(';
-                        if before_ok && after_ok {
-                            let (line, col) = line_col(source, i);
-                            diags.push(Diagnostic {
-                                rule: self.name(),
-                                message: (*message).to_string(),
-                                line,
-                                col,
-                            });
-                        }
-                    }
-                }
-                i += 1;
-            }
+        // These two don't accept TRIM(LEADING ... FROM ...).
+        if matches!(ctx.dialect.as_deref(), Some("bigquery" | "snowflake")) {
+            return Vec::new();
         }
 
-        diags.sort_by_key(|d| (d.line, d.col));
-        diags
+        super::foreign_calls(ctx, &["LTRIM", "RTRIM"])
+            .filter_map(|(name, i)| {
+                let (line, col) = line_col(&ctx.source, ctx.tokens()[i].start);
+                Some(Diagnostic {
+                    rule: self.name(),
+                    message: format!(
+                        "{name}() is non-standard; use {} for portable SQL",
+                        standard_form(ctx, name, i)?
+                    ),
+                    line,
+                    col,
+                })
+            })
+            .collect()
     }
+}
+
+/// The same trim in standard SQL, or `None` if token `call` has an unexpected
+/// number of arguments.
+fn standard_form(ctx: &FileContext, name: &str, call: usize) -> Option<String> {
+    let side = if name == "LTRIM" {
+        "LEADING"
+    } else {
+        "TRAILING"
+    };
+    let arguments = super::arguments(ctx, call)?;
+    let (text, characters) = match arguments[..] {
+        [text] if !text.is_empty() => (text, "' '".to_string()),
+        [text, characters] => (text, super::excerpt(ctx, characters)),
+        _ => return None,
+    };
+    let text = super::excerpt(ctx, text);
+    Some(format!("TRIM({side} {characters} FROM {text})"))
 }

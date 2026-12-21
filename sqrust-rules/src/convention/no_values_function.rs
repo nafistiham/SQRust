@@ -1,6 +1,12 @@
-use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 
 pub struct NoValuesFunction;
+
+/// Words that tell the function in `ON DUPLICATE KEY UPDATE a = VALUES(a)` from
+/// the clause in `INSERT INTO t VALUES (1)` or `FROM (VALUES (1))`.
+const CLAUSES: &[&str] = &[
+    "UPDATE", "SET", "INSERT", "INTO", "SELECT", "FROM", "WHERE", "WITH",
+];
 
 impl Rule for NoValuesFunction {
     fn name(&self) -> &'static str {
@@ -8,121 +14,18 @@ impl Rule for NoValuesFunction {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        find_violations(&ctx.source, ctx.skip_map(), self.name())
+        let clauses = super::clauses(ctx, CLAUSES);
+        super::foreign_calls(ctx, &["VALUES"])
+            .filter(|&(_, i)| matches!(clauses[i], Some("UPDATE" | "SET")))
+            .map(|(_, i)| {
+                let (line, col) = line_col(&ctx.source, ctx.tokens()[i].start);
+                Diagnostic {
+                    rule: self.name(),
+                    message: "VALUES() function is MySQL-specific (used in ON DUPLICATE KEY UPDATE) — not supported in other databases".to_string(),
+                    line,
+                    col,
+                }
+            })
+            .collect()
     }
-}
-
-/// Check if the byte slice starting at `pos` (within `bytes`) contains `keyword`
-/// (case-insensitive) as a complete word. Returns true if found.
-fn contains_word_ci(bytes: &[u8], pos: usize, end: usize, keyword: &[u8]) -> bool {
-    let kw_len = keyword.len();
-    if end < kw_len {
-        return false;
-    }
-    let mut i = pos;
-    while i + kw_len <= end {
-        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
-        if before_ok && bytes[i..i + kw_len].eq_ignore_ascii_case(keyword) {
-            let after = i + kw_len;
-            let after_ok = after >= end || !is_word_byte(bytes[after]);
-            if after_ok {
-                return true;
-            }
-        }
-        i += 1;
-    }
-    false
-}
-
-fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec<Diagnostic> {
-    let bytes = source.as_bytes();
-    let len = bytes.len();
-
-    if len == 0 {
-        return Vec::new();
-    }
-
-    let mut diags = Vec::new();
-
-    // VALUES keyword length
-    let values_kw = b"VALUES";
-    let values_len = values_kw.len();
-
-    let mut i = 0;
-    while i < len {
-        if skip.is_skipped(i) {
-            i += 1;
-            continue;
-        }
-
-        // Try to match VALUES at position i with word boundary before
-        if i + values_len > len {
-            break;
-        }
-
-        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
-        if !before_ok {
-            i += 1;
-            continue;
-        }
-
-        if !bytes[i..i + values_len].eq_ignore_ascii_case(values_kw) {
-            i += 1;
-            continue;
-        }
-
-        // Ensure all VALUES chars are code (not in string/comment)
-        let all_code = (0..values_len).all(|k| !skip.is_skipped(i + k));
-        if !all_code {
-            i += 1;
-            continue;
-        }
-
-        let values_end = i + values_len;
-
-        // Word boundary after VALUES must be `(` for it to be a function call
-        if values_end >= len || bytes[values_end] != b'(' {
-            i += 1;
-            continue;
-        }
-
-        // Found `VALUES(`. Now determine if this is a function call (not INSERT clause).
-        // Look back up to 300 characters for expression-context keywords.
-        let window_start = if i >= 300 { i - 300 } else { 0 };
-        let context_slice = &bytes[window_start..i];
-
-        // Expression context keywords that indicate VALUES() function usage:
-        // ON DUPLICATE KEY UPDATE (most common case)
-        // SET (UPDATE ... SET col = VALUES(col))
-        // AND, OR, THEN, ELSE, WHERE (general expression context)
-        let is_expression_context = contains_word_ci(context_slice, 0, context_slice.len(), b"UPDATE")
-            || contains_word_ci(context_slice, 0, context_slice.len(), b"SET");
-
-        if is_expression_context {
-            // Additional check: make sure there's an INSERT in the context which means
-            // this is INSERT...VALUES clause, not the VALUES() function.
-            // If INSERT is present but VALUES( appears AFTER ON DUPLICATE KEY UPDATE,
-            // then it IS the function.
-            // We detect this by checking if ON DUPLICATE KEY UPDATE appears in context.
-            let has_on_duplicate = contains_word_ci(context_slice, 0, context_slice.len(), b"DUPLICATE");
-            let has_insert = contains_word_ci(context_slice, 0, context_slice.len(), b"INSERT");
-
-            // If INSERT is present and DUPLICATE is not, this might be INSERT SET (MySQL extension)
-            // or UPDATE SET. Flag it either way if UPDATE/SET is present.
-            let _ = has_insert; // captured for clarity; we flag based on expression context
-            let _ = has_on_duplicate;
-
-            let (line, col) = line_col(source, i);
-            diags.push(Diagnostic {
-                rule: rule_name,
-                message: "VALUES() function is MySQL-specific (used in ON DUPLICATE KEY UPDATE) — not supported in other databases".to_string(),
-                line,
-                col,
-            });
-        }
-
-        i = values_end + 1;
-    }
-
-    diags
 }

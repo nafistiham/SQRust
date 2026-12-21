@@ -103,3 +103,36 @@ fn values_function_after_set_keyword_violation() {
     let diags = check("INSERT INTO t (id, v) VALUES (1, 2) ON DUPLICATE KEY UPDATE v = VALUES(v)");
     assert_eq!(diags.len(), 1);
 }
+
+/// Check the way a user of this dialect would.
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    assert_eq!(ctx.parse_errors, Vec::<String>::new(), "{sql}");
+    NoValuesFunction.check(&ctx)
+}
+
+#[test]
+fn values_clause_after_an_update() {
+    for sql in [
+        "UPDATE counters SET n = n + 1 WHERE id = 1;\nINSERT INTO audit_log (id) VALUES(1);",
+        "UPDATE t SET a = s.a FROM (VALUES(1)) s(a)",
+        "MERGE INTO t USING s ON t.a = s.a WHEN MATCHED THEN UPDATE SET b = 1 \
+         WHEN NOT MATCHED THEN INSERT (a) VALUES(s.a)",
+    ] {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn function_inside_an_expression() {
+    let sql = "INSERT INTO t (a) VALUES(1)\nON DUPLICATE KEY UPDATE a = IF(a > 1, a, VALUES(a))";
+    let diags = check(sql);
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 42));
+}
+
+#[test]
+fn native_to_mysql() {
+    let sql = "INSERT INTO t (a) VALUES (1) ON DUPLICATE KEY UPDATE a = VALUES(a)";
+    assert!(check_in("mysql", sql).is_empty());
+}

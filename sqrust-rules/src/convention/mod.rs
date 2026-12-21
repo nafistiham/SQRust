@@ -67,3 +67,132 @@ pub mod no_ilike;
 pub mod prefer_coalesce_over_null_case;
 pub mod no_similar_to;
 pub mod no_money_type;
+
+use sqrust_core::{FileContext, Token};
+
+/// True if the file's dialect has built in a function that standard SQL lacks.
+/// For someone who chose that dialect it is no portability problem.
+fn is_native(ctx: &FileContext, function: &str) -> bool {
+    let native: &[&str] = match ctx.dialect.as_deref() {
+        Some("bigquery") => &["IF", "IFNULL", "INSTR", "SAFE_CAST"],
+        Some("duckdb") => &[
+            "GROUP_CONCAT",
+            "IF",
+            "IFNULL",
+            "INSTR",
+            "LCASE",
+            "LEN",
+            "LISTAGG",
+            "NOW",
+            "TRY_CAST",
+            "UCASE",
+            "YEAR",
+        ],
+        Some("mysql") => &[
+            "CONVERT",
+            "GROUP_CONCAT",
+            "IF",
+            "IFNULL",
+            "INSTR",
+            "ISNULL",
+            "LCASE",
+            "LOCATE",
+            "NOW",
+            "SYSDATE",
+            "UCASE",
+            "VALUES",
+            "YEAR",
+        ],
+        Some("postgres") | Some("postgresql") => &["CONVERT", "NOW"],
+        Some("snowflake") => &[
+            "CHARINDEX",
+            "DECODE",
+            "GETDATE",
+            "IFNULL",
+            "LEN",
+            "LISTAGG",
+            "NVL",
+            "NVL2",
+            "SYSDATE",
+            "TRY_CAST",
+            "YEAR",
+        ],
+        _ => &[],
+    };
+    native.contains(&function)
+}
+
+/// Every call of a function in `names` that isn't native to the file's dialect:
+/// its name as spelled in `names`, and the index of the token.
+fn foreign_calls<'a>(
+    ctx: &'a FileContext,
+    names: &'a [&'static str],
+) -> impl Iterator<Item = (&'static str, usize)> + 'a {
+    ctx.tokens()
+        .windows(2)
+        .enumerate()
+        .filter(|(_, pair)| pair[1].is_symbol(&ctx.source, '('))
+        .filter_map(|(i, pair)| {
+            let is_name = |name: &&str| pair[0].is_word(&ctx.source, name);
+            Some((names.iter().copied().find(is_name)?, i))
+        })
+        .filter(|(name, _)| !is_native(ctx, name))
+}
+
+/// The arguments of the call whose name is token `name`, or `None` if it isn't
+/// a call or its bracket is never closed. `f()` has one, which is empty.
+fn arguments(ctx: &FileContext, name: usize) -> Option<Vec<&[Token]>> {
+    let (open, rest) = ctx.tokens().get(name + 1..)?.split_first()?;
+    if !open.is_symbol(&ctx.source, '(') {
+        return None;
+    }
+    let close = rest.iter().position(|token| token.depth <= open.depth)?;
+    let is_comma =
+        |token: &Token| token.depth == open.depth + 1 && token.is_symbol(&ctx.source, ',');
+    Some(rest[..close].split(is_comma).collect())
+}
+
+/// For each token, the word of `words` that applies to it: the last one before
+/// it inside the same brackets, else the one that applies to the brackets.
+fn clauses(ctx: &FileContext, words: &[&'static str]) -> Vec<Option<&'static str>> {
+    let mut by_depth: Vec<Option<&'static str>> = Vec::new();
+    let mut previous: Option<&Token> = None;
+    let mut found = Vec::with_capacity(ctx.tokens().len());
+    for token in ctx.tokens() {
+        let outer = by_depth.last().copied().flatten();
+        by_depth.resize(token.depth + 1, outer);
+        found.push(by_depth[token.depth]);
+
+        // The `ON` of `SELECT DISTINCT ON (a) b` starts no join condition.
+        let after_distinct = previous.is_some_and(|p| p.is_word(&ctx.source, "DISTINCT"));
+        let is_word = |word: &&str| token.is_word(&ctx.source, word);
+        if token.is_symbol(&ctx.source, ';') {
+            by_depth.clear();
+        } else if let Some(word) = words.iter().copied().find(is_word) {
+            if !(after_distinct && word == "ON") {
+                by_depth[token.depth] = Some(word);
+            }
+        }
+        previous = Some(token);
+    }
+    found
+}
+
+/// SQL to quote in a message: on one line, without comments, and `...` if long.
+fn excerpt(ctx: &FileContext, tokens: &[Token]) -> String {
+    const MAX_LENGTH: usize = 60;
+    let mut text = String::new();
+    let mut end = None;
+    for token in tokens {
+        if end.is_some_and(|end| end < token.start) {
+            text.push(' ');
+        }
+        text.push_str(token.text(&ctx.source));
+        end = Some(token.end);
+    }
+    if text.len() > MAX_LENGTH {
+        "...".to_string()
+    } else {
+        text
+    }
+}

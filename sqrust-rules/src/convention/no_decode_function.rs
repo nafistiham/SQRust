@@ -1,9 +1,10 @@
-use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 
 pub struct NoDecodeFunction;
 
-const MESSAGE: &str =
-    "DECODE() is an Oracle-specific function; use CASE WHEN ... THEN ... END instead";
+/// Oracle's `DECODE(value, search, result, ...)`. With fewer arguments it is
+/// another function, which turns text such as base64 into bytes.
+const MIN_ARGUMENTS: usize = 3;
 
 impl Rule for NoDecodeFunction {
     fn name(&self) -> &'static str {
@@ -11,70 +12,20 @@ impl Rule for NoDecodeFunction {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        find_violations(&ctx.source, ctx.skip_map(), self.name())
+        super::foreign_calls(ctx, &["DECODE"])
+            .filter(|&(_, i)| {
+                super::arguments(ctx, i).is_some_and(|args| args.len() >= MIN_ARGUMENTS)
+            })
+            .map(|(_, i)| {
+                let (line, col) = line_col(&ctx.source, ctx.tokens()[i].start);
+                Diagnostic {
+                    rule: self.name(),
+                    message: "DECODE() is an Oracle-specific function; use CASE WHEN ... THEN ... END instead"
+                        .to_string(),
+                    line,
+                    col,
+                }
+            })
+            .collect()
     }
-}
-
-fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec<Diagnostic> {
-    let bytes = source.as_bytes();
-    let len = bytes.len();
-
-    if len == 0 {
-        return Vec::new();
-    }
-
-    let mut diags = Vec::new();
-
-    // "DECODE" is 6 characters
-    let keyword = b"DECODE";
-    let kw_len = keyword.len();
-
-    let mut i = 0;
-    while i + kw_len <= len {
-        // Skip positions inside string literals or comments
-        if skip.is_skipped(i) {
-            i += 1;
-            continue;
-        }
-
-        // Check word boundary before
-        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
-        if !before_ok {
-            i += 1;
-            continue;
-        }
-
-        // Case-insensitive match of "DECODE"
-        if !bytes[i..i + kw_len].eq_ignore_ascii_case(keyword) {
-            i += 1;
-            continue;
-        }
-
-        // Ensure none of the keyword bytes are in string/comment
-        let all_code = (0..kw_len).all(|k| !skip.is_skipped(i + k));
-        if !all_code {
-            i += 1;
-            continue;
-        }
-
-        let kw_end = i + kw_len;
-
-        // Must be immediately followed by '(' to be a function call
-        if kw_end >= len || bytes[kw_end] != b'(' {
-            i += 1;
-            continue;
-        }
-
-        let (line, col) = line_col(source, i);
-        diags.push(Diagnostic {
-            rule: rule_name,
-            message: MESSAGE.to_string(),
-            line,
-            col,
-        });
-
-        i = kw_end + 1;
-    }
-
-    diags
 }

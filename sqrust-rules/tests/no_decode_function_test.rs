@@ -108,3 +108,25 @@ fn decode_column_name_no_violation() {
     let diags = check("SELECT decode_value FROM t");
     assert!(diags.is_empty());
 }
+
+/// Check the way a user of this dialect would.
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    assert_eq!(ctx.parse_errors, Vec::<String>::new(), "{sql}");
+    NoDecodeFunction.check(&ctx)
+}
+
+#[test]
+fn decoding_text_into_bytes_is_another_function() {
+    let sql = "SELECT decode(payload, 'base64') AS decoded FROM events;";
+    assert!(check_in("postgres", sql).is_empty());
+    assert!(check(sql).is_empty());
+    assert!(check("SELECT decode(f(a, b, c), 'base64') FROM t").is_empty());
+}
+
+#[test]
+fn native_to_snowflake() {
+    let sql = "SELECT DECODE(a, 1, 'one', 'other') FROM t";
+    assert!(check_in("snowflake", sql).is_empty());
+    assert_eq!(check_in("postgres", sql).len(), 1);
+}

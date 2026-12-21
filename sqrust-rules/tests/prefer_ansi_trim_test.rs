@@ -86,3 +86,37 @@ fn rtrim_message_content() {
     assert_eq!(diags.len(), 1);
     assert!(diags[0].message.contains("RTRIM"));
 }
+
+/// Check the way a user of this dialect would.
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    assert_eq!(ctx.parse_errors, Vec::<String>::new(), "{sql}");
+    PreferAnsiTrim.check(&ctx)
+}
+
+#[test]
+fn message_keeps_the_side_and_the_characters() {
+    for (call, standard) in [
+        ("LTRIM(name, 'x')", "use TRIM(LEADING 'x' FROM name) for"),
+        ("rtrim(name, 'x')", "use TRIM(TRAILING 'x' FROM name) for"),
+        ("LTRIM(name)", "use TRIM(LEADING ' ' FROM name) for"),
+        (
+            "RTRIM( f(a, b) )",
+            "use TRIM(TRAILING ' ' FROM f(a, b)) for",
+        ),
+        ("LTRIM(a\n  || b)", "use TRIM(LEADING ' ' FROM a || b) for"),
+    ] {
+        let sql = format!("SELECT {call} FROM users;");
+        for diags in [check(&sql), check_in("postgres", &sql)] {
+            assert_eq!(diags.len(), 1, "{sql}");
+            assert!(diags[0].message.contains(standard), "{}", diags[0].message);
+        }
+    }
+}
+
+#[test]
+fn silent_where_the_standard_form_is_missing() {
+    for dialect in ["bigquery", "snowflake"] {
+        assert!(check_in(dialect, "SELECT LTRIM(name, 'x') FROM users").is_empty());
+    }
+}
