@@ -135,3 +135,42 @@ fn lowercase_now_in_where_violation() {
     let diags = check("SELECT id FROM t WHERE created_at > now()");
     assert_eq!(diags.len(), 1);
 }
+
+#[test]
+fn the_clause_counts_and_not_the_line() {
+    for sql in [
+        "SELECT CURRENT_TIMESTAMP FROM t WHERE id = 1;",
+        "SELECT a FROM t WHERE id = 1 ORDER BY NOW()",
+        "SELECT a FROM t WHERE id IN (SELECT 1) UNION SELECT NOW()",
+        "SELECT CASE WHEN a > NOW() THEN 1 END FROM t JOIN u ON t.id = u.id",
+        "SELECT DISTINCT ON (a) a, NOW() FROM t",
+        "UPDATE t SET a = NOW() WHERE id = 1",
+        "INSERT INTO t (id) VALUES (1) ON CONFLICT (id) DO UPDATE SET a = NOW()",
+        "SELECT a FROM t WHERE now = 1 AND t.sysdate = 2",
+    ] {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn conditions_that_span_lines_are_flagged() {
+    for (sql, position) in [
+        ("SELECT a FROM t\nWHERE a = 1\n  AND b > NOW()", (3, 11)),
+        ("SELECT a FROM t WHERE\n  b > f(1, (NOW()))", (2, 13)),
+        ("SELECT NOW() FROM t WHERE b > NOW()", (1, 31)),
+        (
+            "SELECT a FROM t JOIN u\nON t.a = u.a\nAND u.b < CURRENT_TIMESTAMP",
+            (3, 11),
+        ),
+        ("DELETE FROM t WHERE 'é' = a OR b < NOW()", (1, 36)),
+    ] {
+        let found: Vec<_> = check(sql).iter().map(|d| (d.line, d.col)).collect();
+        assert_eq!(found, [position], "{sql}");
+    }
+}
+
+#[test]
+fn reported_once_per_line() {
+    let diags = check("SELECT a FROM t WHERE b BETWEEN NOW() - 7 AND NOW()");
+    assert_eq!(diags.len(), 1);
+}
