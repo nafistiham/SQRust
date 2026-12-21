@@ -76,6 +76,8 @@ curl -sSL https://github.com/nafistiham/SQRust/releases/latest/download/sqrust-x
 sudo mv sqrust /usr/local/bin/
 ```
 
+The [latest release](https://github.com/nafistiham/SQRust/releases/latest) also has binaries for Linux on ARM64 (`aarch64-unknown-linux-gnu`) and for Windows (`x86_64-pc-windows-msvc.zip`).
+
 **For Rust developers:**
 
 ```bash
@@ -131,13 +133,17 @@ Fixes 16 of the 330 rules automatically — trailing whitespace, whitespace befo
 
 `sqrust fmt --check` reports which files would change without writing them, and exits 1 if any would — use this in CI.
 
-Formatting never rewrites content inside string literals or comments, preserves your existing line endings, and skips any file whose formatted output would no longer parse.
+Formatting never changes a string, a quoted name or a Jinja tag, and keeps your line endings. In comments it only touches spacing. Before writing, `fmt` checks that the file still parses and that every string is the same; if not, it leaves the file alone and exits 1.
 
 ```
 $ sqrust fmt models/
 Fixed: models/orders.sql
 Fixed: models/payments.sql
 ```
+
+**dbt models:**
+
+Models are linted as they are, without dbt or a compile step. SQRust stands in for each Jinja tag before it parses, so rules about unused CTEs, joins or `SELECT *` work, and messages point at the right line. It keeps the first branch of an `if`, runs a `for` once, and can't see SQL that a macro writes.
 
 **Dialect support:**
 
@@ -166,6 +172,7 @@ Install from the [VS Code Marketplace](https://marketplace.visualstudio.com/item
   - `sqrust.executablePath` — path to binary (default: `sqrust` on PATH)
   - `sqrust.dialect` — override dialect per workspace
   - `sqrust.enabled` — enable/disable linting
+  - `sqrust.lintOnSave` and `sqrust.lintOnOpen` — when to lint
 
 **GitHub Actions:**
 
@@ -226,9 +233,12 @@ disable = [
     "Convention/SelectStar",
     "Layout/LongLines",
 ]
+enable = ["Layout/LeadingOperator"]
 ```
 
-All 330 rules are enabled by default. Use `disable` to turn off specific rules by name, or use `sqrust rules --disable <rule>` to have it written automatically.
+Most of the 330 rules are on by default. A few are off, because they contradict another rule or ask for a style that few projects follow; `sqrust rules` marks them. Use `disable` and `enable` to change that, or let `sqrust rules --disable <rule>` and `--enable <rule>` write it for you.
+
+With a `dialect` set, rules about portability accept what that database has: `::` is fine in Snowflake, `NOW()` in PostgreSQL.
 
 See [`sqrust.toml.example`](sqrust.toml.example) for a fully annotated template.
 
@@ -248,12 +258,16 @@ repos:
         args: [check]
 ```
 
+The hook runs the `sqrust` on your PATH, so install it first. `rev` picks the version of the hook, not of the binary.
+
 ---
 
 ## Run the Benchmark Yourself
 
 ```bash
 curl -sSL https://raw.githubusercontent.com/nafistiham/SQRust/main/bench/benchmark.sh | bash
+# or with your own project:
+curl -sSL https://raw.githubusercontent.com/nafistiham/SQRust/main/bench/benchmark.sh | bash -s -- /your/dbt/project
 ```
 
 Or clone and run:

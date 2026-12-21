@@ -12,7 +12,7 @@ SQRust is the Ruff-for-SQL play: take the same idea that made Ruff successful fo
 
 ## Benchmarks
 
-Benchmark numbers live in a single place — the [README](../README.md#benchmarks) — so
+Benchmark numbers live in a single place — the [README](../README.md#why-sqrust) — so
 they cannot drift out of sync. They are measured with
 [hyperfine](https://github.com/sharkdp/hyperfine) over two public corpora, with all
 tools in ANSI mode, and are reproducible via `bench/benchmark.sh`.
@@ -48,7 +48,11 @@ exclude = ["dbt_packages/**", "target/**"]
 disable = ["Convention/SelectStar"]
 ```
 
-**Pre-commit friendly.** Three lines of YAML, runs in under 100ms locally.
+**dbt models as they are.** No dbt, no compile step. Jinja tags are replaced by stand-ins before parsing, so all rules run on a model and point at the right line.
+
+**Safe formatting.** `sqrust fmt` checks before it writes that the file still parses and that no string changed.
+
+**Pre-commit friendly.** Three lines of YAML, runs in under 100ms locally. It uses the `sqrust` on your PATH.
 
 ```yaml
 repos:
@@ -74,7 +78,7 @@ repos:
 ## Current scope and limitations
 
 - **Auto-fix is partial.** `sqrust fmt` fixes 16 of the 330 rules — whitespace, spacing, blank lines, line endings, and a few Convention rewrites. The rest are report-only. Use `sqrust fmt --check` in CI to fail on unformatted files without writing.
-- **dbt Jinja is not rendered.** Files containing `{{ ref(...) }}` fail to parse, so AST-based rules are skipped for them and only text-scanning rules apply. Run SQRust against compiled SQL (`target/compiled/`) for full coverage.
+- **dbt Jinja is not rendered.** Tags are replaced by stand-ins. SQRust checks the first branch of an `if` and one pass of a `for`, and can't see SQL that a macro writes. Run it on `target/compiled/` as well to check that.
 - **Rule thresholds are not yet configurable.** Rules with limits (line length, max joins, ...) use fixed defaults; `sqrust.toml` can disable a rule but not retune it. Per-rule settings are planned for v0.2.0.
 
 ---
@@ -85,8 +89,8 @@ repos:
 |----------|---------|
 | Next | Per-rule configuration (thresholds in `sqrust.toml`) |
 | v0.2.0 | Ruff-style `select` allowlist (opt-in rule selection) |
-| Later | dbt Jinja-aware parsing |
 | Later | Language Server Protocol support |
+| ✅ Done | Linting dbt models without compiling them |
 | ✅ Done | Dialect support (`--dialect`: BigQuery, Snowflake, DuckDB, Postgres, MySQL, ANSI) |
 | ✅ Done | VS Code extension |
 | ✅ Done | Homebrew tap (`brew install nafistiham/tap/sqrust`) |

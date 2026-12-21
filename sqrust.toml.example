@@ -17,13 +17,17 @@
 # include = ["models/**", "analyses/**"]
 
 [rules]
-# All 330 rules are enabled by default.
-# To disable specific rules, list them here:
+# Most rules are on by default. To turn some off, list them here:
 #
 # disable = [
 #     "Convention/SelectStar",
 #     "Layout/LongLines",
 # ]
+#
+# A few are off, because they contradict another rule or ask for a style that
+# few projects follow. `sqrust rules` marks them. To turn one on:
+#
+# enable = ["Layout/LeadingOperator"]
 #
 # ── v0.2.0 (planned) ─────────────────────────────────────────────────────────
 # Ruff-style allowlist model: opt into rule categories or individual rules
