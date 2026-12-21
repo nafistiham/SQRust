@@ -1,4 +1,5 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Region, Rule};
+use std::ops::Range;
 
 pub struct CommentStyle;
 
@@ -8,92 +9,36 @@ impl Rule for CommentStyle {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        find_violations(&ctx.source, self.name())
+        block_comments(ctx)
+            .filter(|comment| can_be_line_comment(&ctx.source, comment))
+            .map(|comment| {
+                let (line, col) = line_col(&ctx.source, comment.start);
+                Diagnostic {
+                    rule: self.name(),
+                    message: "Single-line /* */ comment; use -- for single-line comments"
+                        .to_string(),
+                    line,
+                    col,
+                }
+            })
+            .collect()
     }
 }
 
-fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
-    let bytes = source.as_bytes();
-    let len = bytes.len();
-    let mut diags = Vec::new();
+fn block_comments(ctx: &FileContext) -> impl Iterator<Item = Range<usize>> + '_ {
+    let skip = ctx.skip_map();
+    let next_region = |&at: &usize| Some(skip.region_end(at)).filter(|&end| end < ctx.source.len());
+    let first = Some(0).filter(|_| !ctx.source.is_empty());
+    std::iter::successors(first, next_region)
+        .filter(|&at| skip.region(at) == Some(Region::BlockComment))
+        .map(|at| at..skip.region_end(at))
+}
 
-    let mut i = 0usize;
-    let mut in_string = false;
-
-    while i < len {
-        let byte = bytes[i];
-
-        // ── String tracking ────────────────────────────────────────────────
-        if in_string {
-            if byte == b'\'' {
-                // SQL '' escape: two consecutive single-quotes inside a string
-                if i + 1 < len && bytes[i + 1] == b'\'' {
-                    i += 2;
-                    continue;
-                }
-                in_string = false;
-            }
-            i += 1;
-            continue;
-        }
-
-        // Enter single-quoted string
-        if byte == b'\'' {
-            in_string = true;
-            i += 1;
-            continue;
-        }
-
-        // ── Skip -- line comment (to end of line) ─────────────────────────
-        if i + 1 < len && byte == b'-' && bytes[i + 1] == b'-' {
-            // Advance past the entire line so we don't misidentify anything inside
-            while i < len && bytes[i] != b'\n' {
-                i += 1;
-            }
-            continue;
-        }
-
-        // ── Block comment /* ... */ ────────────────────────────────────────
-        if i + 1 < len && byte == b'/' && bytes[i + 1] == b'*' {
-            let start = i;
-            i += 2; // move past /*
-
-            let mut has_newline = false;
-            let mut closed = false;
-
-            while i < len {
-                if bytes[i] == b'\n' {
-                    has_newline = true;
-                }
-                if i + 1 < len && bytes[i] == b'*' && bytes[i + 1] == b'/' {
-                    i += 2; // move past */
-                    closed = true;
-                    break;
-                }
-                i += 1;
-            }
-
-            // Unclosed block comment: treat as single-line (no newline found)
-            if !has_newline || !closed {
-                // Only flag if there was no newline (i.e. single-line usage)
-                if !has_newline {
-                    let (line, col) = line_col(source, start);
-                    diags.push(Diagnostic {
-                        rule: rule_name,
-                        message:
-                            "Single-line /* */ comment; use -- for single-line comments"
-                                .to_string(),
-                        line,
-                        col,
-                    });
-                }
-            }
-
-            continue;
-        }
-
-        i += 1;
-    }
-
-    diags
+/// With code after it on the line, `--` would comment out that code. Databases
+/// read hints only from `/*+ */` or `/*! */`.
+fn can_be_line_comment(source: &str, comment: &Range<usize>) -> bool {
+    let text = &source[comment.clone()];
+    let rest_of_line = source[comment.end..].lines().next().unwrap_or("");
+    let is_hint = text.starts_with("/*+") || text.starts_with("/*!");
+    !text.contains('\n') && !is_hint && rest_of_line.trim().is_empty()
 }
