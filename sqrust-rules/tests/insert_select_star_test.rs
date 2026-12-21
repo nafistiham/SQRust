@@ -149,3 +149,27 @@ fn diagnostic_has_correct_rule_name() {
     assert_eq!(diags.len(), 1);
     assert_eq!(diags[0].rule, "Structure/InsertSelectStar");
 }
+
+// ── by dialect ───────────────────────────────────────────────────────────────
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    assert!(ctx.parse_errors.is_empty(), "{:?}", ctx.parse_errors);
+    InsertSelectStar.check(&ctx)
+}
+
+#[test]
+fn wildcard_in_any_union_branch_violation() {
+    let sql = "INSERT INTO archive (id) SELECT id FROM current_orders UNION ALL SELECT * FROM old_orders;";
+    let diags = check_in("postgres", sql);
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (1, 73));
+    let sql = "INSERT INTO x SELECT id FROM a UNION SELECT c.* FROM c UNION SELECT id FROM b";
+    assert_eq!(check(sql).len(), 1);
+}
+
+#[test]
+fn wildcard_in_a_derived_table_of_a_union_no_violation() {
+    let sql = "INSERT INTO x SELECT id FROM (SELECT * FROM a) AS s UNION SELECT id FROM b";
+    assert!(check(sql).is_empty());
+}
