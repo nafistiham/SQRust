@@ -21,100 +21,6 @@ fn is_whitespace(ch: u8) -> bool {
     ch == b' ' || ch == b'\t' || ch == b'\n' || ch == b'\r'
 }
 
-/// Builds a skip table: `true` at every byte inside strings or comments.
-fn build_skip(bytes: &[u8]) -> Vec<bool> {
-    let len = bytes.len();
-    let mut skip = vec![false; len];
-    let mut i = 0;
-
-    while i < len {
-        // Line comment: -- ... end-of-line
-        if i + 1 < len && bytes[i] == b'-' && bytes[i + 1] == b'-' {
-            skip[i] = true;
-            skip[i + 1] = true;
-            i += 2;
-            while i < len && bytes[i] != b'\n' {
-                skip[i] = true;
-                i += 1;
-            }
-            continue;
-        }
-
-        // Block comment: /* ... */
-        if i + 1 < len && bytes[i] == b'/' && bytes[i + 1] == b'*' {
-            skip[i] = true;
-            skip[i + 1] = true;
-            i += 2;
-            while i < len {
-                if i + 1 < len && bytes[i] == b'*' && bytes[i + 1] == b'/' {
-                    skip[i] = true;
-                    skip[i + 1] = true;
-                    i += 2;
-                    break;
-                }
-                skip[i] = true;
-                i += 1;
-            }
-            continue;
-        }
-
-        // Single-quoted string: '...' with '' escape (SQL standard)
-        if bytes[i] == b'\'' {
-            skip[i] = true;
-            i += 1;
-            while i < len {
-                if bytes[i] == b'\'' {
-                    skip[i] = true;
-                    i += 1;
-                    if i < len && bytes[i] == b'\'' {
-                        skip[i] = true;
-                        i += 1;
-                        continue;
-                    }
-                    break;
-                }
-                skip[i] = true;
-                i += 1;
-            }
-            continue;
-        }
-
-        // Double-quoted identifier: "..."
-        if bytes[i] == b'"' {
-            skip[i] = true;
-            i += 1;
-            while i < len && bytes[i] != b'"' {
-                skip[i] = true;
-                i += 1;
-            }
-            if i < len {
-                skip[i] = true;
-                i += 1;
-            }
-            continue;
-        }
-
-        // Backtick identifier: `...`
-        if bytes[i] == b'`' {
-            skip[i] = true;
-            i += 1;
-            while i < len && bytes[i] != b'`' {
-                skip[i] = true;
-                i += 1;
-            }
-            if i < len {
-                skip[i] = true;
-                i += 1;
-            }
-            continue;
-        }
-
-        i += 1;
-    }
-
-    skip
-}
-
 /// Returns `true` if `bytes[pos..]` starts with `keyword` (case-insensitive)
 /// and all matched bytes are code (not inside string/comment).
 fn matches_keyword_at(bytes: &[u8], len: usize, skip: &[bool], pos: usize, keyword: &[u8]) -> bool {
@@ -206,9 +112,8 @@ impl Rule for NoNullDefault {
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
         let source = &ctx.source;
-        let bytes = source.as_bytes();
-        let skip = build_skip(bytes);
-        let offsets = find_default_null_offsets(source, &skip);
+        let skip = ctx.skip_map();
+        let offsets = find_default_null_offsets(source, skip);
 
         offsets
             .into_iter()

@@ -1,5 +1,5 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
-use crate::capitalisation::{is_word_char, SkipMap};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use crate::capitalisation::is_word_char;
 
 pub struct ExplicitJoinType;
 
@@ -24,7 +24,7 @@ impl Rule for ExplicitJoinType {
         let source = &ctx.source;
         let bytes = source.as_bytes();
         let len = bytes.len();
-        let skip = SkipMap::build(source);
+        let skip = ctx.skip_map();
 
         let mut diags = Vec::new();
         let mut i = 0;
@@ -50,7 +50,7 @@ impl Rule for ExplicitJoinType {
                 if word.eq_ignore_ascii_case(b"JOIN") {
                     // Look backward through whitespace (still in code positions) to find
                     // the preceding word.
-                    let preceding = preceding_word(bytes, word_start, &skip);
+                    let preceding = preceding_word(bytes, word_start, skip);
 
                     let is_qualified = match preceding {
                         Some(w) => JOIN_QUALIFIERS.iter().any(|q| w.eq_ignore_ascii_case(q)),

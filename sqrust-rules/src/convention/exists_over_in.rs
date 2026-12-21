@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{
     Expr, Join, JoinConstraint, JoinOperator, Query, Select, SelectItem, SetExpr, Statement,
     TableFactor,
@@ -18,7 +18,7 @@ impl Rule for ExistsOverIn {
 
         // Pre-collect all `IN (SELECT ...)` byte offsets in source order so we
         // can assign accurate line/col to each AST-detected violation.
-        let offsets = collect_in_subquery_offsets(&ctx.source);
+        let offsets = collect_in_subquery_offsets(&ctx.source, ctx.skip_map());
         let mut offset_idx: usize = 0;
         let mut diags = Vec::new();
 
@@ -304,13 +304,12 @@ fn check_expr(
 /// `(` and then optionally whitespace and then `SELECT` or `WITH` (word-boundary).
 ///
 /// These are the `IN (SELECT ...)` / `IN (WITH cte AS (...) SELECT ...)` patterns.
-fn collect_in_subquery_offsets(source: &str) -> Vec<usize> {
+fn collect_in_subquery_offsets(source: &str, skip: &SkipMap) -> Vec<usize> {
     let bytes = source.as_bytes();
     let len = bytes.len();
     let mut offsets = Vec::new();
     let mut i = 0;
 
-    let skip = build_skip(bytes);
 
     while i + 2 <= len {
         if skip[i] {
@@ -397,82 +396,6 @@ fn collect_in_subquery_offsets(source: &str) -> Vec<usize> {
     }
 
     offsets
-}
-
-/// Builds a boolean skip table: `true` at each byte position that is inside a
-/// string literal or comment (and therefore invisible to keyword scanning).
-fn build_skip(bytes: &[u8]) -> Vec<bool> {
-    let len = bytes.len();
-    let mut skip = vec![false; len];
-    let mut i = 0;
-
-    while i < len {
-        // Line comment: `-- ...`
-        if i + 1 < len && bytes[i] == b'-' && bytes[i + 1] == b'-' {
-            skip[i] = true;
-            skip[i + 1] = true;
-            i += 2;
-            while i < len && bytes[i] != b'\n' {
-                skip[i] = true;
-                i += 1;
-            }
-            continue;
-        }
-        // Block comment: `/* ... */`
-        if i + 1 < len && bytes[i] == b'/' && bytes[i + 1] == b'*' {
-            skip[i] = true;
-            skip[i + 1] = true;
-            i += 2;
-            while i < len {
-                if i + 1 < len && bytes[i] == b'*' && bytes[i + 1] == b'/' {
-                    skip[i] = true;
-                    skip[i + 1] = true;
-                    i += 2;
-                    break;
-                }
-                skip[i] = true;
-                i += 1;
-            }
-            continue;
-        }
-        // Single-quoted string: `'...'` with `''` escape.
-        if bytes[i] == b'\'' {
-            skip[i] = true;
-            i += 1;
-            while i < len {
-                if bytes[i] == b'\'' {
-                    skip[i] = true;
-                    i += 1;
-                    if i < len && bytes[i] == b'\'' {
-                        skip[i] = true;
-                        i += 1;
-                        continue;
-                    }
-                    break;
-                }
-                skip[i] = true;
-                i += 1;
-            }
-            continue;
-        }
-        // Double-quoted identifier: `"..."`.
-        if bytes[i] == b'"' {
-            skip[i] = true;
-            i += 1;
-            while i < len && bytes[i] != b'"' {
-                skip[i] = true;
-                i += 1;
-            }
-            if i < len {
-                skip[i] = true;
-                i += 1;
-            }
-            continue;
-        }
-        i += 1;
-    }
-
-    skip
 }
 
 fn is_word_char(ch: u8) -> bool {

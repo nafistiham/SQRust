@@ -1,5 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
-use std::collections::HashSet;
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct NoSimilarTo;
 
@@ -12,60 +11,8 @@ impl Rule for NoSimilarTo {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        find_violations(&ctx.source, self.name())
+        find_violations(&ctx.source, ctx.skip_map(), self.name())
     }
-}
-
-fn build_skip_set(source: &str) -> HashSet<usize> {
-    let mut skip = HashSet::new();
-    let bytes = source.as_bytes();
-    let len = bytes.len();
-    let mut i = 0;
-    while i < len {
-        if bytes[i] == b'\'' {
-            // Single-quoted string
-            i += 1;
-            while i < len {
-                if bytes[i] == b'\'' {
-                    if i + 1 < len && bytes[i + 1] == b'\'' {
-                        skip.insert(i);
-                        i += 2;
-                    } else {
-                        i += 1;
-                        break;
-                    }
-                } else {
-                    skip.insert(i);
-                    i += 1;
-                }
-            }
-        } else if i + 1 < len && bytes[i] == b'-' && bytes[i + 1] == b'-' {
-            // Line comment
-            while i < len && bytes[i] != b'\n' {
-                skip.insert(i);
-                i += 1;
-            }
-        } else if i + 1 < len && bytes[i] == b'/' && bytes[i + 1] == b'*' {
-            // Block comment
-            skip.insert(i);
-            skip.insert(i + 1);
-            i += 2;
-            while i < len {
-                if i + 1 < len && bytes[i] == b'*' && bytes[i + 1] == b'/' {
-                    skip.insert(i);
-                    skip.insert(i + 1);
-                    i += 2;
-                    break;
-                } else {
-                    skip.insert(i);
-                    i += 1;
-                }
-            }
-        } else {
-            i += 1;
-        }
-    }
-    skip
 }
 
 fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
@@ -88,12 +35,11 @@ fn skip_whitespace(bytes: &[u8], mut i: usize) -> usize {
     i
 }
 
-fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
+fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec<Diagnostic> {
     if source.is_empty() {
         return Vec::new();
     }
 
-    let skip = build_skip_set(source);
     let lower = source.to_lowercase();
     let bytes = lower.as_bytes();
     let len = bytes.len();
@@ -107,7 +53,7 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
     let mut i = 0;
 
     while i + similar_len <= len {
-        if skip.contains(&i) {
+        if skip.is_skipped(i) {
             i += 1;
             continue;
         }
@@ -145,7 +91,7 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
         }
 
         // Check "to" is not in skip set
-        if skip.contains(&to_start) {
+        if skip.is_skipped(to_start) {
             i += 1;
             continue;
         }

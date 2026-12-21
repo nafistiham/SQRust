@@ -1,6 +1,6 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{JoinOperator, Query, Select, SetExpr, Statement, TableFactor};
-use crate::capitalisation::{is_word_char, SkipMap};
+use crate::capitalisation::is_word_char;
 
 pub struct LeftJoin;
 
@@ -17,43 +17,43 @@ impl Rule for LeftJoin {
         let mut count = 0usize;
         for stmt in &ctx.statements {
             if let Statement::Query(q) = stmt {
-                check_query(q, &ctx.source, &mut count, &mut diags);
+                check_query(q, ctx.skip_map(), &ctx.source, &mut count, &mut diags);
             }
         }
         diags
     }
 }
 
-fn check_query(q: &Query, src: &str, count: &mut usize, diags: &mut Vec<Diagnostic>) {
+fn check_query(q: &Query, skip: &SkipMap, src: &str, count: &mut usize, diags: &mut Vec<Diagnostic>) {
     if let Some(with) = &q.with {
         for cte in &with.cte_tables {
-            check_query(&cte.query, src, count, diags);
+            check_query(&cte.query, skip, src, count, diags);
         }
     }
-    check_set_expr(&q.body, src, count, diags);
+    check_set_expr(&q.body, skip, src, count, diags);
 }
 
-fn check_set_expr(expr: &SetExpr, src: &str, count: &mut usize, diags: &mut Vec<Diagnostic>) {
+fn check_set_expr(expr: &SetExpr, skip: &SkipMap, src: &str, count: &mut usize, diags: &mut Vec<Diagnostic>) {
     match expr {
-        SetExpr::Select(sel) => check_select(sel, src, count, diags),
-        SetExpr::Query(q) => check_query(q, src, count, diags),
+        SetExpr::Select(sel) => check_select(sel, skip, src, count, diags),
+        SetExpr::Query(q) => check_query(q, skip, src, count, diags),
         SetExpr::SetOperation { left, right, .. } => {
-            check_set_expr(left, src, count, diags);
-            check_set_expr(right, src, count, diags);
+            check_set_expr(left, skip, src, count, diags);
+            check_set_expr(right, skip, src, count, diags);
         }
         _ => {}
     }
 }
 
-fn check_select(sel: &Select, src: &str, count: &mut usize, diags: &mut Vec<Diagnostic>) {
+fn check_select(sel: &Select, skip: &SkipMap, src: &str, count: &mut usize, diags: &mut Vec<Diagnostic>) {
     for twj in &sel.from {
-        recurse_factor(&twj.relation, src, count, diags);
+        recurse_factor(&twj.relation, skip, src, count, diags);
         for join in &twj.joins {
-            recurse_factor(&join.relation, src, count, diags);
+            recurse_factor(&join.relation, skip, src, count, diags);
             if is_right_join(&join.join_operator) {
                 let occ = *count;
                 *count += 1;
-                if let Some(offset) = find_nth_keyword(src, b"RIGHT", occ) {
+                if let Some(offset) = find_nth_keyword(src, skip, b"RIGHT", occ) {
                     let (line, col) = offset_to_line_col(src, offset);
                     diags.push(Diagnostic {
                         rule: "Convention/LeftJoin",
@@ -67,9 +67,9 @@ fn check_select(sel: &Select, src: &str, count: &mut usize, diags: &mut Vec<Diag
     }
 }
 
-fn recurse_factor(tf: &TableFactor, src: &str, count: &mut usize, diags: &mut Vec<Diagnostic>) {
+fn recurse_factor(tf: &TableFactor, skip: &SkipMap, src: &str, count: &mut usize, diags: &mut Vec<Diagnostic>) {
     if let TableFactor::Derived { subquery, .. } = tf {
-        check_query(subquery, src, count, diags);
+        check_query(subquery, skip, src, count, diags);
     }
 }
 
@@ -80,11 +80,10 @@ fn is_right_join(op: &JoinOperator) -> bool {
     )
 }
 
-fn find_nth_keyword(source: &str, keyword: &[u8], nth: usize) -> Option<usize> {
+fn find_nth_keyword(source: &str, skip: &SkipMap, keyword: &[u8], nth: usize) -> Option<usize> {
     let bytes = source.as_bytes();
     let kw_len = keyword.len();
     let len = bytes.len();
-    let skip = SkipMap::build(source);
     let mut count = 0;
     let mut i = 0;
     while i + kw_len <= len {

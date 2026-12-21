@@ -1,7 +1,7 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{Distinct, Expr, Query, Select, SelectItem, SetExpr, Statement, TableFactor};
 
-use crate::capitalisation::{is_word_char, SkipMap};
+use crate::capitalisation::is_word_char;
 
 pub struct SelectDistinctStar;
 
@@ -16,7 +16,7 @@ impl Rule for SelectDistinctStar {
         }
 
         // Collect all byte offsets of `DISTINCT` keywords in source order.
-        let distinct_offsets = collect_distinct_offsets(&ctx.source);
+        let distinct_offsets = collect_distinct_offsets(&ctx.source, ctx.skip_map());
         let mut distinct_index: usize = 0;
         let mut diags = Vec::new();
 
@@ -183,10 +183,9 @@ fn check_expr_for_subqueries(
 
 /// Collect byte offsets of every `DISTINCT` keyword (case-insensitive,
 /// word-boundary, outside strings/comments) in source order.
-fn collect_distinct_offsets(source: &str) -> Vec<usize> {
+fn collect_distinct_offsets(source: &str, skip_map: &SkipMap) -> Vec<usize> {
     let bytes = source.as_bytes();
     let len = bytes.len();
-    let skip_map = SkipMap::build(source);
     let kw = b"DISTINCT";
     let kw_len = kw.len();
     let mut offsets = Vec::new();

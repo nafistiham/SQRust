@@ -1,5 +1,4 @@
 use sqrust_core::{Diagnostic, FileContext, Rule};
-use crate::capitalisation::SkipMap;
 
 pub struct NotEqual;
 
@@ -138,7 +137,7 @@ impl Rule for NotEqual {
         let mut diags = Vec::new();
         let source = &ctx.source;
 
-        let skip_map = SkipMap::build(source);
+        let skip_map = ctx.skip_map();
 
         // Collect positions of '!' that are outside strings/comments and followed by '='
         visit_outside_tokens(source, |byte_off, ch, line, col| {
@@ -161,7 +160,7 @@ impl Rule for NotEqual {
 
     fn fix(&self, ctx: &FileContext) -> Option<String> {
         let source = &ctx.source;
-        let skip_map = SkipMap::build(source);
+        let skip_map = ctx.skip_map();
         let chars: Vec<char> = source.chars().collect();
         let len = chars.len();
 

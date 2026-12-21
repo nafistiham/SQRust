@@ -23,101 +23,6 @@ fn line_col(source: &str, offset: usize) -> (usize, usize) {
     (line, col)
 }
 
-/// Builds a skip table: each entry is `true` if the byte at that offset is
-/// inside a string literal, line comment, block comment, or quoted identifier.
-fn build_skip(source: &[u8]) -> Vec<bool> {
-    let len = source.len();
-    let mut skip = vec![false; len];
-    let mut i = 0;
-
-    while i < len {
-        // Line comment: -- ... end-of-line
-        if i + 1 < len && source[i] == b'-' && source[i + 1] == b'-' {
-            skip[i] = true;
-            skip[i + 1] = true;
-            i += 2;
-            while i < len && source[i] != b'\n' {
-                skip[i] = true;
-                i += 1;
-            }
-            continue;
-        }
-
-        // Block comment: /* ... */
-        if i + 1 < len && source[i] == b'/' && source[i + 1] == b'*' {
-            skip[i] = true;
-            skip[i + 1] = true;
-            i += 2;
-            while i < len {
-                if i + 1 < len && source[i] == b'*' && source[i + 1] == b'/' {
-                    skip[i] = true;
-                    skip[i + 1] = true;
-                    i += 2;
-                    break;
-                }
-                skip[i] = true;
-                i += 1;
-            }
-            continue;
-        }
-
-        // Single-quoted string: '...' with '' as escaped quote
-        if source[i] == b'\'' {
-            skip[i] = true;
-            i += 1;
-            while i < len {
-                if source[i] == b'\'' {
-                    skip[i] = true;
-                    i += 1;
-                    if i < len && source[i] == b'\'' {
-                        skip[i] = true;
-                        i += 1;
-                        continue;
-                    }
-                    break;
-                }
-                skip[i] = true;
-                i += 1;
-            }
-            continue;
-        }
-
-        // Double-quoted identifier: "..."
-        if source[i] == b'"' {
-            skip[i] = true;
-            i += 1;
-            while i < len && source[i] != b'"' {
-                skip[i] = true;
-                i += 1;
-            }
-            if i < len {
-                skip[i] = true;
-                i += 1;
-            }
-            continue;
-        }
-
-        // Backtick identifier: `...`
-        if source[i] == b'`' {
-            skip[i] = true;
-            i += 1;
-            while i < len && source[i] != b'`' {
-                skip[i] = true;
-                i += 1;
-            }
-            if i < len {
-                skip[i] = true;
-                i += 1;
-            }
-            continue;
-        }
-
-        i += 1;
-    }
-
-    skip
-}
-
 /// A detected null-comparison pattern with metadata for diagnostics and fix.
 struct NullMatch {
     /// Byte offset of the operator (`=`, `<>`, or `!=`)
@@ -263,8 +168,8 @@ impl Rule for IsNull {
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
         let source = &ctx.source;
-        let skip = build_skip(source.as_bytes());
-        let matches = find_null_matches(source, &skip);
+        let skip = ctx.skip_map();
+        let matches = find_null_matches(source, skip);
 
         matches
             .into_iter()
@@ -282,8 +187,8 @@ impl Rule for IsNull {
 
     fn fix(&self, ctx: &FileContext) -> Option<String> {
         let source = &ctx.source;
-        let skip = build_skip(source.as_bytes());
-        let matches = find_null_matches(source, &skip);
+        let skip = ctx.skip_map();
+        let matches = find_null_matches(source, skip);
 
         if matches.is_empty() {
             return None;

@@ -1,5 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
-use std::collections::HashSet;
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct PreferCoalesceOverNullCase;
 
@@ -12,42 +11,8 @@ impl Rule for PreferCoalesceOverNullCase {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        find_violations(&ctx.source, self.name())
+        find_violations(&ctx.source, ctx.skip_map(), self.name())
     }
-}
-
-fn build_skip_set(source: &str) -> HashSet<usize> {
-    let mut skip = HashSet::new();
-    let bytes = source.as_bytes();
-    let len = bytes.len();
-    let mut i = 0;
-    while i < len {
-        if bytes[i] == b'\'' {
-            i += 1;
-            while i < len {
-                if bytes[i] == b'\'' {
-                    if i + 1 < len && bytes[i + 1] == b'\'' {
-                        skip.insert(i);
-                        i += 2;
-                    } else {
-                        i += 1;
-                        break;
-                    }
-                } else {
-                    skip.insert(i);
-                    i += 1;
-                }
-            }
-        } else if i + 1 < len && bytes[i] == b'-' && bytes[i + 1] == b'-' {
-            while i < len && bytes[i] != b'\n' {
-                skip.insert(i);
-                i += 1;
-            }
-        } else {
-            i += 1;
-        }
-    }
-    skip
 }
 
 fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
@@ -68,14 +33,14 @@ fn is_word_char(ch: u8) -> bool {
 fn find_keyword_from(
     lower_bytes: &[u8],
     keyword: &[u8],
-    skip: &HashSet<usize>,
+    skip: &SkipMap,
     start: usize,
 ) -> Option<usize> {
     let len = lower_bytes.len();
     let kw_len = keyword.len();
     let mut i = start;
     while i + kw_len <= len {
-        if skip.contains(&i) {
+        if skip.is_skipped(i) {
             i += 1;
             continue;
         }
@@ -95,7 +60,7 @@ fn find_keyword_from(
 /// Find `CASE WHEN` as a two-keyword sequence. Returns the offset of `CASE` and the end of `WHEN`.
 fn find_case_when_from(
     lower_bytes: &[u8],
-    skip: &HashSet<usize>,
+    skip: &SkipMap,
     start: usize,
 ) -> Option<(usize, usize)> {
     let len = lower_bytes.len();
@@ -126,12 +91,11 @@ fn find_case_when_from(
     None
 }
 
-fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
+fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec<Diagnostic> {
     if source.is_empty() {
         return Vec::new();
     }
 
-    let skip = build_skip_set(source);
     let lower = source.to_lowercase();
     let lower_bytes = lower.as_bytes();
 
@@ -144,7 +108,7 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
 
     loop {
         // Find the next CASE WHEN
-        let Some((case_pos, after_when)) = find_case_when_from(lower_bytes, &skip, search_from)
+        let Some((case_pos, after_when)) = find_case_when_from(lower_bytes, skip, search_from)
         else {
             break;
         };
@@ -155,7 +119,7 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
         // Check there's no IS NOT NULL match (we want IS NULL but not IS NOT NULL)
         // We look for IS NULL first, then ensure it's not part of IS NOT NULL
         let is_null_pos =
-            find_keyword_from(&lower_bytes[..window_end], is_null_kw, &skip, after_when);
+            find_keyword_from(&lower_bytes[..window_end], is_null_kw, skip, after_when);
 
         if let Some(null_pos) = is_null_pos {
             // Make sure it's not IS NOT NULL — check if "not" appears between "is" and "null"
@@ -172,7 +136,7 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
             let also_is_not_null = find_keyword_from(
                 &lower_bytes[..window_end],
                 is_not_null_kw,
-                &skip,
+                skip,
                 after_when,
             )
             .map(|p| p == null_pos)

@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct NoMinusOperator;
 
@@ -11,42 +11,8 @@ impl Rule for NoMinusOperator {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        find_violations(&ctx.source, self.name())
+        find_violations(&ctx.source, ctx.skip_map(), self.name())
     }
-}
-
-fn build_skip_set(source: &str) -> std::collections::HashSet<usize> {
-    let mut skip = std::collections::HashSet::new();
-    let bytes = source.as_bytes();
-    let len = bytes.len();
-    let mut i = 0;
-    while i < len {
-        if bytes[i] == b'\'' {
-            i += 1;
-            while i < len {
-                if bytes[i] == b'\'' {
-                    if i + 1 < len && bytes[i + 1] == b'\'' {
-                        skip.insert(i);
-                        i += 2;
-                    } else {
-                        i += 1;
-                        break;
-                    }
-                } else {
-                    skip.insert(i);
-                    i += 1;
-                }
-            }
-        } else if i + 1 < len && bytes[i] == b'-' && bytes[i + 1] == b'-' {
-            while i < len && bytes[i] != b'\n' {
-                skip.insert(i);
-                i += 1;
-            }
-        } else {
-            i += 1;
-        }
-    }
-    skip
 }
 
 /// Converts a byte offset in `source` to a 1-indexed (line, col) pair.
@@ -102,7 +68,7 @@ fn is_minus_set_operator_line(source: &str, line_start: usize, match_end: usize)
     false
 }
 
-fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
+fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec<Diagnostic> {
     let bytes = source.as_bytes();
     let len = bytes.len();
 
@@ -110,7 +76,6 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
         return Vec::new();
     }
 
-    let skip = build_skip_set(source);
     let mut diags = Vec::new();
 
     // "MINUS" is 5 characters
@@ -129,7 +94,7 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
         }
 
         // Skip positions inside string literals or comments
-        if skip.contains(&i) {
+        if skip.is_skipped(i) {
             i += 1;
             continue;
         }
@@ -148,7 +113,7 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
         }
 
         // Ensure none of the keyword bytes are in string/comment
-        let all_code = (0..kw_len).all(|k| !skip.contains(&(i + k)));
+        let all_code = (0..kw_len).all(|k| !skip.is_skipped(i + k));
         if !all_code {
             i += 1;
             continue;

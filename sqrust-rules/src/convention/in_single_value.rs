@@ -1,7 +1,7 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{Expr, Query, Select, SetExpr, Statement, TableFactor};
 
-use crate::capitalisation::{is_word_char, SkipMap};
+use crate::capitalisation::is_word_char;
 
 pub struct InSingleValue;
 
@@ -17,7 +17,7 @@ impl Rule for InSingleValue {
 
         // Collect all byte offsets of `IN` keywords (word-boundary, outside
         // strings/comments, case-insensitive) in source order.
-        let in_offsets = collect_in_offsets(&ctx.source);
+        let in_offsets = collect_in_offsets(&ctx.source, ctx.skip_map());
         let mut in_index: usize = 0;
         let mut diags = Vec::new();
 
@@ -231,10 +231,9 @@ fn check_expr(
 /// slot that the AST will never fire on.  We therefore collect ALL `IN`
 /// occurrences (including those following `NOT`) and let the AST traversal
 /// consume or skip them in lock-step.
-fn collect_in_offsets(source: &str) -> Vec<usize> {
+fn collect_in_offsets(source: &str, skip_map: &SkipMap) -> Vec<usize> {
     let bytes = source.as_bytes();
     let len = bytes.len();
-    let skip_map = SkipMap::build(source);
     let kw = b"IN";
     let kw_len = kw.len();
     let mut offsets = Vec::new();

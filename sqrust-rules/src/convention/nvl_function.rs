@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct NvlFunction;
 
@@ -14,42 +14,8 @@ impl Rule for NvlFunction {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        find_violations(&ctx.source, self.name())
+        find_violations(&ctx.source, ctx.skip_map(), self.name())
     }
-}
-
-fn build_skip_set(source: &str) -> std::collections::HashSet<usize> {
-    let mut skip = std::collections::HashSet::new();
-    let bytes = source.as_bytes();
-    let len = bytes.len();
-    let mut i = 0;
-    while i < len {
-        if bytes[i] == b'\'' {
-            i += 1;
-            while i < len {
-                if bytes[i] == b'\'' {
-                    if i + 1 < len && bytes[i + 1] == b'\'' {
-                        skip.insert(i);
-                        i += 2;
-                    } else {
-                        i += 1;
-                        break;
-                    }
-                } else {
-                    skip.insert(i);
-                    i += 1;
-                }
-            }
-        } else if i + 1 < len && bytes[i] == b'-' && bytes[i + 1] == b'-' {
-            while i < len && bytes[i] != b'\n' {
-                skip.insert(i);
-                i += 1;
-            }
-        } else {
-            i += 1;
-        }
-    }
-    skip
 }
 
 /// Converts a byte offset in `source` to a 1-indexed (line, col) pair.
@@ -65,7 +31,7 @@ fn is_word_char(ch: u8) -> bool {
     ch.is_ascii_alphanumeric() || ch == b'_'
 }
 
-fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
+fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec<Diagnostic> {
     let bytes = source.as_bytes();
     let len = bytes.len();
 
@@ -73,7 +39,6 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
         return Vec::new();
     }
 
-    let skip = build_skip_set(source);
     let mut diags = Vec::new();
 
     // We search for both NVL2( (4 chars + 1 paren) and NVL( (3 chars + 1 paren).
@@ -83,7 +48,7 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
 
     let mut i = 0;
     while i < len {
-        if skip.contains(&i) {
+        if skip.is_skipped(i) {
             i += 1;
             continue;
         }
@@ -100,7 +65,7 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
             && bytes[i..i + nvl2.len()].eq_ignore_ascii_case(nvl2)
         {
             // Ensure all keyword bytes are code
-            let all_code = (0..nvl2.len()).all(|k| !skip.contains(&(i + k)));
+            let all_code = (0..nvl2.len()).all(|k| !skip.is_skipped(i + k));
             if all_code {
                 let kw_end = i + nvl2.len();
                 // Must be followed by '(' and NOT followed by a word char (avoid NVL2X)
@@ -128,7 +93,7 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
             && bytes[i..i + nvl.len()].eq_ignore_ascii_case(nvl)
         {
             // Ensure all keyword bytes are code
-            let all_code = (0..nvl.len()).all(|k| !skip.contains(&(i + k)));
+            let all_code = (0..nvl.len()).all(|k| !skip.is_skipped(i + k));
             if all_code {
                 let kw_end = i + nvl.len();
                 // Must be immediately followed by '(' (not NVL2, NVLx, etc.)

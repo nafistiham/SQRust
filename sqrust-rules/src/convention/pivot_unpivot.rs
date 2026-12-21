@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct PivotUnpivot;
 
@@ -8,42 +8,8 @@ impl Rule for PivotUnpivot {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        find_violations(&ctx.source, self.name())
+        find_violations(&ctx.source, ctx.skip_map(), self.name())
     }
-}
-
-fn build_skip_set(source: &str) -> std::collections::HashSet<usize> {
-    let mut skip = std::collections::HashSet::new();
-    let bytes = source.as_bytes();
-    let len = bytes.len();
-    let mut i = 0;
-    while i < len {
-        if bytes[i] == b'\'' {
-            i += 1;
-            while i < len {
-                if bytes[i] == b'\'' {
-                    if i + 1 < len && bytes[i + 1] == b'\'' {
-                        skip.insert(i);
-                        i += 2;
-                    } else {
-                        i += 1;
-                        break;
-                    }
-                } else {
-                    skip.insert(i);
-                    i += 1;
-                }
-            }
-        } else if i + 1 < len && bytes[i] == b'-' && bytes[i + 1] == b'-' {
-            while i < len && bytes[i] != b'\n' {
-                skip.insert(i);
-                i += 1;
-            }
-        } else {
-            i += 1;
-        }
-    }
-    skip
 }
 
 /// Converts a byte offset in `source` to a 1-indexed (line, col) pair.
@@ -54,7 +20,7 @@ fn line_col(source: &str, offset: usize) -> (usize, usize) {
     (line, col)
 }
 
-fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
+fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec<Diagnostic> {
     let bytes = source.as_bytes();
     let len = bytes.len();
 
@@ -62,7 +28,6 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
         return Vec::new();
     }
 
-    let skip = build_skip_set(source);
     let mut diags = Vec::new();
 
     // Search for PIVOT keyword (7 bytes) and UNPIVOT keyword (8 bytes).
@@ -73,7 +38,7 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
 
     let mut i = 0;
     while i < len {
-        if skip.contains(&i) {
+        if skip.is_skipped(i) {
             i += 1;
             continue;
         }

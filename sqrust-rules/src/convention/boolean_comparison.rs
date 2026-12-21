@@ -10,101 +10,6 @@ fn line_col(source: &str, offset: usize) -> (usize, usize) {
     (line, col)
 }
 
-/// Builds a skip table: `true` at every byte inside strings, comments, or
-/// quoted identifiers.
-fn build_skip(bytes: &[u8]) -> Vec<bool> {
-    let len = bytes.len();
-    let mut skip = vec![false; len];
-    let mut i = 0;
-
-    while i < len {
-        // Line comment: -- ... newline
-        if i + 1 < len && bytes[i] == b'-' && bytes[i + 1] == b'-' {
-            skip[i] = true;
-            skip[i + 1] = true;
-            i += 2;
-            while i < len && bytes[i] != b'\n' {
-                skip[i] = true;
-                i += 1;
-            }
-            continue;
-        }
-
-        // Block comment: /* ... */
-        if i + 1 < len && bytes[i] == b'/' && bytes[i + 1] == b'*' {
-            skip[i] = true;
-            skip[i + 1] = true;
-            i += 2;
-            while i < len {
-                if i + 1 < len && bytes[i] == b'*' && bytes[i + 1] == b'/' {
-                    skip[i] = true;
-                    skip[i + 1] = true;
-                    i += 2;
-                    break;
-                }
-                skip[i] = true;
-                i += 1;
-            }
-            continue;
-        }
-
-        // Single-quoted string: '...' with '' escape
-        if bytes[i] == b'\'' {
-            skip[i] = true;
-            i += 1;
-            while i < len {
-                if bytes[i] == b'\'' {
-                    skip[i] = true;
-                    i += 1;
-                    if i < len && bytes[i] == b'\'' {
-                        skip[i] = true;
-                        i += 1;
-                        continue;
-                    }
-                    break;
-                }
-                skip[i] = true;
-                i += 1;
-            }
-            continue;
-        }
-
-        // Double-quoted identifier: "..."
-        if bytes[i] == b'"' {
-            skip[i] = true;
-            i += 1;
-            while i < len && bytes[i] != b'"' {
-                skip[i] = true;
-                i += 1;
-            }
-            if i < len {
-                skip[i] = true;
-                i += 1;
-            }
-            continue;
-        }
-
-        // Backtick identifier: `...`
-        if bytes[i] == b'`' {
-            skip[i] = true;
-            i += 1;
-            while i < len && bytes[i] != b'`' {
-                skip[i] = true;
-                i += 1;
-            }
-            if i < len {
-                skip[i] = true;
-                i += 1;
-            }
-            continue;
-        }
-
-        i += 1;
-    }
-
-    skip
-}
-
 /// Checks whether `bytes[offset..]` starts with `pattern` case-insensitively,
 /// followed by a word boundary (end of input or non-alphanumeric/non-underscore).
 fn bool_keyword_at(bytes: &[u8], offset: usize, pattern: &[u8]) -> bool {
@@ -187,9 +92,8 @@ impl Rule for BooleanComparison {
         }
 
         let source = &ctx.source;
-        let bytes = source.as_bytes();
-        let skip = build_skip(bytes);
-        let offsets = find_boolean_comparisons(source, &skip);
+        let skip = ctx.skip_map();
+        let offsets = find_boolean_comparisons(source, skip);
 
         offsets
             .into_iter()

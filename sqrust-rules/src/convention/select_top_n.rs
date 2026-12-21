@@ -1,6 +1,5 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 
-use crate::capitalisation::SkipMap;
 
 pub struct SelectTopN;
 
@@ -13,7 +12,7 @@ impl Rule for SelectTopN {
         let source = &ctx.source;
         let bytes = source.as_bytes();
         let len = bytes.len();
-        let skip_map = SkipMap::build(source);
+        let skip_map = ctx.skip_map();
 
         let mut diags = Vec::new();
         let mut i = 0;
@@ -26,7 +25,7 @@ impl Rule for SelectTopN {
             }
 
             // Try to match SELECT at position i.
-            if !matches_keyword_ci(bytes, len, &skip_map, i, b"SELECT") {
+            if !matches_keyword_ci(bytes, len, skip_map, i, b"SELECT") {
                 i += 1;
                 continue;
             }
@@ -65,7 +64,7 @@ impl Rule for SelectTopN {
             // We allow TOP to appear as the immediate next keyword after SELECT.
             // In T-SQL: SELECT TOP N [DISTINCT] …
             // Check for TOP at position j with word boundaries.
-            if matches_keyword_ci(bytes, len, &skip_map, j, b"TOP")
+            if matches_keyword_ci(bytes, len, skip_map, j, b"TOP")
                 && (j == 0 || !is_word_char(bytes[j - 1]))
             {
                 let top_end = j + 3; // len("TOP")

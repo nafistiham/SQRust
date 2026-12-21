@@ -1,6 +1,6 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{BinaryOperator, Expr, Query, Select, SetExpr, Statement, TableFactor};
-use crate::capitalisation::{is_word_char, SkipMap};
+use crate::capitalisation::is_word_char;
 
 pub struct JoinConditionStyle;
 
@@ -76,7 +76,7 @@ fn collect_cross_table_eq(expr: &Expr, ctx: &FileContext, count: &mut usize, dia
                         if l_table != r_table {
                             let occ = *count;
                             *count += 1;
-                            if let Some(offset) = find_nth_word(&ctx.source, &l_parts[0].value, occ) {
+                            if let Some(offset) = find_nth_word(&ctx.source, ctx.skip_map(), &l_parts[0].value, occ) {
                                 let (line, col) = offset_to_line_col(&ctx.source, offset);
                                 diags.push(Diagnostic {
                                     rule: "Convention/JoinConditionStyle",
@@ -98,12 +98,11 @@ fn collect_cross_table_eq(expr: &Expr, ctx: &FileContext, count: &mut usize, dia
     }
 }
 
-fn find_nth_word(source: &str, word: &str, nth: usize) -> Option<usize> {
+fn find_nth_word(source: &str, skip: &SkipMap, word: &str, nth: usize) -> Option<usize> {
     let bytes = source.as_bytes();
     let word_upper: Vec<u8> = word.bytes().map(|b| b.to_ascii_uppercase()).collect();
     let wlen = word_upper.len();
     let len = bytes.len();
-    let skip = SkipMap::build(source);
     let mut count = 0;
     let mut i = 0;
     while i + wlen <= len {

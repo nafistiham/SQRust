@@ -1,5 +1,5 @@
 use sqrust_core::{Diagnostic, FileContext, Rule};
-use crate::capitalisation::{is_word_char, SkipMap};
+use crate::capitalisation::is_word_char;
 
 pub struct ExplicitAlias;
 
@@ -12,7 +12,7 @@ impl Rule for ExplicitAlias {
         let source = &ctx.source;
         let bytes = source.as_bytes();
         let len = bytes.len();
-        let skip = SkipMap::build(source);
+        let skip = ctx.skip_map();
 
         let mut diags = Vec::new();
 

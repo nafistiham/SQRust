@@ -1,6 +1,5 @@
 use sqrust_core::{Diagnostic, FileContext, Rule};
 
-use crate::capitalisation::SkipMap;
 
 pub struct LeadingZeroNumeric;
 
@@ -24,7 +23,7 @@ impl Rule for LeadingZeroNumeric {
         let source = &ctx.source;
         let bytes = source.as_bytes();
         let len = bytes.len();
-        let skip_map = SkipMap::build(source);
+        let skip_map = ctx.skip_map();
 
         let mut diags = Vec::new();
 

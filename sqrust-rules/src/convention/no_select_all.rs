@@ -1,6 +1,5 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 
-use crate::capitalisation::SkipMap;
 
 pub struct NoSelectAll;
 
@@ -13,7 +12,7 @@ impl Rule for NoSelectAll {
         let source = &ctx.source;
         let bytes = source.as_bytes();
         let len = bytes.len();
-        let skip_map = SkipMap::build(source);
+        let skip_map = ctx.skip_map();
 
         let mut diags = Vec::new();
 
@@ -30,7 +29,7 @@ impl Rule for NoSelectAll {
             }
 
             // Try to match SELECT at position i.
-            if !matches_keyword_at(bytes, len, &skip_map, i, b"SELECT") {
+            if !matches_keyword_at(bytes, len, skip_map, i, b"SELECT") {
                 i += 1;
                 continue;
             }
@@ -63,7 +62,7 @@ impl Rule for NoSelectAll {
             }
 
             // Try to match ALL at position j.
-            if !matches_keyword_at(bytes, len, &skip_map, j, b"ALL") {
+            if !matches_keyword_at(bytes, len, skip_map, j, b"ALL") {
                 i += 1;
                 continue;
             }

@@ -1,5 +1,4 @@
 use sqrust_core::{Diagnostic, FileContext, Rule};
-use std::collections::HashSet;
 
 pub struct PreferAnsiTrim;
 
@@ -10,7 +9,7 @@ impl Rule for PreferAnsiTrim {
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
         let source = &ctx.source;
-        let skip = build_skip_set(source);
+        let skip = ctx.skip_map();
         let mut diags = Vec::new();
 
         for (keyword, message) in &[
@@ -29,8 +28,8 @@ impl Rule for PreferAnsiTrim {
             let len = bytes.len();
             let mut i = 0;
             while i + kw_len <= len {
-                if !skip.contains(&i) && lower[i..].starts_with(keyword) {
-                    let all_code = (i..i + kw_len).all(|k| !skip.contains(&k));
+                if !skip.is_skipped(i) && lower[i..].starts_with(keyword) {
+                    let all_code = (i..i + kw_len).all(|k| !skip.is_skipped(k));
                     if all_code {
                         let before_ok = i == 0 || {
                             let b = bytes[i - 1];
@@ -57,40 +56,6 @@ impl Rule for PreferAnsiTrim {
         diags.sort_by_key(|d| (d.line, d.col));
         diags
     }
-}
-
-fn build_skip_set(source: &str) -> HashSet<usize> {
-    let mut skip = HashSet::new();
-    let bytes = source.as_bytes();
-    let len = bytes.len();
-    let mut i = 0;
-    while i < len {
-        if bytes[i] == b'\'' {
-            i += 1;
-            while i < len {
-                if bytes[i] == b'\'' {
-                    if i + 1 < len && bytes[i + 1] == b'\'' {
-                        skip.insert(i);
-                        i += 2;
-                    } else {
-                        i += 1;
-                        break;
-                    }
-                } else {
-                    skip.insert(i);
-                    i += 1;
-                }
-            }
-        } else if i + 1 < len && bytes[i] == b'-' && bytes[i + 1] == b'-' {
-            while i < len && bytes[i] != b'\n' {
-                skip.insert(i);
-                i += 1;
-            }
-        } else {
-            i += 1;
-        }
-    }
-    skip
 }
 
 fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {

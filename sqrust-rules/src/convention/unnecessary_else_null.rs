@@ -1,6 +1,5 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 
-use crate::capitalisation::SkipMap;
 
 pub struct UnnecessaryElseNull;
 
@@ -13,7 +12,7 @@ impl Rule for UnnecessaryElseNull {
         let source = &ctx.source;
         let bytes = source.as_bytes();
         let len = bytes.len();
-        let skip_map = SkipMap::build(source);
+        let skip_map = ctx.skip_map();
 
         let mut diags = Vec::new();
 
@@ -32,7 +31,7 @@ impl Rule for UnnecessaryElseNull {
             }
 
             // Try to match ELSE at position i.
-            if !matches_keyword_at(bytes, len, &skip_map, i, b"ELSE") {
+            if !matches_keyword_at(bytes, len, skip_map, i, b"ELSE") {
                 i += 1;
                 continue;
             }
@@ -59,7 +58,7 @@ impl Rule for UnnecessaryElseNull {
             }
 
             // Now try to match NULL at position j.
-            if !matches_keyword_at(bytes, len, &skip_map, j, b"NULL") {
+            if !matches_keyword_at(bytes, len, skip_map, j, b"NULL") {
                 i += 1;
                 continue;
             }

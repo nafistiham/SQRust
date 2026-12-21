@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct NoSysdate;
 
@@ -11,78 +11,8 @@ impl Rule for NoSysdate {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        find_violations(&ctx.source, self.name())
+        find_violations(&ctx.source, ctx.skip_map(), self.name())
     }
-}
-
-fn build_skip_set(source: &str) -> std::collections::HashSet<usize> {
-    let mut skip = std::collections::HashSet::new();
-    let bytes = source.as_bytes();
-    let len = bytes.len();
-    let mut i = 0;
-
-    while i < len {
-        // Single-quoted string: '...' with '' escape.
-        if bytes[i] == b'\'' {
-            i += 1;
-            while i < len {
-                if bytes[i] == b'\'' {
-                    if i + 1 < len && bytes[i + 1] == b'\'' {
-                        skip.insert(i);
-                        i += 2;
-                    } else {
-                        i += 1;
-                        break;
-                    }
-                } else {
-                    skip.insert(i);
-                    i += 1;
-                }
-            }
-        // Double-quoted identifier: "..." with "" escape.
-        } else if bytes[i] == b'"' {
-            i += 1;
-            while i < len {
-                if bytes[i] == b'"' {
-                    if i + 1 < len && bytes[i + 1] == b'"' {
-                        skip.insert(i);
-                        i += 2;
-                    } else {
-                        i += 1;
-                        break;
-                    }
-                } else {
-                    skip.insert(i);
-                    i += 1;
-                }
-            }
-        // Block comment: /* ... */
-        } else if i + 1 < len && bytes[i] == b'/' && bytes[i + 1] == b'*' {
-            skip.insert(i);
-            skip.insert(i + 1);
-            i += 2;
-            while i < len {
-                if i + 1 < len && bytes[i] == b'*' && bytes[i + 1] == b'/' {
-                    skip.insert(i);
-                    skip.insert(i + 1);
-                    i += 2;
-                    break;
-                }
-                skip.insert(i);
-                i += 1;
-            }
-        // Line comment: -- to end of line.
-        } else if i + 1 < len && bytes[i] == b'-' && bytes[i + 1] == b'-' {
-            while i < len && bytes[i] != b'\n' {
-                skip.insert(i);
-                i += 1;
-            }
-        } else {
-            i += 1;
-        }
-    }
-
-    skip
 }
 
 /// Converts a byte offset in `source` to a 1-indexed (line, col) pair.
@@ -98,7 +28,7 @@ fn is_word_char(ch: u8) -> bool {
     ch.is_ascii_alphanumeric() || ch == b'_'
 }
 
-fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
+fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec<Diagnostic> {
     let bytes = source.as_bytes();
     let len = bytes.len();
 
@@ -106,7 +36,6 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
         return Vec::new();
     }
 
-    let skip = build_skip_set(source);
     let mut diags = Vec::new();
 
     // "SYSDATE" is 7 characters
@@ -116,7 +45,7 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
     let mut i = 0;
     while i + kw_len <= len {
         // Skip positions inside string literals or comments
-        if skip.contains(&i) {
+        if skip.is_skipped(i) {
             i += 1;
             continue;
         }
@@ -134,7 +63,7 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
         }
 
         // Ensure none of the keyword bytes are in string/comment
-        if !(0..kw_len).all(|k| !skip.contains(&(i + k))) {
+        if !(0..kw_len).all(|k| !skip.is_skipped(i + k)) {
             i += 1;
             continue;
         }
