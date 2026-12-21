@@ -11,6 +11,10 @@ use std::path::{Path, PathBuf};
 use std::process;
 use walkdir::WalkDir;
 
+/// How often `fmt` runs all fixes on one file. Two passes are enough for nearly
+/// every file; the limit only guards against fixes that undo each other.
+const MAX_FMT_PASSES: usize = 5;
+
 #[derive(Serialize)]
 struct JsonViolation {
     file: String,
@@ -459,16 +463,24 @@ fn main() {
                         );
                         let parsed_before = ctx.parse_errors.is_empty();
 
-                        for rule in &active_rules {
-                            if let Some(fixed) = rule.fix(&ctx) {
-                                if fixed != current {
-                                    current = fixed;
-                                    ctx = FileContext::from_source_with_dialect(
-                                        &current,
-                                        &name,
-                                        effective_dialect,
-                                    );
+                        // One fix can make work for another that ran before it: removing
+                        // a comma leaves a trailing space. Repeat until nothing changes.
+                        for _ in 0..MAX_FMT_PASSES {
+                            let before_pass = current.clone();
+                            for rule in &active_rules {
+                                if let Some(fixed) = rule.fix(&ctx) {
+                                    if fixed != current {
+                                        current = fixed;
+                                        ctx = FileContext::from_source_with_dialect(
+                                            &current,
+                                            &name,
+                                            effective_dialect,
+                                        );
+                                    }
                                 }
+                            }
+                            if current == before_pass {
+                                break;
                             }
                         }
 

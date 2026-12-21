@@ -258,3 +258,13 @@ fn fmt_leaves_text_after_an_unclosed_quote_alone() {
         assert_eq!(fs::read_to_string(&sql).unwrap(), source);
     }
 }
+
+/// Removing the comma leaves a line of spaces, which an earlier rule would have
+/// trimmed.
+#[test]
+fn fmt_finishes_in_one_run() {
+    let (_, once) = fmt_roundtrip("SELECT a\n  ,\nFROM t\n");
+    let (_, twice) = fmt_roundtrip(&once);
+    assert_eq!(once, twice);
+    assert!(!once.contains(" \n"), "{once:?}");
+}
