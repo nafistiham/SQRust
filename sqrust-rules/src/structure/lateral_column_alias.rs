@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{
     Expr, GroupByExpr, Ident, Query, Select, SelectItem, SetExpr, Statement, TableFactor,
 };
@@ -238,7 +238,7 @@ fn check_ident(
     }
 
     let offset = find_identifier_offset(&ctx.source, ctx.skip_map(), &ident.value);
-    let (line, col) = offset_to_line_col(&ctx.source, offset);
+    let (line, col) = line_col(&ctx.source, offset);
 
     diags.push(Diagnostic {
         rule,
@@ -295,12 +295,4 @@ fn find_identifier_offset(source: &str, skip_map: &SkipMap, name: &str) -> usize
     }
 
     0
-}
-
-/// Converts a byte offset in `source` to a 1-indexed (line, col) pair.
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset.min(source.len())];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

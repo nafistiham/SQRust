@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Query, SelectItem, SetExpr, Statement, TableFactor};
 
 pub struct SelectStarInCTE;
@@ -203,7 +203,7 @@ fn find_star_after_select(source: &str, cte_name: &str) -> (usize, usize) {
         if before_ok && after_ok {
             // Found the CTE name occurrence. Now search for SELECT * after it.
             if let Some(star_offset) = find_select_star_after(source, &upper, after) {
-                return offset_to_line_col(source, star_offset);
+                return line_col(source, star_offset);
             }
         }
         search = abs + 1;
@@ -277,11 +277,4 @@ fn find_select_star_after(source: &str, upper: &str, start: usize) -> Option<usi
 #[inline]
 fn is_word_char(ch: u8) -> bool {
     ch.is_ascii_alphanumeric() || ch == b'_'
-}
-
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset.min(source.len())];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

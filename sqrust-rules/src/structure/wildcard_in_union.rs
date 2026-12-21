@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{Query, SelectItem, SetExpr, Statement, With};
 use crate::capitalisation::is_word_char;
 
@@ -61,7 +61,7 @@ fn check_set_expr(
                 if has_wildcard {
                     // Find the SELECT keyword starting from search_from, then find * after it
                     if let Some(off) = find_star_in_select(src, skip, search_from) {
-                        let (line, col) = offset_to_line_col(src, off);
+                        let (line, col) = line_col(src, off);
                         diags.push(Diagnostic {
                             rule,
                             message: "SELECT * in a UNION/INTERSECT/EXCEPT branch is fragile; list columns explicitly".to_string(),
@@ -231,11 +231,4 @@ fn find_right_branch_start(src: &str, skip: &SkipMap, left: &SetExpr, search_fro
     }
 
     None
-}
-
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset.min(source.len())];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

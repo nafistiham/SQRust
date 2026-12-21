@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 
 use crate::capitalisation::is_word_char;
 
@@ -97,7 +97,7 @@ impl Rule for DeeplyNestedCase {
         }
 
         if let Some(offset) = violation_offset {
-            let (line, col) = offset_to_line_col(source, offset);
+            let (line, col) = line_col(source, offset);
             vec![Diagnostic {
                 rule: self.name(),
                 message: format!(
@@ -112,12 +112,4 @@ impl Rule for DeeplyNestedCase {
             Vec::new()
         }
     }
-}
-
-/// Converts a byte offset into `source` to a 1-indexed (line, col) pair.
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

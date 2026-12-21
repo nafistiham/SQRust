@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Expr, Query, Select, SetExpr, Statement, TableFactor, WindowType};
 
 pub struct WindowFunctionInWhere;
@@ -203,7 +203,7 @@ fn find_function_pos(source: &str, func_name: &str) -> (usize, usize) {
                 let after = i + name_len;
                 let after_ok = after >= len || !is_word_char(bytes[after]);
                 if after_ok {
-                    return offset_to_line_col(source, i);
+                    return line_col(source, i);
                 }
             }
         }
@@ -216,11 +216,4 @@ fn find_function_pos(source: &str, func_name: &str) -> (usize, usize) {
 #[inline]
 fn is_word_char(ch: u8) -> bool {
     ch.is_ascii_alphanumeric() || ch == b'_'
-}
-
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset.min(source.len())];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

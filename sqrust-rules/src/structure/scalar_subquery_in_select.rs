@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 /// Flag SELECT statements that contain 3 or more scalar subqueries in the
 /// SELECT list. Each scalar subquery executes once per row, so many of them
@@ -82,7 +82,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
         let count = count_scalar_subqueries(bytes, len, skip, list_start, list_end);
 
         if count >= 3 {
-            let (line, col) = offset_to_line_col(source, select_pos);
+            let (line, col) = line_col(source, select_pos);
             diags.push(Diagnostic {
                 rule: rule_name,
                 message: format!(
@@ -218,12 +218,4 @@ fn count_scalar_subqueries(
 #[inline]
 fn is_word_char(ch: u8) -> bool {
     ch.is_ascii_alphanumeric() || ch == b'_'
-}
-
-/// Converts a byte offset to a 1-indexed (line, col) pair.
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Expr, Query, Select, SetExpr, Statement, TableFactor};
 
 pub struct SubqueryInHaving;
@@ -167,7 +167,7 @@ fn find_having_pos(source: &str) -> (usize, usize) {
             let after = i + kw_len;
             let after_ok = after >= len || !is_word_char(bytes[after]);
             if after_ok {
-                return offset_to_line_col(source, i);
+                return line_col(source, i);
             }
         }
         i += 1;
@@ -179,12 +179,4 @@ fn find_having_pos(source: &str) -> (usize, usize) {
 #[inline]
 fn is_word_char(ch: u8) -> bool {
     ch.is_ascii_alphanumeric() || ch == b'_'
-}
-
-/// Converts a byte offset to a 1-indexed (line, col) pair.
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

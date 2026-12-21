@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 /// Flag window function frame clauses that span the entire partition
 /// unnecessarily: `ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING`
@@ -46,7 +46,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
                 // Now scan forward from between_end for:
                 // UNBOUNDED <ws> PRECEDING <ws> AND <ws> UNBOUNDED <ws> FOLLOWING
                 if let Some(_end) = match_unbounded_preceding_and_following(bytes, len, skip, between_end) {
-                    let (line, col) = offset_to_line_col(source, i);
+                    let (line, col) = line_col(source, i);
                     diags.push(Diagnostic {
                         rule: rule_name,
                         message: "ROWS/RANGE BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING spans the entire partition; this is rarely intentional and may indicate a logic error".to_string(),
@@ -198,12 +198,4 @@ fn is_word_char(ch: u8) -> bool {
 #[inline]
 fn is_whitespace(ch: u8) -> bool {
     ch == b' ' || ch == b'\t' || ch == b'\n' || ch == b'\r'
-}
-
-/// Converts a byte offset to a 1-indexed (line, col) pair.
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

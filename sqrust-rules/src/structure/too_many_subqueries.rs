@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{
     Expr, Query, Select, SelectItem, SetExpr, Statement, TableFactor,
 };
@@ -231,12 +231,4 @@ fn find_nth_keyword_pos(source: &str, skip_map: &SkipMap, keyword: &str, nth: us
 /// The outer query is SELECT #0; the first subquery is SELECT #1.
 fn find_nth_select_pos(source: &str, skip: &SkipMap, nth: usize) -> (usize, usize) {
     find_nth_keyword_pos(source, skip, "SELECT", nth)
-}
-
-/// Converts a byte offset in `source` to a 1-indexed (line, col) pair.
-fn line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

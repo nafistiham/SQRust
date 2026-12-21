@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{Expr, FunctionArg, FunctionArgExpr, FunctionArguments, GroupByExpr, Query, Select, SelectItem, SetExpr, Statement, TableFactor};
 
 use crate::capitalisation::is_word_char;
@@ -111,7 +111,7 @@ fn check_select(
                     // Not used in SELECT/WHERE/HAVING/GROUP BY/ORDER BY.
                     let source = &ctx.source;
                     let def_pos = find_word_position(source, ctx.skip_map(), &ref_name).unwrap_or(0);
-                    let (line, col) = offset_to_line_col(source, def_pos);
+                    let (line, col) = line_col(source, def_pos);
                     diags.push(Diagnostic {
                         rule: "Structure/UnusedJoin",
                         message: format!(
@@ -256,12 +256,4 @@ fn find_word_position(source: &str, skip: &SkipMap, word: &str) -> Option<usize>
         i += 1;
     }
     None
-}
-
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let safe = offset.min(source.len());
-    let before = &source[..safe];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| safe - p - 1).unwrap_or(safe) + 1;
-    (line, col)
 }

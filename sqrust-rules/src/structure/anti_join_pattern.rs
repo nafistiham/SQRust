@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 
 use crate::capitalisation::is_word_char;
 
@@ -105,7 +105,7 @@ impl Rule for AntiJoinPattern {
             let select_all_code = (m..m + 6).all(|k| skip_map.is_code(k));
 
             if is_select && select_boundary && select_all_code {
-                let (line, col) = offset_to_line_col(source, i);
+                let (line, col) = line_col(source, i);
                 diags.push(Diagnostic {
                     rule: self.name(),
                     message: "NOT IN (SELECT ...) is NULL-unsafe and may perform poorly; prefer NOT EXISTS or a LEFT JOIN ... WHERE ... IS NULL".to_string(),
@@ -122,11 +122,3 @@ impl Rule for AntiJoinPattern {
 }
 
 // ── helpers ───────────────────────────────────────────────────────────────────
-
-/// Converts a byte offset to a 1-indexed (line, col) pair.
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
-}

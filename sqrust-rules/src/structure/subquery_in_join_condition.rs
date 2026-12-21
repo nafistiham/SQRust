@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 use crate::capitalisation::is_word_char;
 
@@ -87,7 +87,7 @@ fn find_subqueries_in_join_on(source: &str, skip_map: &SkipMap, rule: &'static s
             let after_select = scan + 7;
             let select_ends = after_select >= len || !is_word_char(bytes[after_select]);
             if select_ends {
-                let (line, col) = offset_to_line_col(source, on_pos);
+                let (line, col) = line_col(source, on_pos);
                 diags.push(Diagnostic {
                     rule,
                     message: "Subquery in JOIN ON condition may prevent index use; consider pre-computing as a CTE or derived table".to_string(),
@@ -154,11 +154,3 @@ fn collect_keyword_offsets(
 }
 
 // ── helpers ───────────────────────────────────────────────────────────────────
-
-/// Converts a byte offset to a 1-indexed (line, col) pair.
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
-}

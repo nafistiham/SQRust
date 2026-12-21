@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 /// Flag `CROSS APPLY` and `OUTER APPLY` which are SQL Server / PostgreSQL-specific
 /// table-valued function join syntax not supported in standard SQL or most
@@ -41,7 +41,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
 
         // Try to match CROSS APPLY.
         if let Some(end) = match_two_word_keyword(bytes, len, skip, i, b"CROSS", b"APPLY") {
-            let (line, col) = offset_to_line_col(source, i);
+            let (line, col) = line_col(source, i);
             diags.push(Diagnostic {
                 rule: rule_name,
                 message: "CROSS APPLY is SQL Server/PostgreSQL-specific; use a LATERAL JOIN for standard SQL".to_string(),
@@ -54,7 +54,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
 
         // Try to match OUTER APPLY.
         if let Some(end) = match_two_word_keyword(bytes, len, skip, i, b"OUTER", b"APPLY") {
-            let (line, col) = offset_to_line_col(source, i);
+            let (line, col) = line_col(source, i);
             diags.push(Diagnostic {
                 rule: rule_name,
                 message: "OUTER APPLY is SQL Server/PostgreSQL-specific; use a LEFT JOIN LATERAL for standard SQL".to_string(),
@@ -152,12 +152,4 @@ fn is_word_char(ch: u8) -> bool {
 #[inline]
 fn is_whitespace(ch: u8) -> bool {
     ch == b' ' || ch == b'\t' || ch == b'\n' || ch == b'\r'
-}
-
-/// Converts a byte offset to a 1-indexed (line, col) pair.
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

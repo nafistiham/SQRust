@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{Expr, Offset, Query, Select, SetExpr, Statement, TableFactor, Value};
 
 use crate::capitalisation::is_word_char;
@@ -163,7 +163,7 @@ fn find_nth_keyword_pos(source: &str, skip_map: &SkipMap, keyword: &str, nth: us
 
             if after_ok && all_code {
                 if count == nth {
-                    return offset_to_line_col(source, i);
+                    return line_col(source, i);
                 }
                 count += 1;
             }
@@ -173,12 +173,4 @@ fn find_nth_keyword_pos(source: &str, skip_map: &SkipMap, keyword: &str, nth: us
     }
 
     (1, 1)
-}
-
-/// Converts a byte offset in `source` to a 1-indexed (line, col) pair.
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

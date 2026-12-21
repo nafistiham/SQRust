@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{
     Expr, Function, FunctionArg, FunctionArgExpr, FunctionArguments, Query, Select, SelectItem,
     SetExpr, Statement, TableFactor,
@@ -137,7 +137,7 @@ fn walk_expr(
                     let occurrence = *occ;
                     *occ += 1;
                     let offset = find_nth_occurrence(&ctx.source, ctx.skip_map(), &name_upper, occurrence);
-                    let (line, col) = offset_to_line_col(&ctx.source, offset);
+                    let (line, col) = line_col(&ctx.source, offset);
                     diags.push(Diagnostic {
                         rule: "Structure/NestedAggregate",
                         message: "Aggregate function nested inside another aggregate — consider restructuring with a subquery or CTE".to_string(),
@@ -323,12 +323,4 @@ fn find_nth_occurrence(source: &str, skip_map: &SkipMap, name: &str, nth: usize)
     }
 
     0
-}
-
-/// Converts a byte offset in `source` to a 1-indexed (line, col) pair.
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

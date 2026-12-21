@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 /// Flag `LATERAL` keyword in FROM clauses. LATERAL joins/subqueries are not
 /// universally supported — they work in PostgreSQL and MySQL 8.0+ but are not
@@ -63,7 +63,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
         let after_ok = after >= len || !is_word_char(bytes[after]);
 
         if after_ok {
-            let (line, col) = offset_to_line_col(source, i);
+            let (line, col) = line_col(source, i);
             diags.push(Diagnostic {
                 rule: rule_name,
                 message: "LATERAL join is not supported in all databases (unsupported in SQL Server); verify dialect compatibility".to_string(),
@@ -82,12 +82,4 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
 #[inline]
 fn is_word_char(ch: u8) -> bool {
     ch.is_ascii_alphanumeric() || ch == b'_'
-}
-
-/// Converts a byte offset to a 1-indexed (line, col) pair.
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

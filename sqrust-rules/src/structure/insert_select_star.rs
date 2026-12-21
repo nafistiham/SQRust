@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Query, SelectItem, SetExpr, Statement};
 
 pub struct InsertSelectStar;
@@ -135,18 +135,11 @@ fn find_keyword_inner(
             };
 
         if before_ok && after_ok {
-            let (line, col) = offset_to_line_col(source, abs);
+            let (line, col) = line_col(source, abs);
             return (line, col, after);
         }
         pos = abs + 1;
     }
 
     (1, 1, start)
-}
-
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }
