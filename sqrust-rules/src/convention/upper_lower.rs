@@ -233,6 +233,10 @@ impl Rule for UpperLower {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
+        // LCASE and UCASE come as a pair.
+        if super::is_native(ctx, "UCASE") {
+            return Vec::new();
+        }
         // AST-based — return empty if the file did not parse.
         if !ctx.parse_errors.is_empty() {
             return Vec::new();
