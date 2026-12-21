@@ -44,6 +44,20 @@ struct Lexis {
     nested_comments: bool,
     /// `--` starts a comment only before whitespace, so `5--1` is arithmetic.
     dash_comment_needs_space: bool,
+    /// A backslash escapes the backtick that would end a name.
+    backtick_escapes: bool,
+    dollar_quotes: DollarQuotes,
+}
+
+/// Which `$...$` start a string.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum DollarQuotes {
+    /// `$$` and `$tag$`.
+    #[default]
+    Tagged,
+    /// Only `$$`. In Snowflake `$a` is a variable.
+    Untagged,
+    None,
 }
 
 impl Lexis {
@@ -51,6 +65,8 @@ impl Lexis {
         match dialect {
             Some("bigquery") => Lexis {
                 backslash_escapes: true,
+                backtick_escapes: true,
+                dollar_quotes: DollarQuotes::None,
                 triple_quotes: true,
                 double_quote_is_string: true,
                 hash_comments: true,
@@ -58,6 +74,7 @@ impl Lexis {
             },
             Some("mysql") => Lexis {
                 backslash_escapes: true,
+                dollar_quotes: DollarQuotes::None,
                 double_quote_is_string: true,
                 hash_comments: true,
                 dash_comment_needs_space: true,
@@ -65,6 +82,7 @@ impl Lexis {
             },
             Some("snowflake") => Lexis {
                 backslash_escapes: true,
+                dollar_quotes: DollarQuotes::Untagged,
                 hash_comments: true,
                 slash_comments: true,
                 ..Lexis::default()
@@ -208,8 +226,9 @@ impl Scanner<'_> {
             b'"' if self.lexis.double_quote_is_string => {
                 self.quoted(i, Region::String, self.lexis.backslash_escapes)
             }
-            b'"' | b'`' => self.quoted(i, Region::QuotedIdentifier, false),
-            b'$' => self.dollar_quoted(i),
+            b'"' => self.quoted(i, Region::QuotedIdentifier, false),
+            b'`' => self.quoted(i, Region::QuotedIdentifier, self.lexis.backtick_escapes),
+            b'$' if self.lexis.dollar_quotes != DollarQuotes::None => self.dollar_quoted(i),
             b'{' => match self.jinja_end(i) {
                 Some(end) => {
                     self.tags.push(Tag {
@@ -281,7 +300,9 @@ impl Scanner<'_> {
             } else if b == b'{' {
                 // dbt writes '{{ var('start_date') }}'. The inner quotes belong
                 // to the template, so they don't end the SQL string.
-                let end = self.jinja_end(i);
+                // But `'{{'` is a whole string of its own.
+                let is_string = self.at(i + 2, &[quote]);
+                let end = self.jinja_end(i).filter(|_| !is_string);
                 if let Some(end) = end {
                     self.tags.push(Tag {
                         start: i,
@@ -320,7 +341,9 @@ impl Scanner<'_> {
             i += 1;
         }
         let tag_is_name = i == start + 1 || !self.bytes[start + 1].is_ascii_digit();
-        if !tag_is_name || !self.at(i, b"$") {
+        let has_tag = i > start + 1;
+        let is_allowed = !has_tag || self.lexis.dollar_quotes == DollarQuotes::Tagged;
+        if !tag_is_name || !is_allowed || !self.at(i, b"$") {
             return start + 1;
         }
         let delimiter = &self.bytes[start..=i];
@@ -328,6 +351,18 @@ impl Scanner<'_> {
             Some(close) => self.mark(start, close + delimiter.len(), Region::String),
             None => start + 1,
         }
+    }
+
+    /// The offset after the closing quote of a string inside a Jinja tag.
+    fn jinja_string_end(&self, mut i: usize, quote: u8) -> Option<usize> {
+        while i < self.bytes.len() {
+            match self.bytes[i] {
+                b'\\' => i += 2,
+                b if b == quote => return Some(i + 1),
+                _ => i += 1,
+            }
+        }
+        None
     }
 
     /// The offset after the Jinja tag that starts at `start`, if one does and
@@ -344,8 +379,8 @@ impl Scanner<'_> {
         let mut i = start + 2;
         while i < self.bytes.len() {
             match self.bytes[i] {
-                q @ (b'\'' | b'"') => match find(self.bytes, i + 1, &[q]) {
-                    Some(p) => i = p + 1,
+                q @ (b'\'' | b'"') => match self.jinja_string_end(i + 1, q) {
+                    Some(end) => i = end,
                     None => break,
                 },
                 _ if self.at(i, close) => return Some(i + 2),
@@ -658,6 +693,31 @@ mod tests {
         assert_eq!(masked("{%- if x -%} b", None), "~~~~~~~~~~~~ b");
         assert_eq!(masked("{# don't #} b", None), "~~~~~~~~~~~ b");
         assert_eq!(masked("{{ '}}' }} b", None), "~~~~~~~~~~ b");
+    }
+
+    #[test]
+    fn braces_in_quotes_are_a_plain_string() {
+        assert_eq!(masked("'{{' a, '}}' b", None), "~~~~ a, ~~~~ b");
+        assert_eq!(masked("'{%' a '%}'", None), "~~~~ a ~~~~");
+    }
+
+    #[test]
+    fn a_backslash_escapes_a_quote_in_a_jinja_string() {
+        assert_eq!(masked("{{ 'it\\'s }}' }} a", None), "~~~~~~~~~~~~~~~~ a");
+        assert_eq!(
+            masked("{% set a = 'it\\'s' %} b {% set c = 'can\\'t' %}", None),
+            "~~~~~~~~~~~~~~~~~~~~~ b ~~~~~~~~~~~~~~~~~~~~~~"
+        );
+    }
+
+    #[test]
+    fn dollar_quotes_and_backticks_by_dialect() {
+        assert_eq!(masked("$a$ x $a$", Some("mysql")), "$a$ x $a$");
+        assert_eq!(masked("$$ x $$", Some("mysql")), "$$ x $$");
+        assert_eq!(masked("$a$, $a$", Some("snowflake")), "$a$, $a$");
+        assert_eq!(masked("$$ x $$ b", Some("snowflake")), "~~~~~~~ b");
+        assert_eq!(masked("`a\\`b`, c", Some("bigquery")), "~~~~~~, c");
+        assert_eq!(masked("`a\\`, c", Some("mysql")), "~~~~, c");
     }
 
     #[test]
