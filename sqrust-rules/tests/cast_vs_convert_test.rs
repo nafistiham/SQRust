@@ -103,3 +103,27 @@ fn line_col_nonzero() {
     assert!(diags[0].line >= 1);
     assert!(diags[0].col >= 1);
 }
+
+/// Check the way a user of this dialect would.
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    assert_eq!(ctx.parse_errors, Vec::<String>::new(), "{sql}");
+    CastVsConvert.check(&ctx)
+}
+
+#[test]
+fn convert_in_a_string_or_comment() {
+    assert!(check("SELECT 'CONVERT(INT, col)' AS sample;").is_empty());
+
+    let diags = check("SELECT 'CONVERT(', /* CONVERT( */ CONVERT(INT, col) FROM t");
+    assert_eq!(diags.len(), 1);
+    assert_eq!(diags[0].col, 35);
+}
+
+#[test]
+fn native_to_mysql_and_postgres() {
+    assert!(check_in("mysql", "SELECT CONVERT(a, UNSIGNED) FROM t").is_empty());
+    let sql = "SELECT CONVERT(a, 'UTF8', 'LATIN1') FROM t";
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some("postgres"));
+    assert!(CastVsConvert.check(&ctx).is_empty());
+}
