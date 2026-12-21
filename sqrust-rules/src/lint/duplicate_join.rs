@@ -1,6 +1,10 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
-use sqlparser::ast::{Query, Select, SetExpr, Statement, TableFactor, TableWithJoins, With};
-use std::collections::{HashMap, HashSet};
+use super::{display_name, join_constraint, name_position};
+use sqlparser::ast::{
+    Join, JoinConstraint, Query, Select, SetExpr, Statement, TableFactor, TableWithJoins, With,
+};
+use sqrust_core::scan::tokenize;
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap, TokenKind};
+use std::collections::HashSet;
 
 pub struct DuplicateJoin;
 
@@ -15,138 +19,115 @@ impl Rule for DuplicateJoin {
         }
         let mut diags = Vec::new();
         for stmt in &ctx.statements {
-            check_stmt(stmt, ctx.sql(), "Lint/DuplicateJoin", &mut diags);
+            check_stmt(stmt, ctx, &mut diags);
         }
         diags
     }
 }
 
-fn check_stmt(stmt: &Statement, src: &str, rule: &'static str, diags: &mut Vec<Diagnostic>) {
+fn check_stmt(stmt: &Statement, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     if let Statement::Query(q) = stmt {
-        check_query(q, src, rule, diags);
+        check_query(q, ctx, diags);
     }
 }
 
-fn check_query(q: &Query, src: &str, rule: &'static str, diags: &mut Vec<Diagnostic>) {
+fn check_query(q: &Query, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     if let Some(With { cte_tables, .. }) = &q.with {
         for cte in cte_tables {
-            check_query(&cte.query, src, rule, diags);
+            check_query(&cte.query, ctx, diags);
         }
     }
-    check_set_expr(&q.body, src, rule, diags);
+    check_set_expr(&q.body, ctx, diags);
 }
 
-fn check_set_expr(body: &SetExpr, src: &str, rule: &'static str, diags: &mut Vec<Diagnostic>) {
+fn check_set_expr(body: &SetExpr, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     match body {
-        SetExpr::Select(s) => check_select(s, src, rule, diags),
+        SetExpr::Select(s) => check_select(s, ctx, diags),
         SetExpr::SetOperation { left, right, .. } => {
-            check_set_expr(left, src, rule, diags);
-            check_set_expr(right, src, rule, diags);
+            check_set_expr(left, ctx, diags);
+            check_set_expr(right, ctx, diags);
         }
-        SetExpr::Query(q) => check_query(q, src, rule, diags),
+        SetExpr::Query(q) => check_query(q, ctx, diags),
         _ => {}
     }
 }
 
-fn check_select(sel: &Select, src: &str, rule: &'static str, diags: &mut Vec<Diagnostic>) {
+fn check_select(sel: &Select, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     for twj in &sel.from {
-        check_table_with_joins(twj, src, rule, diags);
+        check_table_with_joins(twj, ctx, diags);
     }
 }
 
-fn check_table_with_joins(
-    twj: &TableWithJoins,
-    src: &str,
-    rule: &'static str,
-    diags: &mut Vec<Diagnostic>,
-) {
-    // Collect all table names (lowercased full name) with first occurrence offset
-    let mut seen: HashMap<String, usize> = HashMap::new();
-    let mut already_flagged: HashSet<String> = HashSet::new();
-    let mut last_off: usize = 0;
+fn check_table_with_joins(twj: &TableWithJoins, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
+    check_factor_subqueries(&twj.relation, ctx, diags);
 
-    // Main table
-    if let Some((name, off)) = table_factor_name(&twj.relation, src, last_off) {
-        last_off = off + 1;
-        seen.insert(name, off);
-    }
-
-    // Recurse into subqueries in main table
-    check_factor_subqueries(&twj.relation, src, rule, diags);
-
-    // JOINs
+    let mut seen = HashSet::new();
     for join in &twj.joins {
-        check_factor_subqueries(&join.relation, src, rule, diags);
-        if let Some((name, off)) = table_factor_name(&join.relation, src, last_off) {
-            last_off = off + 1;
-            if seen.contains_key(&name) && !already_flagged.contains(&name) {
-                let (line, col) = line_col(src, off);
-                diags.push(Diagnostic {
-                    rule,
-                    message: format!(
-                        "Table '{}' is joined more than once in the same FROM clause",
-                        name
-                    ),
-                    line,
-                    col,
-                });
-                already_flagged.insert(name.clone());
-            } else if !seen.contains_key(&name) {
-                seen.insert(name, off);
-            }
+        check_factor_subqueries(&join.relation, ctx, diags);
+        let TableFactor::Table { name, .. } = &join.relation else {
+            continue;
+        };
+        let Some(key) = join_key(join, ctx.dialect.as_deref()) else {
+            continue;
+        };
+        if !seen.insert(key) {
+            let (line, col) = name_position(ctx, &name.0);
+            diags.push(Diagnostic {
+                rule: "Lint/DuplicateJoin",
+                message: format!(
+                    "Table '{}' is joined more than once with the same condition",
+                    display_name(&name.0)
+                ),
+                line,
+                col,
+            });
         }
     }
 }
 
-fn table_factor_name(tf: &TableFactor, src: &str, start: usize) -> Option<(String, usize)> {
-    match tf {
-        TableFactor::Table { name, .. } => {
-            let full_name = name
-                .0
-                .iter()
-                .map(|i| i.value.to_ascii_lowercase())
-                .collect::<Vec<_>>()
-                .join(".");
-            let last = name.0.last()?.value.clone();
-            let off = find_word_in_source(src, &last, start)?;
-            Some((full_name, off))
-        }
-        _ => None,
-    }
-}
-
-fn check_factor_subqueries(
-    tf: &TableFactor,
-    src: &str,
-    rule: &'static str,
-    diags: &mut Vec<Diagnostic>,
-) {
-    if let TableFactor::Derived { subquery, .. } = tf {
-        check_query(subquery, src, rule, diags);
-    }
-}
-
-fn find_word_in_source(src: &str, word: &str, start: usize) -> Option<usize> {
-    let bytes = src.as_bytes();
-    let wbytes = word.as_bytes();
-    let wlen = wbytes.len();
-    if wlen == 0 {
+/// The joined table and its condition, in a form that two joins share if they
+/// add the same rows. Their aliases differ, so those are left out: the key of
+/// `JOIN t a ON a.id = x` is also that of `JOIN t b ON b.id = x`.
+fn join_key(join: &Join, dialect: Option<&str>) -> Option<Vec<String>> {
+    let condition = match join_constraint(&join.join_operator)? {
+        JoinConstraint::On(condition) => condition.to_string(),
+        JoinConstraint::Using(columns) => display_name(columns),
+        // Cross joining a table with itself is a way to generate rows.
+        JoinConstraint::Natural | JoinConstraint::None => return None,
+    };
+    let mut table = join.relation.clone();
+    let TableFactor::Table { name, alias, .. } = &mut table else {
         return None;
-    }
-    let mut i = start;
-    while i + wlen <= bytes.len() {
-        if bytes[i..i + wlen].eq_ignore_ascii_case(wbytes) {
-            let before_ok = i == 0 || !is_wc(bytes[i - 1]);
-            let after_ok = i + wlen >= bytes.len() || !is_wc(bytes[i + wlen]);
-            if before_ok && after_ok {
-                return Some(i);
-            }
+    };
+    let own_name = match alias.take() {
+        Some(alias) => alias.name.value,
+        None => name.0.last()?.value.clone(),
+    };
+
+    let text = format!("{table} ON {condition}");
+    let tokens = tokenize(&text, &SkipMap::build(&text, dialect));
+    let key = tokens.iter().enumerate().map(|(i, token)| {
+        let word = token.text(&text);
+        let is_qualifier = tokens
+            .get(i + 1)
+            .is_some_and(|next| next.is_symbol(&text, '.'));
+        if is_qualifier
+            && word
+                .trim_matches(['"', '`'])
+                .eq_ignore_ascii_case(&own_name)
+        {
+            return String::new();
         }
-        i += 1;
-    }
-    None
+        match token.kind {
+            TokenKind::Word => word.to_ascii_lowercase(),
+            _ => word.to_string(),
+        }
+    });
+    Some(key.collect())
 }
 
-fn is_wc(b: u8) -> bool {
-    b.is_ascii_alphanumeric() || b == b'_'
+fn check_factor_subqueries(tf: &TableFactor, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
+    if let TableFactor::Derived { subquery, .. } = tf {
+        check_query(subquery, ctx, diags);
+    }
 }
