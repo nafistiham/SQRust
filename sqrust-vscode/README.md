@@ -6,7 +6,8 @@ Fast SQL linting in your editor. Powered by [SQRust](https://github.com/nafistih
 
 - **Lint on save and open** — violations appear instantly in the Problems panel.
 - **SQRust: Check File** — lint the active SQL file on demand.
-- **SQRust: Check Workspace** — lint all SQL files in the workspace.
+- **SQRust: Check Workspace** — lint all SQL files in every folder of the workspace.
+- **dbt models** — linted as they are, no compile step.
 - **Dialect-aware** — set `sqrust.dialect` to `bigquery`, `snowflake`, `duckdb`, `postgres`, or `mysql`.
 - **330 rules** covering Convention, Layout, Lint, Structure, Ambiguous, and Capitalisation.
 
