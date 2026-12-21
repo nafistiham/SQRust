@@ -119,3 +119,25 @@ fn line_col_nonzero() {
     assert!(diags[0].line >= 1);
     assert!(diags[0].col >= 1);
 }
+
+// ── by dialect ───────────────────────────────────────────────────────────────
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    assert!(ctx.parse_errors.is_empty(), "{:?}", ctx.parse_errors);
+    NestedAggregate.check(&ctx)
+}
+
+#[test]
+fn window_over_an_aggregate_no_violation() {
+    let sql = "SELECT department, SUM(SUM(amount)) OVER () AS total FROM orders GROUP BY department;";
+    assert!(check_in("ansi", sql).is_empty());
+    assert!(check("SELECT MAX(SUM(a)) OVER (PARTITION BY b) FROM t GROUP BY b, c").is_empty());
+}
+
+#[test]
+fn aggregate_nested_twice_in_a_window_is_found_at_its_position() {
+    let diags = check("SELECT SUM(SUM(MAX(a))) OVER () FROM t GROUP BY b");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (1, 12));
+}
