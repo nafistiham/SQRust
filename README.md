@@ -40,6 +40,15 @@ Two public corpora, all tools in ANSI mode, measured with [hyperfine](https://gi
 
 > **1.4× faster than sqruff. 174× faster than sqlfluff.**
 
+**500 dbt models — GitLab Data Team (Jinja and Snowflake SQL, `--dialect snowflake`):**
+
+| Tool | Time |
+|------|------|
+| **SQRust** | **112 ms** |
+| sqruff | 574 ms |
+
+> **5× faster than sqruff**, on models with their Jinja in place. The two tables above were measured with an earlier version, which could not parse Jinja.
+
 Speed numbers are directly comparable — same corpus, same ANSI mode. Rule counts are **not** directly comparable: sqlfluff and sqruff rules cover 20+ dialects each; SQRust rules are ANSI-only today and include granular dialect-specific checks (e.g. separate rules for Oracle's `SYSDATE`, `NVL2`, `DUAL` table) that won't fire on most projects.
 
 [Run the benchmark yourself](#run-the-benchmark-yourself).

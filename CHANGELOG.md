@@ -8,7 +8,7 @@ All notable changes to SQRust are documented here.
 
 ### Changed
 - **dbt models are linted as they are.** Jinja tags used to make every model fail to parse, so rules that need a syntax tree never ran on one. Each tag now gets a stand-in of the same length before parsing. Of 512 real models, 508 parse; before, none did. Expect new findings in dbt projects.
-- **Some rules are off by default**, because they contradict another rule, repeat it, or ask for a style that few projects follow. `sqrust rules` marks them, and `[rules] enable` turns them on.
+- **17 rules are off by default**, because they contradict another rule, repeat it, or ask for a style that few projects follow. `sqrust rules` marks them, and `[rules] enable` turns them on.
 - **Portability rules respect the dialect.** With `dialect = "snowflake"`, `a::INT`, `NVL` or `DATEADD` are no longer reported. Without a dialect nothing changes.
 - 18 rules gained the `Category/` prefix that their documentation used, such as `Structure/TooManyJoins`. Names without it still work in `sqrust.toml`, with a warning.
 - A name in `sqrust.toml` that is not a rule prints a warning. It used to be ignored.
