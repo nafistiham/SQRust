@@ -110,3 +110,19 @@ fn violation_at_correct_line() {
     assert_eq!(diags.len(), 1);
     assert_eq!(diags[0].line, 2, "expected violation at line 2, got {}", diags[0].line);
 }
+
+#[test]
+fn comment_is_not_a_statement() {
+    assert!(check("-- load users; dedupe later\nSELECT id\nFROM users;\n-- end of file\n").is_empty());
+    assert!(check("SELECT 1; /* a;\nb */\n").is_empty());
+}
+
+#[test]
+fn comment_before_the_next_statement() {
+    assert!(check("SELECT 1;\n\n-- two\nSELECT 2;\n").is_empty());
+    assert!(check("SELECT 1;\n-- that was one\n\nSELECT 2;\n").is_empty());
+    assert!(check("SELECT 1;\r\n\r\nSELECT 2;\r\n").is_empty());
+    let diags = check("SELECT 1;\n-- two\nSELECT 2;\n");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (3, 1));
+}

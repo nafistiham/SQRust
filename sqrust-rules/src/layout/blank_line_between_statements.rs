@@ -1,3 +1,4 @@
+use super::starts_line;
 use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 
 pub struct BlankLineBetweenStatements;
@@ -7,105 +8,45 @@ impl Rule for BlankLineBetweenStatements {
         "Layout/BlankLineBetweenStatements"
     }
 
+    /// Two statements on one line are left to `SpaceAfterSemicolon`.
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        let mut diags = Vec::new();
-        let source = &ctx.source;
-        let bytes = source.as_bytes();
-        let len = bytes.len();
-
-        // Find positions of all semicolons that are not inside string literals.
-        let mut semi_positions: Vec<usize> = Vec::new();
-        let mut in_string = false;
-        let mut i = 0;
-
-        while i < len {
-            if !in_string && bytes[i] == b'\'' {
-                in_string = true;
-                i += 1;
-                continue;
-            }
-            if in_string {
-                if bytes[i] == b'\'' {
-                    if i + 1 < len && bytes[i + 1] == b'\'' {
-                        i += 2;
-                        continue;
-                    }
-                    in_string = false;
+        let tokens = ctx.tokens();
+        (1..tokens.len())
+            .filter(|&next| {
+                tokens[next - 1].is_symbol(&ctx.source, ';')
+                    && starts_line(ctx, next)
+                    && !has_blank_line_before(ctx, next)
+            })
+            .map(|next| {
+                let (line, col) = line_col(&ctx.source, tokens[next].start);
+                Diagnostic {
+                    rule: self.name(),
+                    message: "Statements must be separated by a blank line".to_string(),
+                    line,
+                    col,
                 }
-                i += 1;
-                continue;
-            }
-            if bytes[i] == b';' {
-                semi_positions.push(i);
-            }
-            i += 1;
-        }
-
-        // For each semicolon (except the last), check if the next non-whitespace
-        // content after it is preceded by a blank line.
-        for &semi_pos in &semi_positions {
-            // Find the end of the current line (newline after semicolon)
-            let mut j = semi_pos + 1;
-            // Skip rest of current line
-            while j < len && bytes[j] != b'\n' {
-                j += 1;
-            }
-            if j >= len {
-                // Semicolon at end of file — no next statement
-                continue;
-            }
-            // j points to '\n' — move past it
-            j += 1;
-            if j >= len {
-                continue;
-            }
-
-            // Count newlines in what follows — need at least one blank line
-            // A blank line means two consecutive newlines
-            let start_of_next_region = j;
-            let mut blank_line_found = false;
-
-            // Check if there's a blank line before the next content.
-            // After advancing past the `;` line's own newline, the region starts
-            // at what follows. A blank line means the very first line of the region
-            // is empty (contains only spaces/tabs before its newline).
-            let region = &source[start_of_next_region..];
-            for c in region.chars() {
-                match c {
-                    '\n' => {
-                        // First line of region ended without non-whitespace → blank line!
-                        blank_line_found = true;
-                        break;
-                    }
-                    ' ' | '\t' | '\r' => {
-                        // whitespace on an otherwise blank line — keep scanning
-                    }
-                    _ => {
-                        // non-whitespace before newline → this line is not blank
-                        break;
-                    }
-                }
-            }
-
-            if !blank_line_found {
-                // Find the start of the next statement (after the semicolon line)
-                let next_stmt_offset = start_of_next_region
-                    + region
-                        .find(|c: char| !c.is_whitespace())
-                        .unwrap_or(0);
-                // Only flag if there actually is a next statement
-                if region.chars().any(|c| !c.is_whitespace()) {
-                    let (line, col) = line_col(source, next_stmt_offset);
-                    diags.push(Diagnostic {
-                        rule: "Layout/BlankLineBetweenStatements",
-                        message: "Statements must be separated by a blank line".to_string(),
-                        line,
-                        col,
-                    });
-                }
-            }
-        }
-
-        diags
+            })
+            .collect()
     }
+}
+
+/// True if a line is empty between a token and the one before it. Comments may
+/// come before or after that line, but an empty line inside one doesn't count.
+pub(super) fn has_blank_line_before(ctx: &FileContext, i: usize) -> bool {
+    let tokens = ctx.tokens();
+    let (Some(token), Some(before)) = (tokens.get(i), i.checked_sub(1).map(|j| &tokens[j])) else {
+        return false;
+    };
+    let mut line_is_empty = false;
+    for at in before.end..token.start {
+        if !ctx.skip_map().is_code(at) {
+            line_is_empty = false;
+        } else if ctx.source.as_bytes()[at] == b'\n' {
+            if line_is_empty {
+                return true;
+            }
+            line_is_empty = true;
+        }
+    }
+    false
 }
