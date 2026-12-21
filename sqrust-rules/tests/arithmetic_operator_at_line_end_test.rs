@@ -112,3 +112,31 @@ fn double_dash_at_end_no_violation() {
     let diags = check("SELECT a --\nFROM t");
     assert!(diags.is_empty());
 }
+
+#[test]
+fn end_of_a_block_comment_no_violation() {
+    assert!(check("/* daily revenue */\nSELECT 1;\n").is_empty());
+    assert!(check("/*\n * daily revenue\n */\nSELECT 1;\n").is_empty());
+    assert!(check("/* a +\n b - */\nSELECT 1;\n").is_empty());
+}
+
+#[test]
+fn text_that_is_not_code_no_violation() {
+    assert!(check("SELECT 'a +\nb'").is_empty());
+    assert!(check("SELECT 1 -- and/\n").is_empty());
+    assert!(check("{{- config(a=1) -}}\n{%- if x -%}\nSELECT 1\n{%- endif -%}\n").is_empty());
+}
+
+#[test]
+fn string_with_an_apostrophe_before_the_operator() {
+    let diags = check("SELECT \"it's\" +\r\n  1");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (1, 15));
+}
+
+#[test]
+fn stage_that_ends_with_a_slash_no_violation() {
+    let sql = "COPY INTO t FROM @stage/path/\nFILE_FORMAT = (TYPE = CSV);\n";
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some("snowflake"));
+    assert!(ArithmeticOperatorAtLineEnd.check(&ctx).is_empty());
+}
