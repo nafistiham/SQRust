@@ -107,7 +107,7 @@ fn parse_error_returns_empty() {
 
 #[test]
 fn distinct_with_aggregate_and_group_by_is_violation() {
-    let diags = check("SELECT DISTINCT COUNT(*) FROM t GROUP BY col");
+    let diags = check("SELECT DISTINCT col, COUNT(*) FROM t GROUP BY col");
     assert_eq!(diags.len(), 1);
 }
 
@@ -128,4 +128,63 @@ fn diagnostic_rule_field_is_correct() {
     let diags = check("SELECT DISTINCT col FROM t GROUP BY col");
     assert_eq!(diags.len(), 1);
     assert_eq!(diags[0].rule, "Structure/DistinctGroupBy");
+}
+
+// ── by dialect ───────────────────────────────────────────────────────────────
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    assert!(ctx.parse_errors.is_empty(), "{:?}", ctx.parse_errors);
+    DistinctGroupBy.check(&ctx)
+}
+
+#[test]
+fn grouping_key_missing_from_select_list_no_violation() {
+    let sql = "SELECT DISTINCT department FROM employees GROUP BY department, job_title;";
+    assert!(check_in("ansi", sql).is_empty());
+    for sql in [
+        "SELECT DISTINCT COUNT(*) FROM t GROUP BY a",
+        "SELECT DISTINCT LOWER(a) FROM t GROUP BY a",
+        "SELECT DISTINCT a FROM t GROUP BY 1, b",
+        "SELECT DISTINCT a FROM t GROUP BY ROLLUP (a)",
+        "SELECT DISTINCT a FROM t GROUP BY a WITH ROLLUP",
+        "SELECT DISTINCT ON (a) a, b FROM t GROUP BY a, b",
+    ] {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn grouping_key_by_position_case_or_alias_is_violation() {
+    for sql in [
+        "SELECT DISTINCT a, b FROM t GROUP BY 1, 2",
+        "SELECT DISTINCT Region FROM t GROUP BY region",
+        "SELECT DISTINCT LOWER(a) AS name FROM t GROUP BY LOWER(a)",
+        "SELECT DISTINCT LOWER(a) AS name FROM t GROUP BY name",
+    ] {
+        assert_eq!(check(sql).len(), 1, "{sql}");
+    }
+}
+
+#[test]
+fn alias_that_may_be_a_column_is_not_proof() {
+    // `job_title` and `total` are columns here, which are not selected.
+    let sql = "SELECT DISTINCT department AS job_title FROM employees GROUP BY department, job_title";
+    assert!(check_in("postgres", sql).is_empty());
+    for sql in [
+        "SELECT DISTINCT SUM(x) AS total FROM t GROUP BY total",
+        "SELECT DISTINCT UPPER(status) AS status FROM t GROUP BY status",
+        "SELECT DISTINCT a, LOWER(a) AS name FROM t GROUP BY a, name",
+        "SELECT DISTINCT 1 AS n FROM t GROUP BY n",
+    ] {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn position_is_the_distinct_of_the_select() {
+    let sql = "SELECT COUNT(DISTINCT a) FROM t;\nSELECT DISTINCT a FROM u;\nSELECT /* DISTINCT */ DISTINCT b FROM u GROUP BY b";
+    let diags = check(sql);
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (3, 23));
 }

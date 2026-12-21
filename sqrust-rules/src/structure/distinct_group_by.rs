@@ -1,5 +1,10 @@
-use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
-use sqlparser::ast::{GroupByExpr, Query, Select, SetExpr, Statement, TableFactor};
+use super::duplicate_group_by_column::comparison_key;
+use super::having_without_aggregate::has_aggregate;
+use super::{child_exprs, keywords_after};
+use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqlparser::ast::{
+    Distinct, Expr, GroupByExpr, Query, Select, SelectItem, SetExpr, Statement, TableFactor, Value,
+};
 
 pub struct DistinctGroupBy;
 
@@ -13,20 +18,11 @@ impl Rule for DistinctGroupBy {
             return Vec::new();
         }
 
-        let distinct_offsets = collect_distinct_offsets(ctx.sql(), ctx.skip_map());
         let mut diags = Vec::new();
-        let mut distinct_index: usize = 0;
 
         for stmt in &ctx.statements {
             if let Statement::Query(query) = stmt {
-                check_query(
-                    query,
-                    self.name(),
-                    ctx.sql(),
-                    &distinct_offsets,
-                    &mut distinct_index,
-                    &mut diags,
-                );
+                check_query(query, self.name(), ctx, &mut diags);
             }
         }
 
@@ -39,38 +35,34 @@ impl Rule for DistinctGroupBy {
 fn check_query(
     query: &Query,
     rule: &'static str,
-    source: &str,
-    offsets: &[usize],
-    idx: &mut usize,
+    ctx: &FileContext,
     diags: &mut Vec<Diagnostic>,
 ) {
     // Visit CTEs in source order first.
     if let Some(with) = &query.with {
         for cte in &with.cte_tables {
-            check_query(&cte.query, rule, source, offsets, idx, diags);
+            check_query(&cte.query, rule, ctx, diags);
         }
     }
-    check_set_expr(&query.body, rule, source, offsets, idx, diags);
+    check_set_expr(&query.body, rule, ctx, diags);
 }
 
 fn check_set_expr(
     expr: &SetExpr,
     rule: &'static str,
-    source: &str,
-    offsets: &[usize],
-    idx: &mut usize,
+    ctx: &FileContext,
     diags: &mut Vec<Diagnostic>,
 ) {
     match expr {
         SetExpr::Select(sel) => {
-            check_select(sel, rule, source, offsets, idx, diags);
+            check_select(sel, rule, ctx, diags);
         }
         SetExpr::Query(inner) => {
-            check_query(inner, rule, source, offsets, idx, diags);
+            check_query(inner, rule, ctx, diags);
         }
         SetExpr::SetOperation { left, right, .. } => {
-            check_set_expr(left, rule, source, offsets, idx, diags);
-            check_set_expr(right, rule, source, offsets, idx, diags);
+            check_set_expr(left, rule, ctx, diags);
+            check_set_expr(right, rule, ctx, diags);
         }
         _ => {}
     }
@@ -79,18 +71,12 @@ fn check_set_expr(
 fn check_select(
     sel: &Select,
     rule: &'static str,
-    source: &str,
-    offsets: &[usize],
-    idx: &mut usize,
+    ctx: &FileContext,
     diags: &mut Vec<Diagnostic>,
 ) {
-    let has_distinct = sel.distinct.is_some();
-    let has_group_by = matches!(&sel.group_by, GroupByExpr::Expressions(exprs, _) if !exprs.is_empty());
-
-    if has_distinct && has_group_by {
-        // Use the next DISTINCT keyword position in source order.
-        let offset = offsets.get(*idx).copied().unwrap_or(0);
-        let (line, col) = line_col(source, offset);
+    if matches!(sel.distinct, Some(Distinct::Distinct)) && lists_all_grouping_keys(sel) {
+        let select = sel.select_token.0.span.start;
+        let (line, col) = keywords_after(ctx, select, 0, "DISTINCT").unwrap_or((1, 1));
         diags.push(Diagnostic {
             rule,
             message: "SELECT DISTINCT with GROUP BY is redundant; GROUP BY already deduplicates rows".to_string(),
@@ -99,17 +85,11 @@ fn check_select(
         });
     }
 
-    // Consume the DISTINCT offset slot regardless of whether we flagged,
-    // so subsequent selects get the correct offset.
-    if has_distinct {
-        *idx += 1;
-    }
-
     // Recurse into subqueries in the FROM clause.
     for table in &sel.from {
-        recurse_table_factor(&table.relation, rule, source, offsets, idx, diags);
+        recurse_table_factor(&table.relation, rule, ctx, diags);
         for join in &table.joins {
-            recurse_table_factor(&join.relation, rule, source, offsets, idx, diags);
+            recurse_table_factor(&join.relation, rule, ctx, diags);
         }
     }
 }
@@ -117,62 +97,56 @@ fn check_select(
 fn recurse_table_factor(
     tf: &TableFactor,
     rule: &'static str,
-    source: &str,
-    offsets: &[usize],
-    idx: &mut usize,
+    ctx: &FileContext,
     diags: &mut Vec<Diagnostic>,
 ) {
     if let TableFactor::Derived { subquery, .. } = tf {
-        check_query(subquery, rule, source, offsets, idx, diags);
+        check_query(subquery, rule, ctx, diags);
     }
 }
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 
-/// Collect byte offsets of every `DISTINCT` keyword (case-insensitive,
-/// word-boundary, outside strings/comments) in source order.
-fn collect_distinct_offsets(source: &str, skip_map: &SkipMap) -> Vec<usize> {
-    let bytes = source.as_bytes();
-    let len = bytes.len();
-    let kw = b"DISTINCT";
-    let kw_len = kw.len();
-    let mut offsets = Vec::new();
-
-    let mut i = 0;
-    while i + kw_len <= len {
-        if !skip_map.is_code(i) {
-            i += 1;
-            continue;
+/// True if no two groups can give the same row, which holds when every grouping
+/// key is in the SELECT list. A ROLLUP or CUBE adds rows beyond the groups.
+fn lists_all_grouping_keys(sel: &Select) -> bool {
+    match &sel.group_by {
+        GroupByExpr::Expressions(keys, modifiers) if modifiers.is_empty() => {
+            !keys.is_empty() && keys.iter().all(|key| is_listed(key, keys, sel))
         }
-
-        // Word boundary check before.
-        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
-        if !before_ok {
-            i += 1;
-            continue;
-        }
-
-        // Case-insensitive match.
-        let matches = bytes[i..i + kw_len]
-            .iter()
-            .zip(kw.iter())
-            .all(|(a, b)| a.eq_ignore_ascii_case(b));
-
-        if matches {
-            // Word boundary check after.
-            let after = i + kw_len;
-            let after_ok = after >= len || !is_word_byte(bytes[after]);
-            let all_code = (i..i + kw_len).all(|k| skip_map.is_code(k));
-
-            if after_ok && all_code {
-                offsets.push(i);
-                i += kw_len;
-                continue;
-            }
-        }
-
-        i += 1;
+        _ => false,
     }
+}
 
-    offsets
+fn is_listed(key: &Expr, keys: &[Expr], sel: &Select) -> bool {
+    sel.projection.iter().enumerate().any(|(i, item)| match item {
+        SelectItem::UnnamedExpr(expr) => is_same(key, expr) || is_position(key, i + 1),
+        SelectItem::ExprWithAlias { expr, alias } => {
+            // `GROUP BY x` means a column x before it means an alias x. It has to
+            // be the alias if `expr` could not be selected otherwise.
+            let is_alias = is_same(key, &Expr::Identifier(alias.clone()))
+                && !has_aggregate(expr)
+                && has_ungrouped_column(expr, keys);
+            is_same(key, expr) || is_position(key, i + 1) || is_alias
+        }
+        SelectItem::QualifiedWildcard(..) | SelectItem::Wildcard(_) => false,
+    })
+}
+
+/// True if `expr` uses a column that is not, or not part of, a grouping key.
+fn has_ungrouped_column(expr: &Expr, keys: &[Expr]) -> bool {
+    if keys.iter().any(|key| is_same(key, expr)) {
+        return false;
+    }
+    matches!(expr, Expr::Identifier(_) | Expr::CompoundIdentifier(_))
+        || child_exprs(expr).into_iter().any(|child| has_ungrouped_column(child, keys))
+}
+
+fn is_same(a: &Expr, b: &Expr) -> bool {
+    comparison_key(a) == comparison_key(b)
+}
+
+/// True for the 2 in `GROUP BY 2`, if `position` is 2.
+fn is_position(key: &Expr, position: usize) -> bool {
+    matches!(key, Expr::Value(Value::Number(n, _)) if n.parse() == Ok(position))
 }
