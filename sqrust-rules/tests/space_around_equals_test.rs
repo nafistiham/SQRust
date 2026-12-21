@@ -114,3 +114,12 @@ fn correct_message_text() {
     let diags = SpaceAroundEquals.check(&ctx("col=val"));
     assert_eq!(diags[0].message, "Operator '=' should have spaces on both sides");
 }
+
+#[test]
+fn longer_operators_are_not_split() {
+    for sql in ["SELECT @a:=1", "SELECT f(a:=1)", "SET @a+=1", "SELECT a=~b"] {
+        let c = ctx(sql);
+        assert!(SpaceAroundEquals.check(&c).is_empty(), "{sql}");
+        assert_eq!(SpaceAroundEquals.fix(&c), None, "{sql}");
+    }
+}

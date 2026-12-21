@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{apply_edits, line_col, Diagnostic, FileContext, Rule};
 
 pub struct SpaceAroundEquals;
 
@@ -8,135 +8,66 @@ impl Rule for SpaceAroundEquals {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        find_violations(&ctx.source, ctx.skip_map(), self.name())
+        find_unspaced(ctx)
+            .into_iter()
+            .map(|equals| {
+                let (line, col) = line_col(&ctx.source, equals.offset);
+                Diagnostic {
+                    rule: self.name(),
+                    message: "Operator '=' should have spaces on both sides".to_string(),
+                    line,
+                    col,
+                }
+            })
+            .collect()
     }
 
     fn fix(&self, ctx: &FileContext) -> Option<String> {
-        let source = &ctx.source;
-        let bytes = source.as_bytes();
-        let len = bytes.len();
-        if len == 0 {
-            return None;
-        }
-
-        let skip_map = ctx.skip_map();
-        let mut result: Vec<u8> = Vec::with_capacity(len + 16);
-        let mut changed = false;
-        let mut i = 0;
-
-        while i < len {
-            let byte = bytes[i];
-
-            if byte != b'=' || !skip_map.is_code(i) {
-                result.push(byte);
-                i += 1;
-                continue;
-            }
-
-            // Compound operator checks
-            let prev_byte = if i > 0 { bytes[i - 1] } else { b'\0' };
-            let next_byte = if i + 1 < len { bytes[i + 1] } else { b'\0' };
-
-            // Skip compound: !=, <=, >=
-            if prev_byte == b'!' || prev_byte == b'<' || prev_byte == b'>' {
-                result.push(byte);
-                i += 1;
-                continue;
-            }
-            // Skip => (fat arrow)
-            if next_byte == b'>' {
-                result.push(byte);
-                i += 1;
-                continue;
-            }
-            // Skip == (double equals)
-            if next_byte == b'=' {
-                result.push(byte);
-                i += 1;
-                continue;
-            }
-            // Skip if this is the second `=` of `==`
-            if prev_byte == b'=' {
-                result.push(byte);
-                i += 1;
-                continue;
-            }
-
-            // Determine what needs inserting
-            let need_before = !is_whitespace(prev_byte) && prev_byte != b'\0';
-            let need_after = !is_whitespace(next_byte) && next_byte != b'\0';
-
-            if need_before {
-                result.push(b' ');
-                changed = true;
-            }
-            result.push(byte);
-            if need_after {
-                result.push(b' ');
-                changed = true;
-            }
-            i += 1;
-        }
-
-        if !changed {
-            return None;
-        }
-
-        Some(String::from_utf8(result).expect("source was valid UTF-8"))
+        let edits: Vec<_> = find_unspaced(ctx)
+            .into_iter()
+            .map(|equals| {
+                let text = match (equals.needs_before, equals.needs_after) {
+                    (true, true) => " = ",
+                    (true, false) => " =",
+                    _ => "= ",
+                };
+                (equals.offset..equals.offset + 1, text)
+            })
+            .collect();
+        apply_edits(&ctx.source, &edits)
     }
 }
 
-fn find_violations(source: &str, skip_map: &SkipMap, rule_name: &'static str) -> Vec<Diagnostic> {
-    let bytes = source.as_bytes();
-    let len = bytes.len();
-    if len == 0 {
-        return Vec::new();
-    }
+struct Unspaced {
+    offset: usize,
+    needs_before: bool,
+    needs_after: bool,
+}
 
-    let mut diags = Vec::new();
+/// Every plain `=` that lacks a space on one side. An `=` that is part of a
+/// longer operator is left alone, since `:=` and `>=` can't be split.
+fn find_unspaced(ctx: &FileContext) -> Vec<Unspaced> {
+    let bytes = ctx.source.as_bytes();
+    let skip = ctx.skip_map();
+    let mut found = Vec::new();
 
-    for i in 0..len {
-        if bytes[i] != b'=' {
+    for (offset, _) in bytes.iter().enumerate().filter(|(_, b)| **b == b'=') {
+        let before = offset.checked_sub(1).map(|i| bytes[i]);
+        let after = bytes.get(offset + 1).copied();
+        let is_compound = before.is_some_and(|b| b"!<>=:+-*/%&|^~@#".contains(&b))
+            || after.is_some_and(|b| b"=>~".contains(&b));
+        if !skip.is_code(offset) || is_compound {
             continue;
         }
-        if !skip_map.is_code(i) {
-            continue;
-        }
-
-        let prev_byte = if i > 0 { bytes[i - 1] } else { b'\0' };
-        let next_byte = if i + 1 < len { bytes[i + 1] } else { b'\0' };
-
-        // Skip compound operators: !=, <=, >=
-        if prev_byte == b'!' || prev_byte == b'<' || prev_byte == b'>' {
-            continue;
-        }
-        // Skip => (fat arrow)
-        if next_byte == b'>' {
-            continue;
-        }
-        // Skip == and the second = of ==
-        if next_byte == b'=' || prev_byte == b'=' {
-            continue;
-        }
-
-        let missing_before = !is_whitespace(prev_byte) && prev_byte != b'\0';
-        let missing_after = !is_whitespace(next_byte) && next_byte != b'\0';
-
-        if missing_before || missing_after {
-            let (line, col) = line_col(source, i);
-            diags.push(Diagnostic {
-                rule: rule_name,
-                message: "Operator '=' should have spaces on both sides".to_string(),
-                line,
-                col,
+        let needs_space = |b: Option<u8>| b.is_some_and(|b| !b.is_ascii_whitespace());
+        let (needs_before, needs_after) = (needs_space(before), needs_space(after));
+        if needs_before || needs_after {
+            found.push(Unspaced {
+                offset,
+                needs_before,
+                needs_after,
             });
         }
     }
-
-    diags
-}
-
-#[inline]
-fn is_whitespace(b: u8) -> bool {
-    b == b' ' || b == b'\t' || b == b'\n' || b == b'\r'
+    found
 }
