@@ -111,3 +111,49 @@ fn two_functions_in_where_two_violations() {
     let diags = check("SELECT * FROM t WHERE UPPER(a) = 'X' AND YEAR(b) = 2020");
     assert_eq!(diags.len(), 2);
 }
+
+#[test]
+fn views_new_tables_and_inserts_are_checked() {
+    let query = "SELECT a FROM t WHERE LOWER(b) = 'x'";
+    for start in [
+        "",
+        "CREATE VIEW v AS ",
+        "CREATE TABLE v AS ",
+        "INSERT INTO v ",
+    ] {
+        assert_eq!(check(&format!("{start}{query}")).len(), 1, "{start}");
+    }
+}
+
+#[test]
+fn position_is_that_of_the_offending_part() {
+    let diags = check("SELECT LOWER(b) AS b FROM t;\nSELECT a FROM t WHERE LOWER(b) = 'x'");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 23));
+}
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    FunctionOnFilteredColumn.check(&ctx)
+}
+
+#[test]
+fn a_dialect_without_indexes_is_fine() {
+    for dialect in ["bigquery", "snowflake"] {
+        assert!(
+            check_in(dialect, "SELECT a FROM t WHERE YEAR(d) = 2024").is_empty(),
+            "{dialect}"
+        );
+    }
+    assert_eq!(
+        check_in("postgres", "SELECT a FROM t WHERE LOWER(b) = 'x'").len(),
+        1
+    );
+}
+
+#[test]
+fn position_is_that_of_the_filter() {
+    let diags = check("SELECT LOWER(name) AS n FROM t\nWHERE LOWER(email) = 'x'");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 7));
+}
