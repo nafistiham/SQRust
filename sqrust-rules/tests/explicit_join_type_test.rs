@@ -103,3 +103,31 @@ fn bare_join_violation_message() {
         "Bare JOIN defaults to INNER JOIN — use INNER JOIN explicitly for clarity"
     );
 }
+
+#[test]
+fn comments_around_the_join_type() {
+    let sql = "SELECT a.id FROM a LEFT /* explanation */ JOIN b ON a.id = b.id;";
+    assert!(check(sql).is_empty());
+    assert!(check("SELECT 1 FROM a CROSS -- all of them\n  JOIN b").is_empty());
+
+    let diags = check("SELECT 1 FROM a /* LEFT */ JOIN b ON a.id = b.id");
+    assert_eq!(diags.len(), 1);
+    assert_eq!(diags[0].col, 28);
+}
+
+#[test]
+fn other_join_types() {
+    for sql in [
+        "SELECT 1 FROM a SEMI JOIN b ON a.id = b.id",
+        "SELECT 1 FROM a LEFT ANTI JOIN b ON a.id = b.id",
+        "SELECT 1 FROM a ASOF JOIN b MATCH_CONDITION (a.t >= b.t)",
+    ] {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn bare_join_after_a_dbt_reference() {
+    let diags = check("SELECT 1 FROM {{ ref('a') }} JOIN b ON a.id = b.id");
+    assert_eq!(diags.len(), 1);
+}
