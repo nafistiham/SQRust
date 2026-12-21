@@ -111,3 +111,26 @@ fn qualified_table_name_duplicate_one_violation() {
     let diags = check(sql);
     assert_eq!(diags.len(), 1);
 }
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    DuplicateColumnInCreate.check(&FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect)))
+}
+
+/// The line and column of each violation.
+fn places(diags: &[sqrust_core::Diagnostic]) -> Vec<(usize, usize)> {
+    diags.iter().map(|d| (d.line, d.col)).collect()
+}
+
+#[test]
+fn quoted_columns_keep_their_case() {
+    let sql = "CREATE TABLE metrics (\"Sales\" INT, \"sales\" INT);";
+    assert!(check_in("postgres", sql).is_empty());
+    assert_eq!(check_in("duckdb", sql).len(), 1);
+    assert_eq!(check_in("postgres", "CREATE TABLE t (Sales INT, \"sales\" INT)").len(), 1);
+}
+
+#[test]
+fn the_second_column_is_reported() {
+    let sql = "CREATE TABLE a (id INT);\nCREATE TABLE b (id INT,\n  id INT);";
+    assert_eq!(places(&check(sql)), [(3, 3)]);
+}
