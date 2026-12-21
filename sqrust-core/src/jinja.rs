@@ -11,7 +11,8 @@
 //!           SELECT a FROM j__ref__orders____
 //! ```
 
-use crate::scan::{is_word_byte, SkipMap, Tag};
+use crate::scan::{is_word_byte, line_spans, tokenize, SkipMap, Tag, Token, TokenKind};
+use std::collections::HashMap;
 
 /// Words after which a tag is an operand. After any other word it is taken for
 /// an extra clause, such as `FROM t {{ dbt_utils.group_by(2) }}`, and dropped.
@@ -71,8 +72,9 @@ const STATEMENT_START: &[&str] = &[
     "UPDATE", "USE", "WITH",
 ];
 
-/// A query that says nothing about its columns, so no rule can object to it.
-const QUERY: &str = "VALUES (1)";
+/// Stand-ins for a tag that is a whole query, which say nothing about columns.
+/// The shorter one is for a tag with a very short name.
+const QUERIES: &[&str] = &["VALUES (1)", "SELECT 1"];
 
 /// SQL made from a template.
 #[derive(Debug)]
@@ -99,26 +101,27 @@ pub(crate) fn to_sql(source: &str, skip: &SkipMap) -> Option<Parsed> {
     }
     let mut mask = Mask {
         source,
+        tokens: tokenize(source, skip),
         out: source.as_bytes().to_vec(),
-        names: Vec::new(),
+        names: HashMap::new(),
     };
     mask.blank_inactive_branches(skip.tags());
-    for (i, tag) in skip.tags().iter().enumerate() {
-        if mask.is_blank(tag) {
+    for tag in skip.tags() {
+        if mask.is_blank(tag.start, tag.end) {
             continue;
         }
         if tag.in_string {
             mask.write_name(tag);
         } else if tag.text(source).starts_with("{{") {
-            mask.replace_expression(tag, &skip.tags()[i + 1..]);
+            mask.replace_expression(tag);
         } else {
             mask.blank(tag.start, tag.end);
         }
     }
-    let mut names = mask.names;
+
+    let mut names: Vec<_> = mask.names.into_iter().collect();
     // A name can start with another one, so the longest has to match first.
     names.sort_by(|a, b| b.0.len().cmp(&a.0.len()).then_with(|| a.cmp(b)));
-    names.dedup();
     Some(Parsed {
         sql: String::from_utf8(mask.out).expect("tags are replaced whole, by ASCII"),
         names,
@@ -127,8 +130,20 @@ pub(crate) fn to_sql(source: &str, skip: &SkipMap) -> Option<Parsed> {
 
 struct Mask<'a> {
     source: &'a str,
+    /// The tokens of `source`. Those that are blank in `out` are gone.
+    tokens: Vec<Token>,
     out: Vec<u8>,
-    names: Vec<(String, String)>,
+    /// Which tag each name stands for.
+    names: HashMap<String, String>,
+}
+
+/// An `if` or another block that is still open.
+struct Block<'a> {
+    name: &'a str,
+    /// Where text to remove starts, if the current branch is not kept.
+    hidden_from: Option<usize>,
+    /// True once a branch has been kept.
+    has_kept: bool,
 }
 
 impl Mask<'_> {
@@ -140,37 +155,55 @@ impl Mask<'_> {
         }
     }
 
-    fn is_blank(&self, tag: &Tag) -> bool {
-        self.out[tag.start..tag.end]
-            .iter()
-            .all(u8::is_ascii_whitespace)
+    fn is_blank(&self, start: usize, end: usize) -> bool {
+        self.out[start..end].iter().all(u8::is_ascii_whitespace)
     }
 
-    /// Keep one version of the SQL: the first branch of each `if`, the body of
-    /// a `for` once. Text that never reaches the query goes: other branches, the
-    /// value of `{% set x %}...{% endset %}`, and separators between loop items.
+    /// Keep one version of the SQL: one branch of each `if`, and the body of a
+    /// `for` once, so that `loop.first` and `loop.last` are both true. The value
+    /// of `{% set x %}...{% endset %}` never reaches the query.
     fn blank_inactive_branches(&mut self, tags: &[Tag]) {
-        // Each open block, and where its text to remove starts.
-        let mut open: Vec<(&str, Option<usize>)> = Vec::new();
-        for tag in tags.iter().filter(|t| !t.in_string) {
+        let mut open: Vec<Block> = Vec::new();
+        for tag in tags.iter().filter(|tag| !tag.in_string) {
             let Some((name, rest)) = statement(tag.text(self.source)) else {
                 continue;
             };
             match name {
                 "if" => {
-                    let is_separator = rest.contains("loop.last") || rest.contains("loop.first");
-                    open.push((name, is_separator.then_some(tag.end)));
+                    let is_about_loop = rest.contains("loop.last") || rest.contains("loop.first");
+                    let is_false = is_about_loop && rest.split_whitespace().any(|w| w == "not");
+                    open.push(Block {
+                        name,
+                        hidden_from: is_false.then_some(tag.end),
+                        has_kept: !is_false,
+                    });
                 }
                 "elif" | "else" => {
-                    if let Some((_, from @ None)) = open.last_mut() {
-                        *from = Some(tag.start);
+                    let Some(block) = open.last_mut() else {
+                        continue;
+                    };
+                    if block.has_kept {
+                        block.hidden_from.get_or_insert(tag.start);
+                    } else {
+                        block.has_kept = true;
+                        if let Some(from) = block.hidden_from.take() {
+                            self.blank(from, tag.start);
+                        }
                     }
                 }
-                "set" if !rest.contains('=') => open.push((name, Some(tag.end))),
-                "for" => open.push((name, None)),
+                "for" => open.push(Block {
+                    name,
+                    hidden_from: None,
+                    has_kept: true,
+                }),
+                "set" if !rest.contains('=') => open.push(Block {
+                    name,
+                    hidden_from: Some(tag.end),
+                    has_kept: true,
+                }),
                 "endif" | "endfor" | "endset" => {
-                    if open.last().is_some_and(|(n, _)| name[3..] == **n) {
-                        if let Some((_, Some(from))) = open.pop() {
+                    if open.last().is_some_and(|block| name[3..] == *block.name) {
+                        if let Some(from) = open.pop().and_then(|block| block.hidden_from) {
                             self.blank(from, tag.start);
                         }
                     }
@@ -180,13 +213,9 @@ impl Mask<'_> {
         }
     }
 
-    /// `{{ ... }}` becomes a name, a stand-in query, or nothing, depending on
-    /// what is around it.
-    fn replace_expression(&mut self, tag: &Tag, later: &[Tag]) {
-        let before = self.previous(tag.start);
-        let after = self.next(tag.end, later);
-        let is_after = |words: &[&str]| words.iter().any(|w| before.0.eq_ignore_ascii_case(w));
-
+    /// `{{ ... }}` becomes a name, a stand-in query, part of a WITH list, or
+    /// nothing, depending on what is around it.
+    fn replace_expression(&mut self, tag: &Tag) {
         // `prefix_{{ x }}`, `{{ x }}_suffix` and `{{ db }}.t` are parts of a name.
         let touches_name = |i: Option<usize>| {
             i.and_then(|i| self.out.get(i))
@@ -196,50 +225,129 @@ impl Mask<'_> {
             return self.write_name(tag);
         }
 
-        let starts_statement = matches!(before.0, "" | ";");
-        let holds_query = before.0 == "(" && before.1.eq_ignore_ascii_case("AS");
-        let ends_here = matches!(after, "" | ";" | ")");
-        let follows_set_operator = is_after(&["UNION", "INTERSECT", "EXCEPT", "MINUS"])
-            || (is_after(&["ALL", "DISTINCT"])
-                && ["UNION", "INTERSECT", "EXCEPT"]
-                    .iter()
-                    .any(|w| before.1.eq_ignore_ascii_case(w)));
-        // `{{ ctes(...) }}, last AS (SELECT ...)` opens a WITH list, and the
-        // macro may write the comma as well.
-        if starts_statement && after == "," {
-            return self.write_text(tag, "WITH x AS (VALUES (1))");
-        }
-        if starts_statement && self.is_followed_by_as(tag.end) {
-            return self.write_text(tag, "WITH x AS (VALUES (1)),");
-        }
-        if before.0.eq_ignore_ascii_case("WITH") {
-            let has_comma = after == ",";
-            let table = "x AS (VALUES (1)),";
-            return self.write_text(tag, &table[..table.len() - usize::from(has_comma)]);
-        }
-        // `WITH a AS (...) {{ report(...) }}` has its main query in the macro.
-        if ends_here && matches!(before.0, ")" | ",") && self.lacks_main_query(tag.start) {
-            let last_table = "x AS (VALUES (1)) VALUES (1)";
-            return self.write_text(tag, if before.0 == "," { last_table } else { QUERY });
+        let index = self.tokens.partition_point(|t| t.start < tag.start);
+        let before = self.previous(index);
+        let after = self.next(index + 1);
+        let is_before =
+            |word: &str| before.is_some_and(|i| self.text(i).eq_ignore_ascii_case(word));
+        let is_after = |word: &str| after.is_some_and(|i| self.text(i).eq_ignore_ascii_case(word));
+
+        let starts_statement = before.is_none() || is_before(";");
+        let ends_here = after.is_none() || is_after(";") || is_after(")");
+        let precedes_statement = STATEMENT_START.iter().any(|word| is_after(word));
+        let precedes_table = after
+            .and_then(|name| self.next(name + 1))
+            .is_some_and(|i| self.text(i).eq_ignore_ascii_case("AS"));
+        let is_word_before = |words: &[&str]| words.iter().any(|word| is_before(word));
+
+        // A macro can write tables of a WITH list: `{{ ctes(...) }}, last AS (`.
+        // It may or may not write the comma after them as well.
+        let is_whole_start = starts_statement && (is_after(",") || precedes_table);
+        if is_whole_start || self.is_in_with_list(index, before) {
+            let precedes_comma = is_after(",");
+            let leaves_gap = is_word_before(&["WITH", "RECURSIVE", ","]);
+            if is_whole_start {
+                self.write_text(tag, &["WITH"]);
+            } else {
+                self.blank(tag.start, tag.end);
+            }
+            if precedes_comma {
+                self.blank_token(after);
+            } else if ends_here || precedes_statement {
+                // What is left has no table after `WITH` or after a comma.
+                if leaves_gap {
+                    self.blank_token(before);
+                }
+                if ends_here {
+                    self.write_text(tag, QUERIES);
+                }
+            }
+            return;
         }
 
-        let precedes_statement = STATEMENT_START
-            .iter()
-            .any(|w| after.eq_ignore_ascii_case(w));
+        let holds_query = is_before("(")
+            && before
+                .and_then(|bracket| self.previous(bracket))
+                .is_some_and(|i| self.text(i).eq_ignore_ascii_case("AS"));
+        let is_set_operator = |i: usize| {
+            ["UNION", "INTERSECT", "EXCEPT", "MINUS"]
+                .iter()
+                .any(|word| self.text(i).eq_ignore_ascii_case(word))
+        };
+        let follows_set_operator = before.is_some_and(is_set_operator)
+            || (is_word_before(&["ALL", "DISTINCT"])
+                && before
+                    .and_then(|i| self.previous(i))
+                    .is_some_and(is_set_operator));
 
         if follows_set_operator || ((starts_statement || holds_query) && ends_here) {
-            self.write_text(tag, QUERY);
-        } else if starts_statement || ((holds_query || before.0 == ")") && precedes_statement) {
+            self.write_text(tag, QUERIES);
+        } else if starts_statement || ((holds_query || is_before(")")) && precedes_statement) {
             self.blank(tag.start, tag.end);
         } else {
-            let ends_operand = before
-                .0
-                .ends_with(|c: char| is_word(c) || ")]'\"`".contains(c));
-            if ends_operand && !is_after(BEFORE_OPERAND) {
+            let ends_operand = before.is_some_and(|i| {
+                self.tokens[i].kind != TokenKind::Symbol || is_word_before(&[")", "]"])
+            });
+            if ends_operand && !is_word_before(BEFORE_OPERAND) {
                 self.blank(tag.start, tag.end);
             } else {
                 self.write_name(tag);
             }
+        }
+    }
+
+    /// True if the tag at token `index` stands where the WITH list of the
+    /// outermost query can go on, and the query itself has not come yet.
+    fn is_in_with_list(&self, index: usize, before: Option<usize>) -> bool {
+        let is_outermost = self.tokens.get(index).is_some_and(|t| t.depth == 0);
+        let can_go_on = before.is_some_and(|i| {
+            ["WITH", "RECURSIVE", ",", ")"]
+                .iter()
+                .any(|word| self.text(i).eq_ignore_ascii_case(word))
+        });
+        if !is_outermost || !can_go_on {
+            return false;
+        }
+        let start = (0..index)
+            .rev()
+            .find(|&i| self.tokens[i].depth == 0 && self.text(i) == ";")
+            .map_or(0, |i| i + 1);
+        let is_word = |i: usize, word: &str| self.text(i).eq_ignore_ascii_case(word);
+        self.next(start)
+            .is_some_and(|i| i < index && is_word(i, "WITH"))
+            && !(start..index).any(|i| {
+                self.tokens[i].depth == 0
+                    && ["SELECT", "VALUES", "INSERT", "UPDATE", "DELETE", "MERGE"]
+                        .iter()
+                        .any(|word| is_word(i, word))
+            })
+    }
+
+    /// The last token before `index` that is still there.
+    fn previous(&self, index: usize) -> Option<usize> {
+        (0..index).rev().find(|&i| self.is_there(i))
+    }
+
+    /// The first token from `index` on that is still there.
+    fn next(&self, index: usize) -> Option<usize> {
+        (index..self.tokens.len()).find(|&i| self.is_there(i))
+    }
+
+    fn is_there(&self, i: usize) -> bool {
+        !self.is_blank(self.tokens[i].start, self.tokens[i].end)
+    }
+
+    /// What a token has become, so a name for a tag that was replaced.
+    fn text(&self, i: usize) -> &str {
+        let token = &self.tokens[i];
+        std::str::from_utf8(&self.out[token.start..token.end])
+            .unwrap_or("")
+            .trim()
+    }
+
+    fn blank_token(&mut self, index: Option<usize>) {
+        if let Some(i) = index {
+            self.blank(self.tokens[i].start, self.tokens[i].end);
         }
     }
 
@@ -248,157 +356,68 @@ impl Mask<'_> {
     /// a line break, so a longer tag uses its longest line.
     fn write_name(&mut self, tag: &Tag) {
         let text = tag.text(self.source);
-        let mut line_start = tag.start;
-        let mut longest = (tag.start, tag.start);
-        for line in text.split_inclusive('\n') {
-            let line_end = line_start + line.trim_end_matches(['\n', '\r']).len();
-            if line_end - line_start > longest.1 - longest.0 {
-                longest = (line_start, line_end);
-            }
-            line_start += line.len();
-        }
-        let (start, end) = longest;
-        let mut name: Vec<u8> = self.source.as_bytes()[start..end]
-            .iter()
-            .map(|&b| if is_word_byte(b) { b } else { b'_' })
+        let (offset, line) = lines(text)
+            .max_by_key(|(offset, line)| (line.len(), std::cmp::Reverse(*offset)))
+            .unwrap_or((0, text));
+        let mut name: String = line
+            .bytes()
+            .map(|b| if is_word_byte(b) { char::from(b) } else { '_' })
             .collect();
         // Not every dialect lets a name start with an underscore or a digit.
-        if let Some(first) = name.first_mut() {
-            *first = b'j';
+        if !name.is_empty() {
+            name.replace_range(..1, "j");
         }
-        self.blank(tag.start, tag.end);
-        self.out[start..end].copy_from_slice(&name);
-        let words: Vec<&str> = text.split_whitespace().collect();
-        self.names
-            .push((String::from_utf8_lossy(&name).into_owned(), words.join(" ")));
-    }
 
-    /// Write fixed SQL over a tag, on its first line with room for it.
-    fn write_text(&mut self, tag: &Tag, sql: &str) {
-        self.blank(tag.start, tag.end);
-        let mut line_start = tag.start;
-        for line in tag.text(self.source).split_inclusive('\n') {
-            if line.trim_end_matches(['\n', '\r']).len() >= sql.len() {
-                self.out[line_start..line_start + sql.len()].copy_from_slice(sql.as_bytes());
-                return;
+        // `{{ a + b }}` and `{{ a - b }}` have the same letters. Number them.
+        let tag_text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        let letters = name.clone();
+        let mut number = 1;
+        while self
+            .names
+            .get(&name)
+            .is_some_and(|other| *other != tag_text)
+        {
+            number += 1;
+            let digits = number.to_string();
+            if digits.len() >= letters.len() {
+                break;
             }
-            line_start += line.len();
+            name = format!("{}{digits}", &letters[..letters.len() - digits.len()]);
         }
+
+        self.blank(tag.start, tag.end);
+        let start = tag.start + offset;
+        self.out[start..start + name.len()].copy_from_slice(name.as_bytes());
+        self.names.insert(name, tag_text);
     }
 
-    /// True for `name AS (` after `offset`.
-    fn is_followed_by_as(&self, offset: usize) -> bool {
-        let rest = strip_comments(&self.source[offset..]);
-        let name_end = rest.find(|c| !is_word(c)).unwrap_or(rest.len());
-        let mut words = rest[name_end..].split_whitespace();
-        name_end > 0 && words.next().is_some_and(|w| w.eq_ignore_ascii_case("AS"))
-    }
-
-    /// True if the statement before `offset` is a WITH list that still needs
-    /// its query, so that a tag there has to be it.
-    fn lacks_main_query(&self, offset: usize) -> bool {
-        let text = std::str::from_utf8(&self.out[..offset]).unwrap_or("");
-        let skip = SkipMap::build(text, None);
-        let tokens = crate::scan::tokenize(text, &skip);
-        let start = tokens
-            .iter()
-            .rposition(|t| t.depth == 0 && t.is_symbol(text, ';'))
-            .map_or(0, |i| i + 1);
-        let statement = &tokens[start..];
-        let is_outermost = statement.last().is_some_and(|t| t.depth == 0);
-        is_outermost
-            && statement[0].is_word(text, "WITH")
-            && !statement
-                .iter()
-                .any(|t| t.depth == 0 && (t.is_word(text, "SELECT") || t.is_word(text, "VALUES")))
-    }
-
-    /// The last token before `offset` and the one before that. Text replaced so
-    /// far counts as what replaced it.
-    fn previous(&self, offset: usize) -> (&str, &str) {
-        let text = std::str::from_utf8(&self.out[..offset]).unwrap_or("");
-        let (last, start) = last_token(text);
-        (last, last_token(&text[..start]).0)
-    }
-
-    /// The next token after `offset`, looking through the tags that follow.
-    fn next(&self, mut offset: usize, later: &[Tag]) -> &str {
-        let mut later = later.iter();
-        loop {
-            let rest = &self.source[offset..];
-            offset += rest.len() - rest.trim_start().len();
-            match later.clone().next() {
-                Some(tag) if tag.start == offset => {
-                    if tag.text(self.source).starts_with("{{") {
-                        return "{{";
-                    }
-                    offset = tag.end;
-                    later.next();
-                }
-                _ => break,
-            }
+    /// Write the first of `options` that fits on a line of the tag.
+    fn write_text(&mut self, tag: &Tag, options: &[&str]) {
+        self.blank(tag.start, tag.end);
+        let place = options.iter().find_map(|sql| {
+            lines(tag.text(self.source))
+                .find(|(_, line)| line.len() >= sql.len())
+                .map(|(offset, _)| (tag.start + offset, sql))
+        });
+        if let Some((start, sql)) = place {
+            self.out[start..start + sql.len()].copy_from_slice(sql.as_bytes());
         }
-        let rest = strip_comments(&self.source[offset..]);
-        let end = rest
-            .char_indices()
-            .find(|(_, c)| !is_word(*c))
-            .map_or(rest.len(), |(i, c)| if i == 0 { c.len_utf8() } else { i });
-        &rest[..end]
     }
 }
 
-fn is_word(c: char) -> bool {
-    c.is_alphanumeric() || c == '_' || c == '$'
+/// Each line of `text` without its line ending, and where it starts.
+fn lines(text: &str) -> impl Iterator<Item = (usize, &str)> {
+    line_spans(text).map(|line| (line.start, &text[line.start..line.end]))
 }
 
 /// The first word of a `{% ... %}` tag and what follows it.
 fn statement(tag: &str) -> Option<(&str, &str)> {
     let inner = tag.strip_prefix("{%")?.strip_suffix("%}")?;
     let inner = inner.trim_start_matches(['-', '+']).trim_start();
-    let end = inner.find(|c| !is_word(c)).unwrap_or(inner.len());
+    let end = inner
+        .find(|c: char| !(c.is_alphanumeric() || c == '_'))
+        .unwrap_or(inner.len());
     Some(inner.split_at(end))
-}
-
-/// Skip whitespace and comments at the start of `text`.
-fn strip_comments(mut text: &str) -> &str {
-    loop {
-        text = text.trim_start();
-        let end = if text.starts_with("--") {
-            text.find('\n')
-        } else if text.starts_with("/*") {
-            text.find("*/").map(|i| i + 2)
-        } else {
-            return text;
-        };
-        text = end.map_or("", |end| &text[end..]);
-    }
-}
-
-/// The last token of `text` and where it starts, passing over comments.
-fn last_token(text: &str) -> (&str, usize) {
-    let mut end = text.trim_end().len();
-    loop {
-        let line_start = text[..end].rfind('\n').map_or(0, |i| i + 1);
-        let line = &text[line_start..end];
-        if let Some(comment) = line.find("--") {
-            end = line_start + comment;
-        } else if line.ends_with("*/") {
-            end = text[..end].rfind("/*").unwrap_or(0);
-        } else {
-            break;
-        }
-        end = text[..end].trim_end().len();
-    }
-    let text = &text[..end];
-    let start = text
-        .char_indices()
-        .rev()
-        .take_while(|(_, c)| is_word(*c))
-        .last()
-        .map(|(i, _)| i)
-        .or_else(|| text.char_indices().next_back().map(|(i, _)| i))
-        .unwrap_or(0);
-    (&text[start..], start)
 }
 
 #[cfg(test)]
@@ -474,23 +493,84 @@ mod tests {
     fn a_macro_can_write_part_of_the_with_list() {
         assert_eq!(
             sql("{{ simple_cte([('a', 'b')]) }}, c AS (SELECT 1) SELECT 2"),
-            "WITH x AS (VALUES (1)) , c AS (SELECT 1) SELECT 2"
+            "WITH c AS (SELECT 1) SELECT 2"
         );
         assert_eq!(
             sql("{{ simple_cte([('a', 'b')]) }}\nc AS (SELECT 1) SELECT 2"),
-            "WITH x AS (VALUES (1)), c AS (SELECT 1) SELECT 2"
+            "WITH c AS (SELECT 1) SELECT 2"
         );
         assert_eq!(
             sql("WITH {{ simple_cte('a', 'b') }}, c AS (SELECT 1) SELECT 2"),
-            "WITH x AS (VALUES (1)) , c AS (SELECT 1) SELECT 2"
+            "WITH c AS (SELECT 1) SELECT 2"
         );
         assert_eq!(
             sql("WITH c AS (SELECT 1), {{ finish('some long argument') }}"),
-            "WITH c AS (SELECT 1), x AS (VALUES (1)) VALUES (1)"
+            "WITH c AS (SELECT 1) VALUES (1)"
         );
         assert_eq!(
             sql("WITH c AS (SELECT 1)\n{{ dbt_audit(cte_ref='c') }}\n"),
             "WITH c AS (SELECT 1) VALUES (1)"
+        );
+    }
+
+    #[test]
+    fn a_macro_in_the_middle_of_the_with_list() {
+        for (source, expected) in [
+            (
+                "WITH a AS (SELECT 1), {{ m() }}, b AS (SELECT 2) SELECT 3",
+                "WITH a AS (SELECT 1), b AS (SELECT 2) SELECT 3",
+            ),
+            (
+                "WITH a AS (SELECT 1), {{ m() }} SELECT 3",
+                "WITH a AS (SELECT 1) SELECT 3",
+            ),
+            ("WITH {{ m() }} SELECT 3", "SELECT 3"),
+            (
+                "{{ m() }}, b AS (SELECT 1) SELECT 2",
+                "WITH b AS (SELECT 1) SELECT 2",
+            ),
+            (
+                "WITH a AS (SELECT 1), {{ m() }}",
+                "WITH a AS (SELECT 1) SELECT 1",
+            ),
+        ] {
+            assert_eq!(sql(source), expected, "{source}");
+        }
+    }
+
+    #[test]
+    fn a_short_tag_can_be_a_query() {
+        assert_eq!(
+            sql("WITH d AS ({{ q() }}) SELECT 1"),
+            "WITH d AS (SELECT 1 ) SELECT 1"
+        );
+    }
+
+    #[test]
+    fn a_removed_branch_does_not_count_as_what_follows() {
+        assert_eq!(
+            sql("WITH d AS ({% if x %}{{ spine(1) }}{% else %}SELECT 1{% endif %}) SELECT 2"),
+            "WITH d AS ( VALUES (1) ) SELECT 2"
+        );
+    }
+
+    #[test]
+    fn dashes_in_a_string_are_no_comment() {
+        assert_eq!(
+            sql("SELECT '--' || {{ x }} FROM t"),
+            "SELECT '--' || j__x___ FROM t"
+        );
+        assert_eq!(
+            sql("SELECT 'a--b', {{ x }} FROM t"),
+            "SELECT 'a--b', j__x___ FROM t"
+        );
+    }
+
+    #[test]
+    fn different_tags_with_the_same_letters_get_different_names() {
+        assert_eq!(
+            sql("SELECT {{ a + b }}, {{ a - b }}, {{ a + b }}"),
+            "SELECT j__a___b___, j__a___b__2, j__a___b___"
         );
     }
 
@@ -541,6 +621,23 @@ mod tests {
             sql("SELECT {% for c in cs %}{{ c }}{% if not loop.last %},{% endif %}{% endfor %} FROM t"),
             "SELECT j__c___ FROM t"
         );
+    }
+
+    #[test]
+    fn a_loop_that_runs_once_is_at_its_first_and_last_item() {
+        for (source, expected) in [
+            (
+                "{% if loop.first %}WHERE{% else %}AND{% endif %} a",
+                "WHERE a",
+            ),
+            ("{% if not loop.last %}a,{% else %}b{% endif %} c", "b c"),
+            (
+                "{% if not loop.first %}a{% elif x %}b{% else %}c{% endif %} d",
+                "b d",
+            ),
+        ] {
+            assert_eq!(sql(source), expected, "{source}");
+        }
     }
 
     #[test]
