@@ -121,3 +121,55 @@ fn col_nonzero() {
     assert!(diags[0].col >= 1, "col should be 1-indexed");
     assert_eq!(diags[0].col, 8);
 }
+
+#[test]
+fn single_line_query_with_a_final_newline_no_violation() {
+    assert!(check("SELECT id FROM users;\n").is_empty());
+    assert!(check("-- all users\nSELECT id FROM users;\n\nSELECT 1\n;\n").is_empty());
+    assert!(check("{{ config(materialized='view') }}\nSELECT id FROM {{ ref('users') }}\n").is_empty());
+}
+
+#[test]
+fn each_statement_is_judged_on_its_own() {
+    let diags = check("SELECT id FROM users;\n\nSELECT id FROM users\nWHERE id = 1;\n");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (3, 11));
+}
+
+#[test]
+fn keywords_that_start_no_clause_no_violation() {
+    let sql = "SELECT SPLIT(u.email, '@')[OFFSET(1)] AS domain\nFROM orders AS o\nLEFT OUTER JOIN users AS u\n  ON o.user_id = u.id\nWHERE o.a IS DISTINCT FROM o.b;\n\nDELETE FROM users\nWHERE id = 1;\n";
+    assert!(check(sql).is_empty());
+    assert!(check("SELECT\n  * EXCEPT (password)\nFROM users;\n").is_empty());
+    assert!(check("SELECT a\nFROM UNNEST(b) AS a WITH OFFSET AS i\n").is_empty());
+}
+
+#[test]
+fn join_with_any_words_before_it_no_violation() {
+    for join in [
+        "RIGHT OUTER JOIN",
+        "FULL OUTER JOIN",
+        "NATURAL JOIN",
+        "NATURAL LEFT JOIN",
+        "ASOF JOIN",
+        "LEFT ANTI JOIN",
+        "LEFT SEMI JOIN",
+        "cross join",
+    ] {
+        assert!(check(&format!("SELECT a\nFROM b\n{join} c")).is_empty(), "{join}");
+    }
+}
+
+#[test]
+fn join_in_the_middle_of_a_line_violation() {
+    let diags = check("SELECT a\nFROM b LEFT OUTER JOIN c\n  ON b.x = c.x");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 8));
+    assert!(diags[0].message.contains("'LEFT OUTER JOIN'"), "{}", diags[0].message);
+}
+
+#[test]
+fn clause_after_a_jinja_block_tag_no_violation() {
+    let sql = "SELECT a\nFROM b\n{% if is_incremental() %} WHERE a > 1 {% endif %}\n";
+    assert!(check(sql).is_empty());
+}

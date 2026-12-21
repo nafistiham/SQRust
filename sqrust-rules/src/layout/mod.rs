@@ -65,7 +65,7 @@ pub mod group_by_column_per_line;
 pub mod space_around_modulo;
 pub mod space_around_bitwise_operator;
 
-use sqrust_core::{line_col, FileContext};
+use sqrust_core::{line_col, FileContext, TokenKind};
 
 /// True if the tokens from `i` on are the given keywords in a row.
 pub(crate) fn phrase_at(ctx: &FileContext, i: usize, words: &[&str]) -> bool {
@@ -98,4 +98,63 @@ pub(crate) fn clause_after_on_same_line<'a>(
             });
         follows_one.then(|| line_col(&ctx.source, tokens[i].start))
     })
+}
+
+/// True if a token is the first one on its line. A line break inside a comment
+/// doesn't count, and neither does a `{% %}` tag before the token.
+pub(crate) fn starts_line(ctx: &FileContext, i: usize) -> bool {
+    let tokens = ctx.tokens();
+    i == 0
+        || (tokens[i - 1].end..tokens[i].start)
+            .any(|at| ctx.source.as_bytes()[at] == b'\n' && ctx.skip_map().is_code(at))
+}
+
+/// True if the statement around a token is on more than one line. Inside
+/// parentheses, only the text between them counts, so the `ORDER BY` of
+/// `OVER (ORDER BY a, b)` is on one line wherever the window is.
+pub(crate) fn spans_lines(ctx: &FileContext, i: usize) -> bool {
+    let tokens = ctx.tokens();
+    let is_outside = |j: usize| tokens[j].depth < tokens[i].depth;
+
+    let mut first = i;
+    while !starts_statement(ctx, first) {
+        if starts_line(ctx, first) {
+            return true;
+        }
+        if is_outside(first - 1) {
+            break;
+        }
+        first -= 1;
+    }
+    for j in i + 1..tokens.len() {
+        if tokens[j].is_symbol(&ctx.source, ';') {
+            return false;
+        }
+        if starts_line(ctx, j) {
+            return true;
+        }
+        if is_outside(j) {
+            return false;
+        }
+    }
+    false
+}
+
+/// True if a token is the first one of a statement. The tags at the top of a
+/// dbt model, such as `{{ config(...) }}`, are not part of the query.
+pub(crate) fn starts_statement(ctx: &FileContext, i: usize) -> bool {
+    let before = &ctx.tokens()[..i];
+    before.last().is_some_and(|token| token.is_symbol(&ctx.source, ';'))
+        || before.iter().all(|token| token.kind == TokenKind::Jinja)
+}
+
+/// True for a clause keyword that is part of an expression: the `FROM` in
+/// `a IS DISTINCT FROM b` and the `EXCEPT` in `SELECT * EXCEPT (a)`.
+pub(crate) fn is_in_expression(ctx: &FileContext, i: usize) -> bool {
+    let tokens = ctx.tokens();
+    let Some(before) = i.checked_sub(1).map(|j| &tokens[j]) else {
+        return false;
+    };
+    (tokens[i].is_word(&ctx.source, "FROM") && before.is_word(&ctx.source, "DISTINCT"))
+        || (tokens[i].is_word(&ctx.source, "EXCEPT") && before.is_symbol(&ctx.source, '*'))
 }

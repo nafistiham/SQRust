@@ -1,18 +1,27 @@
-use sqrust_core::{next_char, Diagnostic, FileContext, Rule};
-
+use super::{is_in_expression, phrase_at, spans_lines, starts_line};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 
 pub struct ClauseOnNewLine;
 
-/// Clause keywords that should appear at the start of a line (modulo leading
-/// whitespace) when the query spans multiple lines.
-///
-/// Compound clauses come first so `LEFT JOIN` is preferred over the bare
-/// `JOIN` inside it — otherwise a correctly formatted `LEFT JOIN` at column 0
-/// is reported because `JOIN` sits at offset 5.
-const CLAUSES: &[&str] = &[
-    "CROSS JOIN", "INNER JOIN", "RIGHT JOIN", "LEFT JOIN", "FULL JOIN",
-    "GROUP BY", "ORDER BY", "INTERSECT", "UNION", "EXCEPT", "HAVING",
-    "OFFSET", "WHERE", "LIMIT", "FROM", "JOIN",
+/// The clauses that should start a line when their statement has several.
+const CLAUSES: &[&[&str]] = &[
+    &["FROM"],
+    &["JOIN"],
+    &["WHERE"],
+    &["GROUP", "BY"],
+    &["HAVING"],
+    &["ORDER", "BY"],
+    &["LIMIT"],
+    &["OFFSET"],
+    &["UNION"],
+    &["INTERSECT"],
+    &["EXCEPT"],
+];
+
+/// Words that can come before `JOIN` and are part of the clause.
+const JOIN_WORDS: &[&str] = &[
+    "NATURAL", "INNER", "LEFT", "RIGHT", "FULL", "OUTER", "CROSS", "SEMI", "ANTI", "ASOF",
+    "POSITIONAL",
 ];
 
 impl Rule for ClauseOnNewLine {
@@ -20,108 +29,64 @@ impl Rule for ClauseOnNewLine {
         "Layout/ClauseOnNewLine"
     }
 
+    /// Reports the first clause in the middle of each line. Clauses inside
+    /// parentheses belong to a window, a subquery or a function and may stay.
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        let src = &ctx.source;
-        // Only check multi-line queries.
-        if !src.contains('\n') {
-            return Vec::new();
-        }
-
-        let bytes = src.as_bytes();
-        let skip = ctx.skip_map();
-
-        // Paren nesting depth immediately before each byte, counting only
-        // real code. Clause keywords nested inside parentheses belong to a
-        // window spec (`OVER (... ORDER BY ...)`), a subquery, or an
-        // expression list — none of which this rule governs.
-        let mut depth_at = vec![0u32; bytes.len() + 1];
-        let mut depth: u32 = 0;
-        for i in 0..bytes.len() {
-            depth_at[i] = depth;
-            if skip.is_code(i) {
-                if bytes[i] == b'(' {
-                    depth += 1;
-                } else if bytes[i] == b')' {
-                    depth = depth.saturating_sub(1);
-                }
-            }
-        }
-        depth_at[bytes.len()] = depth;
-
+        let tokens = ctx.tokens();
         let mut diags = Vec::new();
-        let mut line_start = 0usize;
-        let mut line_idx = 0usize;
+        let mut line_is_reported = false;
 
-        loop {
-            let line_end = src[line_start..]
-                .find('\n')
-                .map(|p| line_start + p)
-                .unwrap_or(bytes.len());
-            let raw = &src[line_start..line_end];
-            let line = raw.strip_suffix('\r').unwrap_or(raw);
-
-            let trimmed = line.trim_start();
-            let leading = line.len() - trimmed.len();
-
-            // A comment line is prose, not SQL layout.
-            if !trimmed.starts_with("--") {
-                let upper = trimmed.to_ascii_uppercase();
-                let ub = upper.as_bytes();
-
-                // Scan left to right, consuming the longest clause that
-                // matches at each position. A line may legitimately begin with
-                // a clause; it is any *subsequent* clause on the same line
-                // that is the violation. Consuming the whole match is what
-                // stops the `JOIN` inside `LEFT JOIN` being reported.
-                let mut i = 0usize;
-                while i < ub.len() {
-                    let mut matched: Option<&str> = None;
-                    for clause in CLAUSES {
-                        let cb = clause.as_bytes();
-                        if i + cb.len() <= ub.len()
-                            && &ub[i..i + cb.len()] == cb
-                            && (i == 0 || !is_word(ub[i - 1]))
-                            && (i + cb.len() >= ub.len() || !is_word(ub[i + cb.len()]))
-                            && matched.is_none_or(|m: &str| clause.len() > m.len())
-                        {
-                            matched = Some(clause);
-                        }
-                    }
-
-                    let Some(clause) = matched else {
-                        i += 1;
-                        continue;
-                    };
-
-                    let abs = line_start + leading + i;
-                    // `i > 0` means real content precedes the clause.
-                    // `is_code` rejects keywords inside strings and comments.
-                    // `depth_at == 0` rejects window specs and subqueries.
-                    if i > 0 && skip.is_code(abs) && depth_at[abs] == 0 {
-                        diags.push(Diagnostic {
-                            rule: "Layout/ClauseOnNewLine",
-                            message: format!("Clause '{}' should start on its own line", clause),
-                            line: line_idx + 1,
-                            col: leading + i + 1,
-                        });
-                        // Only flag the first offending clause per line.
-                        break;
-                    }
-                    i += clause.len();
-                }
+        for i in 0..tokens.len() {
+            if starts_line(ctx, i) {
+                line_is_reported = false;
             }
-
-            if line_end >= bytes.len() {
-                break;
+            if line_is_reported || tokens[i].depth > 0 {
+                continue;
             }
-            line_start = next_char(src, line_end);
-            line_idx += 1;
+            let Some((start, end)) = clause_at(ctx, i) else {
+                continue;
+            };
+            if starts_line(ctx, start) || !spans_lines(ctx, start) {
+                continue;
+            }
+            let clause: Vec<_> = tokens[start..end]
+                .iter()
+                .map(|token| token.text(&ctx.source).to_ascii_uppercase())
+                .collect();
+            let (line, col) = line_col(&ctx.source, tokens[start].start);
+            diags.push(Diagnostic {
+                rule: self.name(),
+                message: format!("Clause '{}' should start on its own line", clause.join(" ")),
+                line,
+                col,
+            });
+            line_is_reported = true;
         }
 
         diags
     }
 }
 
-fn is_word(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
+/// The first and the end token of the clause keywords at `i`. The words before
+/// a `JOIN` are included, so that a line may start with `LEFT OUTER JOIN`.
+fn clause_at(ctx: &FileContext, i: usize) -> Option<(usize, usize)> {
+    let words = CLAUSES.iter().find(|words| phrase_at(ctx, i, words))?;
+    if is_in_expression(ctx, i) || is_part_of_phrase(ctx, i) {
+        return None;
+    }
+    let mut start = i;
+    while words[0] == "JOIN" && start > 0 && is_one_of(ctx, start - 1, JOIN_WORDS) {
+        start -= 1;
+    }
+    Some((start, i + words.len()))
+}
+
+/// True for the `FROM` in `DELETE FROM t` and the `OFFSET` in
+/// `UNNEST(a) WITH OFFSET`.
+fn is_part_of_phrase(ctx: &FileContext, i: usize) -> bool {
+    i > 0 && (phrase_at(ctx, i - 1, &["DELETE", "FROM"]) || phrase_at(ctx, i - 1, &["WITH", "OFFSET"]))
+}
+
+fn is_one_of(ctx: &FileContext, i: usize, words: &[&str]) -> bool {
+    words.iter().any(|word| ctx.tokens()[i].is_word(&ctx.source, word))
 }
