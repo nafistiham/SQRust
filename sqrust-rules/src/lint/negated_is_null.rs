@@ -1,4 +1,4 @@
-use sqrust_core::{apply_edits, is_word_byte, line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{apply_edits, is_word_byte, Diagnostic, FileContext, Rule};
 use std::ops::Range;
 
 pub struct NegatedIsNull;
@@ -12,7 +12,7 @@ impl Rule for NegatedIsNull {
         find_negated(ctx)
             .into_iter()
             .map(|(range, _)| {
-                let (line, col) = line_col(&ctx.source, range.start);
+                let (line, col) = ctx.line_col(range.start);
                 Diagnostic {
                     rule: self.name(),
                     message: "Use IS NOT NULL instead of NOT ... IS NULL".to_string(),

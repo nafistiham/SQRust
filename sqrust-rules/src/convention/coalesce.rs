@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct Coalesce;
 
@@ -15,7 +15,7 @@ impl Rule for Coalesce {
         super::foreign_calls(ctx, FUNCTIONS)
             .filter(|&(_, i)| tokens[i].end == tokens[i + 1].start)
             .map(|(name, i)| {
-                let (line, col) = line_col(&ctx.source, tokens[i].start);
+                let (line, col) = ctx.line_col(tokens[i].start);
                 Diagnostic {
                     rule: self.name(),
                     message: format!("Use COALESCE instead of {name}()"),

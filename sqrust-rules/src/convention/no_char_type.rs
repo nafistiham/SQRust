@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, Token, TokenKind};
+use sqrust_core::{Diagnostic, FileContext, Rule, Token, TokenKind};
 
 pub struct NoCharType;
 
@@ -21,7 +21,7 @@ impl Rule for NoCharType {
             .into_iter()
             .filter(|&(_, i)| !is_varying(i))
             .map(|(_, i)| {
-                let (line, col) = line_col(&ctx.source, ctx.tokens()[i].start);
+                let (line, col) = ctx.line_col(ctx.tokens()[i].start);
                 Diagnostic {
                     rule: self.name(),
                     message: "CHAR type used; prefer VARCHAR for variable-length strings"

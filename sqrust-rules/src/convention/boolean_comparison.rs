@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, Token};
+use sqrust_core::{Diagnostic, FileContext, Rule, Token};
 
 pub struct BooleanComparison;
 
@@ -15,7 +15,7 @@ impl Rule for BooleanComparison {
         find_comparisons(ctx)
             .into_iter()
             .map(|offset| {
-                let (line, col) = line_col(&ctx.source, offset);
+                let (line, col) = ctx.line_col(offset);
                 Diagnostic {
                     rule: self.name(),
                     message:

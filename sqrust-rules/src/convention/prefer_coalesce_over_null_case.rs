@@ -1,5 +1,5 @@
 use super::unnecessary_case_when::{two_way_cases, TwoWayCase};
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, Token, TokenKind};
+use sqrust_core::{Diagnostic, FileContext, Rule, Token, TokenKind};
 
 pub struct PreferCoalesceOverNullCase;
 
@@ -13,7 +13,7 @@ impl Rule for PreferCoalesceOverNullCase {
             .iter()
             .filter(|case| is_coalesce(ctx, case))
             .map(|case| {
-                let (line, col) = line_col(&ctx.source, case.start);
+                let (line, col) = ctx.line_col(case.start);
                 Diagnostic {
                     rule: self.name(),
                     message:

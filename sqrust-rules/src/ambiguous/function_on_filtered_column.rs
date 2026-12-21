@@ -1,4 +1,4 @@
-use super::{diagnostics, is_comparison, is_dialect};
+use super::{diagnostics, is_comparison};
 use crate::tree::{arguments, join_condition, Node, Tree};
 use sqlparser::ast::{Expr, Function};
 use sqrust_core::{Diagnostic, FileContext, Rule};
@@ -15,7 +15,7 @@ impl Rule for FunctionOnFilteredColumn {
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
         // They have no indexes to lose.
-        if is_dialect(ctx, &["bigquery", "snowflake"]) {
+        if ctx.is_dialect(&["bigquery", "snowflake"]) {
             return Vec::new();
         }
         let mut found = Vec::new();

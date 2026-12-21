@@ -1,5 +1,5 @@
 use sqlparser::ast::{Ident, Query, Select, SelectItem, SetExpr, Statement, TableFactor};
-use sqrust_core::{line_col, line_spans, Diagnostic, FileContext, Rule};
+use sqrust_core::{line_spans, Diagnostic, FileContext, Rule};
 
 pub struct ExplicitColumnAlias;
 
@@ -28,7 +28,7 @@ impl Rule for ExplicitColumnAlias {
                 if follows_as(ctx, offset) {
                     return None;
                 }
-                let (line, col) = line_col(&ctx.source, offset);
+                let (line, col) = ctx.line_col(offset);
                 Some(Diagnostic {
                     rule: self.name(),
                     message: format!(

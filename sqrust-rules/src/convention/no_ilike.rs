@@ -11,7 +11,7 @@ impl Rule for NoIlike {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        if super::has_dialect(ctx, &["postgres", "snowflake", "duckdb"]) {
+        if ctx.is_dialect(&["postgres", "snowflake", "duckdb"]) {
             return Vec::new();
         }
         find_violations(&ctx.source, ctx.skip_map(), self.name())

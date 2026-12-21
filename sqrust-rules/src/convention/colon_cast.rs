@@ -109,7 +109,7 @@ impl Rule for ColonCast {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        if super::has_dialect(ctx, &["postgres", "snowflake", "duckdb"]) {
+        if ctx.is_dialect(&["postgres", "snowflake", "duckdb"]) {
             return Vec::new();
         }
         let source = &ctx.source;

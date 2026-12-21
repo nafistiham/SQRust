@@ -8,7 +8,7 @@ impl Rule for PivotUnpivot {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        if super::has_dialect(ctx, &["snowflake", "bigquery", "duckdb"]) {
+        if ctx.is_dialect(&["snowflake", "bigquery", "duckdb"]) {
             return Vec::new();
         }
         find_violations(&ctx.source, ctx.skip_map(), self.name())

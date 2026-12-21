@@ -1,5 +1,5 @@
 use crate::layout::phrase_at;
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, Token};
+use sqrust_core::{Diagnostic, FileContext, Rule, Token};
 
 pub struct AlterTableAddNotNullWithoutDefault;
 
@@ -12,7 +12,7 @@ impl Rule for AlterTableAddNotNullWithoutDefault {
         find_unfilled_columns(ctx)
             .into_iter()
             .map(|column| {
-                let (line, col) = line_col(&ctx.source, column.not_null);
+                let (line, col) = ctx.line_col(column.not_null);
                 Diagnostic {
                     rule: self.name(),
                     message:

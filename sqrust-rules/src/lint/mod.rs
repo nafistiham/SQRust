@@ -69,7 +69,7 @@ use sqlparser::ast::{
     WindowSpec, WindowType,
 };
 use sqlparser::tokenizer::Location;
-use sqrust_core::{line_col, FileContext, TokenKind};
+use sqrust_core::{FileContext, TokenKind};
 use std::collections::HashMap;
 
 /// Words that may stand between `CREATE` and the kind of object it creates.
@@ -120,7 +120,7 @@ pub(crate) fn display_name(name: &[Ident]) -> String {
 /// no place for a few, such as an alias in single quotes. Those get (1, 1).
 pub(crate) fn name_position(ctx: &FileContext, name: &[Ident]) -> (usize, usize) {
     let start = name.first().and_then(|part| offset_of(ctx.sql(), part.span.start));
-    line_col(&ctx.source, start.unwrap_or(0))
+    ctx.line_col(start.unwrap_or(0))
 }
 
 /// The line and column of the last `keyword` before `end`. The syntax tree says
@@ -132,7 +132,7 @@ pub(crate) fn keyword_before(ctx: &FileContext, keyword: &str, end: Location) ->
         .take_while(|token| token.start < end)
         .filter(|token| token.is_word(&ctx.source, keyword))
         .last()
-        .map_or((1, 1), |token| line_col(&ctx.source, token.start))
+        .map_or((1, 1), |token| ctx.line_col(token.start))
 }
 
 /// The offset of a place in the text that was parsed. It holds for `source` too,

@@ -1,5 +1,5 @@
 use super::find_create;
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct CreateViewWithSelectStar;
 
@@ -13,7 +13,7 @@ impl Rule for CreateViewWithSelectStar {
             .into_iter()
             .filter(|&(_, view)| exposes_star(ctx, view))
             .map(|(create, _)| {
-                let (line, col) = line_col(&ctx.source, ctx.tokens()[create].start);
+                let (line, col) = ctx.line_col(ctx.tokens()[create].start);
                 Diagnostic {
                     rule: self.name(),
                     message: "CREATE VIEW with SELECT * is fragile; new columns added to \

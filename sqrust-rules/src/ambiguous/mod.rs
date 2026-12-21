@@ -116,18 +116,6 @@ pub(crate) fn report_nodes<'a>(
     diagnostics(ctx, rule, found)
 }
 
-/// True if the file's dialect is one of `names`. Never true without a dialect.
-pub(crate) fn is_dialect(ctx: &FileContext, names: &[&str]) -> bool {
-    ctx.dialect.as_deref().is_some_and(|dialect| {
-        let dialect = if dialect == "postgresql" {
-            "postgres"
-        } else {
-            dialect
-        };
-        names.contains(&dialect)
-    })
-}
-
 // ── Syntax tree ───────────────────────────────────────────────────────────────
 
 /// True if the function has this name, which may follow a schema.
@@ -213,7 +201,7 @@ pub(crate) fn foreign_calls(
 ) -> Vec<Diagnostic> {
     let found = functions
         .iter()
-        .filter(|function| !is_dialect(ctx, function.native_to))
+        .filter(|function| !ctx.is_dialect(function.native_to))
         .flat_map(|function| {
             calls(ctx, function.name).map(|i| (ctx.tokens()[i].start, function.message.to_string()))
         });

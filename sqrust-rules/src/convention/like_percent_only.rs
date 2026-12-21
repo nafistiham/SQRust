@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, Token};
+use sqrust_core::{Diagnostic, FileContext, Rule, Token};
 
 pub struct LikePercentOnly;
 
@@ -15,7 +15,7 @@ impl Rule for LikePercentOnly {
         likes(ctx)
             .filter(|like| !like.ignores_case && like.pattern == "%")
             .map(|like| {
-                let (line, col) = line_col(&ctx.source, like.keyword.start);
+                let (line, col) = ctx.line_col(like.keyword.start);
                 let message = if like.is_negated {
                     "NOT LIKE '%' is never true, not even for NULL; check the intended condition"
                 } else {

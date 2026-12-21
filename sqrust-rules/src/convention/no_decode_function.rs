@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct NoDecodeFunction;
 
@@ -17,7 +17,7 @@ impl Rule for NoDecodeFunction {
                 super::arguments(ctx, i).is_some_and(|args| args.len() >= MIN_ARGUMENTS)
             })
             .map(|(_, i)| {
-                let (line, col) = line_col(&ctx.source, ctx.tokens()[i].start);
+                let (line, col) = ctx.line_col(ctx.tokens()[i].start);
                 Diagnostic {
                     rule: self.name(),
                     message: "DECODE() is an Oracle-specific function; use CASE WHEN ... THEN ... END instead"

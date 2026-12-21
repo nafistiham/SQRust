@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct CastVsConvert;
 
@@ -14,7 +14,7 @@ impl Rule for CastVsConvert {
 
         super::foreign_calls(ctx, &["CONVERT"])
             .map(|(_, i)| {
-                let (line, col) = line_col(&ctx.source, ctx.tokens()[i].start);
+                let (line, col) = ctx.line_col(ctx.tokens()[i].start);
                 Diagnostic {
                     rule: self.name(),
                     message: "CONVERT() is dialect-specific — use CAST(expression AS type) for portable type conversion".to_string(),

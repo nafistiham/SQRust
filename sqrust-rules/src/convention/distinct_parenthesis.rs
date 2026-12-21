@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, Token, TokenKind};
+use sqrust_core::{Diagnostic, FileContext, Rule, Token, TokenKind};
 
 pub struct DistinctParenthesis;
 
@@ -25,7 +25,7 @@ impl Rule for DistinctParenthesis {
                     && is_redundant(ctx, i + 2)
             })
             .map(|(_, window)| {
-                let (line, col) = line_col(&ctx.source, window[2].start);
+                let (line, col) = ctx.line_col(window[2].start);
                 Diagnostic {
                     rule: self.name(),
                     message:

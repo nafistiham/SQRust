@@ -1,5 +1,5 @@
 use sqrust_core::scan::tokenize;
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap, Token, TokenKind};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap, Token, TokenKind};
 use std::collections::HashSet;
 
 pub struct DuplicateCondition;
@@ -46,7 +46,7 @@ impl Rule for DuplicateCondition {
         duplicates
             .into_iter()
             .map(|offset| {
-                let (line, col) = line_col(&ctx.source, offset);
+                let (line, col) = ctx.line_col(offset);
                 Diagnostic {
                     rule: self.name(),
                     message: "Duplicate condition in WHERE/HAVING clause".to_string(),

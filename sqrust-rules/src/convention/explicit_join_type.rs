@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct ExplicitJoinType;
 
@@ -36,7 +36,7 @@ impl Rule for ExplicitJoinType {
             .enumerate()
             .filter(|(i, token)| token.is_word(&ctx.source, "JOIN") && !is_qualified(*i))
             .map(|(_, token)| {
-                let (line, col) = line_col(&ctx.source, token.start);
+                let (line, col) = ctx.line_col(token.start);
                 Diagnostic {
                     rule: self.name(),
                     message:

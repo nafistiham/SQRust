@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, Token, TokenKind};
+use sqrust_core::{Diagnostic, FileContext, Rule, Token, TokenKind};
 
 pub struct TopNWithoutOrder;
 
@@ -15,7 +15,7 @@ impl Rule for TopNWithoutOrder {
                 (!has_order_by(&tokens[select..], &ctx.source)).then_some(top)
             })
             .map(|top| {
-                let (line, col) = line_col(&ctx.source, top.start);
+                let (line, col) = ctx.line_col(top.start);
                 Diagnostic {
                     rule: self.name(),
                     message: "SELECT TOP without ORDER BY returns non-deterministic rows — add ORDER BY to get consistent results, and consider using LIMIT/FETCH FIRST for portable top-N queries".to_string(),

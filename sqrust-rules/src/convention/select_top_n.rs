@@ -8,7 +8,7 @@ impl Rule for SelectTopN {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        if super::has_dialect(ctx, &["snowflake"]) {
+        if ctx.is_dialect(&["snowflake"]) {
             return Vec::new();
         }
         let source = &ctx.source;

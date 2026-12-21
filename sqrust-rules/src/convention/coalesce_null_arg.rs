@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct CoalesceNullArg;
 
@@ -19,7 +19,7 @@ impl Rule for CoalesceNullArg {
                 token.is_word(&ctx.source, "COALESCE") && has_null_argument(ctx, *i)
             })
             .map(|(_, token)| {
-                let (line, col) = line_col(&ctx.source, token.start);
+                let (line, col) = ctx.line_col(token.start);
                 Diagnostic {
                     rule: self.name(),
                     message: "NULL argument in COALESCE() is redundant; COALESCE skips NULL values automatically".to_string(),

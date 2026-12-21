@@ -1,5 +1,5 @@
 use super::group_by_position::by_lists;
-use super::{diagnostics, is_dialect};
+use super::diagnostics;
 use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct NullsOrdering;
@@ -14,7 +14,7 @@ impl Rule for NullsOrdering {
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
         // MySQL has no NULLS FIRST.
-        if is_dialect(ctx, &["mysql"]) {
+        if ctx.is_dialect(&["mysql"]) {
             return Vec::new();
         }
         let found = by_lists(ctx, "ORDER")

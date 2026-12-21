@@ -11,7 +11,7 @@ impl Rule for NoSimilarTo {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        if super::has_dialect(ctx, &["postgres", "duckdb"]) {
+        if ctx.is_dialect(&["postgres", "duckdb"]) {
             return Vec::new();
         }
         find_violations(&ctx.source, ctx.skip_map(), self.name())

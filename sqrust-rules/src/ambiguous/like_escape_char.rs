@@ -1,4 +1,4 @@
-use super::{diagnostics, is_dialect};
+use super::diagnostics;
 use sqrust_core::{Diagnostic, FileContext, Rule, TokenKind};
 
 pub struct LikeEscapeChar;
@@ -10,11 +10,11 @@ impl Rule for LikeEscapeChar {
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
         // A backslash escapes by default there.
-        if is_dialect(ctx, &["bigquery", "mysql", "postgres"]) {
+        if ctx.is_dialect(&["bigquery", "mysql", "postgres"]) {
             return Vec::new();
         }
         // In Snowflake a backslash has to be escaped in the string itself.
-        let is_doubled = is_dialect(ctx, &["snowflake"]);
+        let is_doubled = ctx.is_dialect(&["snowflake"]);
         let escape = if is_doubled { r"'\\'" } else { r"'\'" };
         let message = format!(
             r"LIKE pattern uses backslash escape (\_ or \%) which requires an ESCAPE clause in standard SQL; add ESCAPE {escape} or use dialect-specific syntax"

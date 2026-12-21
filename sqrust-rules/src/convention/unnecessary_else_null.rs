@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct UnnecessaryElseNull;
 
@@ -16,7 +16,7 @@ impl Rule for UnnecessaryElseNull {
                 tokens.iter().zip(PATTERN).all(|(token, word)| token.is_word(&ctx.source, word))
             })
             .map(|tokens| {
-                let (line, col) = line_col(&ctx.source, tokens[0].start);
+                let (line, col) = ctx.line_col(tokens[0].start);
                 Diagnostic {
                     rule: self.name(),
                     message: "ELSE NULL is redundant in CASE expression; omit ELSE to get the same result".to_string(),

@@ -1,4 +1,4 @@
-use super::{is_dialect, is_named, is_null, report_nodes};
+use super::{is_named, is_null, report_nodes};
 use crate::tree::{arguments, Node};
 use sqlparser::ast::Expr;
 use sqrust_core::{Diagnostic, FileContext, Rule};
@@ -15,7 +15,7 @@ impl Rule for ConcatFunctionNullArg {
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
         // They skip NULL arguments, so there the result is as expected.
-        if is_dialect(ctx, &["postgres", "duckdb"]) {
+        if ctx.is_dialect(&["postgres", "duckdb"]) {
             return Vec::new();
         }
         report_nodes(ctx, self.name(), MESSAGE, |node| match node {

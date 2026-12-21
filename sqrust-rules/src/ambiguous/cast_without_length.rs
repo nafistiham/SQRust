@@ -1,4 +1,4 @@
-use super::{diagnostics, is_dialect};
+use super::diagnostics;
 use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct CastWithoutLength;
@@ -29,7 +29,7 @@ impl Rule for CastWithoutLength {
                 && tokens
                     .get(i + 1)
                     .is_some_and(|next| next.is_symbol(&ctx.source, ')'));
-            if is_cast && !is_dialect(ctx, unlimited_in) {
+            if is_cast && !ctx.is_dialect(unlimited_in) {
                 let message = format!(
                     "CAST to {name} without length is implementation-defined; \
                      use {name}(N) with an explicit length"

@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct NoValuesFunction;
 
@@ -18,7 +18,7 @@ impl Rule for NoValuesFunction {
         super::foreign_calls(ctx, &["VALUES"])
             .filter(|&(_, i)| matches!(clauses[i], Some("UPDATE" | "SET")))
             .map(|(_, i)| {
-                let (line, col) = line_col(&ctx.source, ctx.tokens()[i].start);
+                let (line, col) = ctx.line_col(ctx.tokens()[i].start);
                 Diagnostic {
                     rule: self.name(),
                     message: "VALUES() function is MySQL-specific (used in ON DUPLICATE KEY UPDATE) — not supported in other databases".to_string(),

@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct NoNullDefault;
 
@@ -18,7 +18,7 @@ impl Rule for NoNullDefault {
                     && !is_needed(ctx, *i, clauses[*i])
             })
             .map(|(_, pair)| {
-                let (line, col) = line_col(&ctx.source, pair[0].start);
+                let (line, col) = ctx.line_col(pair[0].start);
                 Diagnostic {
                     rule: self.name(),
                     message: "DEFAULT NULL is redundant; omit it to use the implicit default"

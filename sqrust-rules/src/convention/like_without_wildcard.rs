@@ -1,5 +1,5 @@
 use super::like_percent_only::likes;
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct LikeWithoutWildcard;
 
@@ -17,7 +17,7 @@ impl Rule for LikeWithoutWildcard {
         likes(ctx)
             .filter(|like| !like.ignores_case && !like.pattern.contains(['%', '_']))
             .map(|like| {
-                let (line, col) = line_col(&ctx.source, like.keyword.start);
+                let (line, col) = ctx.line_col(like.keyword.start);
                 let (found, operator) = if like.is_negated {
                     ("NOT LIKE", "<>")
                 } else {

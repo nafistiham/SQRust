@@ -1,4 +1,4 @@
-use sqrust_core::{apply_edits, line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{apply_edits, Diagnostic, FileContext, Rule};
 
 pub struct NotEqual;
 
@@ -10,7 +10,7 @@ impl Rule for NotEqual {
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
         find_not_equal(ctx)
             .map(|offset| {
-                let (line, col) = line_col(&ctx.source, offset);
+                let (line, col) = ctx.line_col(offset);
                 Diagnostic {
                     rule: self.name(),
                     message: "Use '<>' instead of '!=' for ANSI SQL compatibility".to_string(),

@@ -1,5 +1,5 @@
 use sqlparser::ast::Statement;
-use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, Token, TokenKind};
+use sqrust_core::{is_word_byte, Diagnostic, FileContext, Rule, Token, TokenKind};
 
 pub struct UnusedCte;
 
@@ -25,7 +25,7 @@ impl Rule for UnusedCte {
                     continue;
                 };
                 if !is_used(ctx, name, definition) {
-                    let (line, col) = line_col(&ctx.source, name_start(&definition));
+                    let (line, col) = ctx.line_col(name_start(&definition));
                     diags.push(Diagnostic {
                         rule: self.name(),
                         message: format!("CTE '{}' is defined but never used", name),

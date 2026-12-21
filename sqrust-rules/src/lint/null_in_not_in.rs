@@ -1,5 +1,5 @@
 use crate::layout::phrase_at;
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, Token};
+use sqrust_core::{Diagnostic, FileContext, Rule, Token};
 
 pub struct NullInNotIn;
 
@@ -19,7 +19,7 @@ impl Rule for NullInNotIn {
             .filter(|&i| phrase_at(ctx, i, &["NOT", "IN"]))
             .filter(|&i| lists_null(&ctx.source, &tokens[i + 2..]))
             .map(|i| {
-                let (line, col) = line_col(&ctx.source, tokens[i].start);
+                let (line, col) = ctx.line_col(tokens[i].start);
                 Diagnostic {
                     rule: self.name(),
                     message:

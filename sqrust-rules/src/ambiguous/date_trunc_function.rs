@@ -1,4 +1,4 @@
-use super::{calls, diagnostics, foreign_calls, is_dialect, ForeignFunction};
+use super::{calls, diagnostics, foreign_calls, ForeignFunction};
 use crate::tree::closing_bracket;
 use sqrust_core::{Diagnostic, FileContext, Rule, TokenKind};
 
@@ -26,7 +26,7 @@ impl Rule for DateTruncFunction {
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
         let mut found = foreign_calls(ctx, self.name(), FUNCTIONS);
-        if !is_dialect(ctx, &["snowflake"]) {
+        if !ctx.is_dialect(&["snowflake"]) {
             let truncs = calls(ctx, "TRUNC").filter(|&i| has_unit(ctx, i + 1));
             let truncs = truncs.map(|i| (ctx.tokens()[i].start, TRUNC_MESSAGE.to_string()));
             found.extend(diagnostics(ctx, self.name(), truncs.collect()));

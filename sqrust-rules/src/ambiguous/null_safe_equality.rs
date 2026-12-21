@@ -1,4 +1,4 @@
-use super::{diagnostics, is_dialect};
+use super::diagnostics;
 use sqrust_core::{Diagnostic, FileContext, Rule, TokenKind};
 
 pub struct NullSafeEquality;
@@ -11,7 +11,7 @@ impl Rule for NullSafeEquality {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        if is_dialect(ctx, &["mysql"]) {
+        if ctx.is_dialect(&["mysql"]) {
             return Vec::new();
         }
         let found = ctx

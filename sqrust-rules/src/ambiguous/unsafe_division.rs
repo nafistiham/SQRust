@@ -1,5 +1,5 @@
 use super::between_reversed_bounds::number_at;
-use super::{diagnostics, is_dialect};
+use super::diagnostics;
 use crate::tree::closing_bracket;
 use sqrust_core::{Diagnostic, FileContext, Rule, TokenKind};
 
@@ -34,7 +34,7 @@ fn is_division(ctx: &FileContext, i: usize) -> bool {
 /// variable.
 fn is_in_stage_path(ctx: &FileContext, i: usize) -> bool {
     let tokens = ctx.tokens();
-    if is_dialect(ctx, &["mysql"]) {
+    if ctx.is_dialect(&["mysql"]) {
         return false;
     }
     let mut start = i;

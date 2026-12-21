@@ -1,4 +1,4 @@
-use super::{diagnostics, is_dialect};
+use super::diagnostics;
 use crate::tree::{Node, Tree};
 use sqlparser::ast::{BinaryOperator, Expr, Value};
 use sqrust_core::{Diagnostic, FileContext, Rule};
@@ -14,7 +14,7 @@ impl Rule for IntegerDivision {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        if is_dialect(ctx, DIVIDE_EXACTLY) {
+        if ctx.is_dialect(DIVIDE_EXACTLY) {
             return Vec::new();
         }
         let mut found = Vec::new();

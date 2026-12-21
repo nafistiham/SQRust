@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, Token};
+use sqrust_core::{Diagnostic, FileContext, Rule, Token};
 
 pub struct UnnecessaryCaseWhen;
 
@@ -15,7 +15,7 @@ impl Rule for UnnecessaryCaseWhen {
         two_way_cases(ctx)
             .iter()
             .filter_map(|case| {
-                let (line, col) = line_col(&ctx.source, case.start);
+                let (line, col) = ctx.line_col(case.start);
                 Some(Diagnostic {
                     rule: self.name(),
                     message: simplification(ctx, case)?,

@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct NoMinusOperator;
 
@@ -8,7 +8,7 @@ impl Rule for NoMinusOperator {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        if super::has_dialect(ctx, &["snowflake"]) {
+        if ctx.is_dialect(&["snowflake"]) {
             return Vec::new();
         }
         // `SELECT a minus` names a column. The operator has a query after it.
@@ -25,7 +25,7 @@ impl Rule for NoMinusOperator {
             .enumerate()
             .filter(|(i, token)| token.is_word(&ctx.source, "MINUS") && starts_query(i + 1))
             .map(|(_, token)| {
-                let (line, col) = line_col(&ctx.source, token.start);
+                let (line, col) = ctx.line_col(token.start);
                 Diagnostic {
                     rule: self.name(),
                     message: "MINUS is Oracle-specific; use EXCEPT for standard SQL set difference"

@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct PreferAnsiTrim;
 
@@ -15,7 +15,7 @@ impl Rule for PreferAnsiTrim {
 
         super::foreign_calls(ctx, &["LTRIM", "RTRIM"])
             .filter_map(|(name, i)| {
-                let (line, col) = line_col(&ctx.source, ctx.tokens()[i].start);
+                let (line, col) = ctx.line_col(ctx.tokens()[i].start);
                 Some(Diagnostic {
                     rule: self.name(),
                     message: format!(

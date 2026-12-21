@@ -1,5 +1,5 @@
 use super::find_create;
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct CreateTriggerStatement;
 
@@ -12,7 +12,7 @@ impl Rule for CreateTriggerStatement {
         find_create(ctx, "TRIGGER")
             .into_iter()
             .map(|(create, _)| {
-                let (line, col) = line_col(&ctx.source, ctx.tokens()[create].start);
+                let (line, col) = ctx.line_col(ctx.tokens()[create].start);
                 Diagnostic {
                     rule: self.name(),
                     message: "CREATE TRIGGER statements should not appear in SQL files".to_string(),

@@ -122,16 +122,6 @@ fn is_native(ctx: &FileContext, function: &str) -> bool {
     native.contains(&function)
 }
 
-/// True if the file's dialect is one of `dialects`. For syntax, which the
-/// function table above doesn't cover.
-fn has_dialect(ctx: &FileContext, dialects: &[&str]) -> bool {
-    match ctx.dialect.as_deref() {
-        Some("postgresql") => dialects.contains(&"postgres"),
-        Some(dialect) => dialects.contains(&dialect),
-        None => false,
-    }
-}
-
 /// Every call of a function in `names` that isn't native to the file's dialect:
 /// its name as spelled in `names`, and the index of the token.
 fn foreign_calls<'a>(

@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct NoCurrentTimestampInWhere;
 
@@ -42,7 +42,7 @@ impl Rule for NoCurrentTimestampInWhere {
                 matches!(clause, Some("WHERE" | "HAVING" | "ON")) && is_timestamp(ctx, *i)
             })
             .map(|(i, _)| {
-                let (line, col) = line_col(&ctx.source, ctx.tokens()[i].start);
+                let (line, col) = ctx.line_col(ctx.tokens()[i].start);
                 Diagnostic {
                     rule: self.name(),
                     message: "Avoid CURRENT_TIMESTAMP/NOW() in WHERE/HAVING/JOIN; results may be non-deterministic".to_string(),

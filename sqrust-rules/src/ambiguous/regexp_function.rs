@@ -1,4 +1,4 @@
-use super::{calls, diagnostics, is_dialect};
+use super::{calls, diagnostics};
 use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct RegexpFunction;
@@ -34,11 +34,11 @@ impl Rule for RegexpFunction {
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
         let mut found = Vec::new();
         for (name, native_to) in FUNCTIONS {
-            if !is_dialect(ctx, native_to) {
+            if !ctx.is_dialect(native_to) {
                 found.extend(calls(ctx, name).map(|i| (ctx.tokens()[i].start, message(name))));
             }
         }
-        if !is_dialect(ctx, &["mysql", "snowflake"]) {
+        if !ctx.is_dialect(&["mysql", "snowflake"]) {
             let operators = ctx
                 .tokens()
                 .iter()

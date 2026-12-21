@@ -1,5 +1,5 @@
 use super::alter_table_add_not_null_without_default::find_unfilled_columns;
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct AddColumnWithoutDefault;
 
@@ -18,7 +18,7 @@ impl Rule for AddColumnWithoutDefault {
         find_unfilled_columns(ctx)
             .into_iter()
             .map(|column| {
-                let (line, col) = line_col(&ctx.source, column.start);
+                let (line, col) = ctx.line_col(column.start);
                 Diagnostic {
                     rule: self.name(),
                     message:
