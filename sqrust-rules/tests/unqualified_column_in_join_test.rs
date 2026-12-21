@@ -90,3 +90,16 @@ fn on_clause_columns_not_flagged_but_select_unqualified_is() {
     // `t.id` and `u.t_id` in ON are qualified → no violations from ON
     assert_eq!(d.len(), 1);
 }
+
+#[test]
+fn group_by_or_order_by_select_alias_not_flagged() {
+    let sql = "SELECT DATE(t.ts) AS day, COUNT(*) AS n FROM t JOIN u ON t.id = u.id GROUP BY Day ORDER BY n, day";
+    assert!(check(sql).is_empty());
+}
+
+#[test]
+fn alias_in_where_or_other_column_in_group_by_flagged_at_its_position() {
+    let sql = "SELECT t.id AS key FROM t JOIN u ON t.id = u.id\nWHERE key > 0\nGROUP BY key, name";
+    let positions: Vec<_> = check(sql).iter().map(|d| (d.line, d.col)).collect();
+    assert_eq!(positions, [(2, 7), (3, 15)]);
+}
