@@ -1,4 +1,4 @@
-use sqrust_core::{is_word_byte, Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, TokenKind};
 
 pub struct SpaceAfterAs;
 
@@ -7,73 +7,26 @@ impl Rule for SpaceAfterAs {
         "Layout/SpaceAfterAs"
     }
 
+    /// Only a quoted alias can follow `AS` without a space. `ASalias` is one
+    /// word and can't be told apart from names such as `asset_id`.
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        find_violations(&ctx.source, ctx.skip_map(), self.name())
-    }
-}
-
-fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec<Diagnostic> {
-    let bytes = source.as_bytes();
-    let len = bytes.len();
-
-    if len == 0 {
-        return Vec::new();
-    }
-
-    let kw = b"AS";
-    let kw_len = kw.len();
-    let mut diags = Vec::new();
-    let mut line: usize = 1;
-    let mut line_start: usize = 0;
-    let mut i = 0;
-
-    while i < len {
-        if bytes[i] == b'\n' {
-            line += 1;
-            line_start = i + 1;
-            i += 1;
-            continue;
-        }
-
-        // Skip positions inside strings or comments.
-        if skip[i] {
-            i += 1;
-            continue;
-        }
-
-        // Need at least kw_len bytes remaining to match AS.
-        if i + kw_len > len {
-            i += 1;
-            continue;
-        }
-
-        // Word-boundary check before AS: char before A must NOT be alphanumeric or '_'.
-        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
-        if before_ok && bytes[i..i + kw_len].eq_ignore_ascii_case(kw) {
-            // Word-boundary check after AS: char right after S must not be alphanumeric/underscore
-            // for a standalone AS keyword (no word boundary after → part of longer word like CASE, CAST).
-            let after = i + kw_len;
-            // First ensure AS is a complete word: the character after S must be a non-word char
-            // OR it must be a word char (in which case it's a violation — no space after AS).
-            // But we also need to confirm AS is not part of a longer word at the end,
-            // e.g. "ALIAS" — the 'A' at pos i: before char is 'L' (word char) → before_ok fails.
-            // We only reach here when before_ok is true.
-            if after < len && is_word_byte(bytes[after]) && !skip[after] {
-                // AS immediately followed by word char with no space — violation.
-                let col = source[line_start..i].chars().count() + 1;
-                diags.push(Diagnostic {
-                    rule: rule_name,
-                    message: "Missing space after AS — write 'AS alias' not 'ASalias'".to_string(),
+        ctx.tokens()
+            .windows(2)
+            .filter(|pair| {
+                pair[0].is_word(&ctx.source, "AS")
+                    && matches!(pair[1].kind, TokenKind::QuotedIdentifier | TokenKind::String)
+                    && pair[0].end == pair[1].start
+            })
+            .map(|pair| {
+                let (line, col) = line_col(&ctx.source, pair[0].start);
+                let alias = pair[1].text(&ctx.source);
+                Diagnostic {
+                    rule: self.name(),
+                    message: format!("Missing space after AS — write 'AS {alias}' not 'AS{alias}'"),
                     line,
                     col,
-                });
-                i += kw_len;
-                continue;
-            }
-        }
-
-        i += 1;
+                }
+            })
+            .collect()
     }
-
-    diags
 }

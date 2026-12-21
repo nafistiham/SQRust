@@ -17,7 +17,7 @@ fn rule_name_is_correct() {
 
 #[test]
 fn as_alias_no_space_violation() {
-    let diags = SpaceAfterAs.check(&ctx("SELECT col ASalias FROM t"));
+    let diags = SpaceAfterAs.check(&ctx("SELECT col AS\"alias\" FROM t"));
     assert_eq!(diags.len(), 1);
 }
 
@@ -28,10 +28,8 @@ fn as_alias_with_space_no_violation() {
 }
 
 #[test]
-fn as_in_cte_no_space_violation() {
-    // CTE uses AS keyword with alias directly after (no space), e.g. the final SELECT part
-    // WITH cte AS (SELECT 1) SELECT * FROM cte ASmy_alias
-    let diags = SpaceAfterAs.check(&ctx("WITH cte AS (SELECT 1) SELECT * FROM cte ASmy_alias"));
+fn alias_after_a_cte_no_space_violation() {
+    let diags = SpaceAfterAs.check(&ctx("WITH cte AS (SELECT 1) SELECT * FROM cte AS\"my_alias\""));
     assert_eq!(diags.len(), 1);
 }
 
@@ -52,7 +50,7 @@ fn as_in_case_with_space_no_violation() {
 #[test]
 fn table_alias_no_space_violation() {
     let diags = SpaceAfterAs.check(&ctx(
-        "SELECT * FROM t1 JOIN t2 ASnew_alias ON t1.id = t2.id",
+        "SELECT * FROM t1 JOIN t2 AS`new_alias` ON t1.id = t2.id",
     ));
     assert_eq!(diags.len(), 1);
 }
@@ -65,25 +63,25 @@ fn table_alias_with_space_no_violation() {
 
 #[test]
 fn multiple_violations() {
-    let diags = SpaceAfterAs.check(&ctx("SELECT a ASx, b ASy FROM t"));
+    let diags = SpaceAfterAs.check(&ctx("SELECT a AS\"x\", b AS\"y\" FROM t"));
     assert_eq!(diags.len(), 2);
 }
 
 #[test]
 fn as_in_string_no_violation() {
-    let diags = SpaceAfterAs.check(&ctx("SELECT 'col ASalias' FROM t"));
+    let diags = SpaceAfterAs.check(&ctx("SELECT 'col AS\"alias\"' FROM t"));
     assert!(diags.is_empty());
 }
 
 #[test]
 fn as_in_comment_no_violation() {
-    let diags = SpaceAfterAs.check(&ctx("-- SELECT col ASalias\nSELECT 1"));
+    let diags = SpaceAfterAs.check(&ctx("-- SELECT col AS\"alias\"\nSELECT 1"));
     assert!(diags.is_empty());
 }
 
 #[test]
 fn message_content() {
-    let diags = SpaceAfterAs.check(&ctx("SELECT col ASalias FROM t"));
+    let diags = SpaceAfterAs.check(&ctx("SELECT col AS\"alias\" FROM t"));
     assert_eq!(diags.len(), 1);
     assert!(
         diags[0].message.contains("AS"),
@@ -93,7 +91,7 @@ fn message_content() {
 
 #[test]
 fn line_col_nonzero() {
-    let diags = SpaceAfterAs.check(&ctx("SELECT col ASalias FROM t"));
+    let diags = SpaceAfterAs.check(&ctx("SELECT col AS\"alias\" FROM t"));
     assert_eq!(diags.len(), 1);
     assert!(diags[0].line >= 1);
     assert!(diags[0].col >= 1);
@@ -115,7 +113,7 @@ fn as_in_case_keyword_no_violation() {
 
 #[test]
 fn lowercase_as_no_space_violation() {
-    let diags = SpaceAfterAs.check(&ctx("SELECT col asalias FROM t"));
+    let diags = SpaceAfterAs.check(&ctx("SELECT col as\"alias\" FROM t"));
     assert_eq!(diags.len(), 1);
 }
 
@@ -124,4 +122,27 @@ fn as_followed_by_newline_no_violation() {
     // AS followed by newline then alias — newline is not alphanumeric, so not flagged
     let diags = SpaceAfterAs.check(&ctx("SELECT col AS\n  alias FROM t"));
     assert!(diags.is_empty());
+}
+
+#[test]
+fn words_that_start_with_as_no_violation() {
+    let sql = "SELECT asset_id\nFROM assets\nORDER BY asset_id ASC;\n";
+    assert!(SpaceAfterAs.check(&ctx(sql)).is_empty());
+}
+
+#[test]
+fn violation_points_to_the_keyword() {
+    let diags = SpaceAfterAs.check(&ctx("SELECT a AS\"x\", b\nFROM t as`y`"));
+    let found: Vec<_> = diags.iter().map(|d| (d.line, d.col)).collect();
+    assert_eq!(found, [(1, 10), (2, 8)]);
+}
+
+#[test]
+fn quoted_alias_after_a_space_no_violation() {
+    assert!(SpaceAfterAs.check(&ctx("SELECT a AS \"x\", b AS\n\"y\" FROM t")).is_empty());
+}
+
+#[test]
+fn cte_body_no_violation() {
+    assert!(SpaceAfterAs.check(&ctx("WITH a AS(SELECT 1) SELECT * FROM a")).is_empty());
 }
