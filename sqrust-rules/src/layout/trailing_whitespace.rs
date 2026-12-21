@@ -38,7 +38,7 @@ fn find_trailing(ctx: &FileContext) -> impl Iterator<Item = Range<usize>> + '_ {
             && ctx
                 .skip_map()
                 .region(line.end - 1)
-                .is_some_and(Region::is_quoted);
+                .is_some_and(Region::is_verbatim);
         (trimmed < line.end && !in_string).then_some(trimmed..line.end)
     })
 }

@@ -39,7 +39,7 @@ fn crlf_to_replace(ctx: &FileContext) -> Vec<Range<usize>> {
         .source
         .match_indices('\n')
         .map(|(i, _)| i)
-        .filter(|&i| !ctx.skip_map().region(i).is_some_and(Region::is_quoted))
+        .filter(|&i| !ctx.skip_map().region(i).is_some_and(Region::is_verbatim))
         .collect();
     let is_crlf = |i: &usize| *i > 0 && bytes[*i - 1] == b'\r';
     if newlines.iter().all(is_crlf) {

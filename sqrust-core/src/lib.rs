@@ -152,17 +152,15 @@ impl FileContext {
         self.quoted_text() == after.quoted_text() && self.parser_strings() == after.parser_strings()
     }
 
-    fn quoted_text(&self) -> Vec<String> {
-        self.tokens()
+    fn quoted_text(&self) -> Vec<&str> {
+        let tags = self.skip_map.tags().iter().filter(|tag| !tag.in_string);
+        let quotes = self
+            .tokens()
             .iter()
-            .filter_map(|token| match token.kind {
-                TokenKind::String | TokenKind::QuotedIdentifier => {
-                    Some(token.text(&self.source).to_string())
-                }
-                // A tag can span lines, whose trailing spaces may go.
-                TokenKind::Jinja => Some(token.text(&self.source).split_whitespace().collect()),
-                TokenKind::Word | TokenKind::Symbol => None,
-            })
+            .filter(|token| matches!(token.kind, TokenKind::String | TokenKind::QuotedIdentifier));
+        quotes
+            .map(|token| token.text(&self.source))
+            .chain(tags.map(|tag| tag.text(&self.source)))
             .collect()
     }
 
@@ -288,7 +286,8 @@ mod tests {
             context(a).has_same_quoted_text(&context(b))
         };
         assert!(same(None, "SELECT 'a  b' ,x", "SELECT 'a  b', x"));
-        assert!(same(None, "{{ f(  \n a) }}", "{{ f(\n a) }}"));
+        assert!(!same(None, "{{ f('a  \n') }}", "{{ f('a\n') }}"));
+        assert!(!same(None, "{% set a = 'b  ' %}", "{% set a = 'b' %}"));
         assert!(!same(None, "SELECT 'a  b'", "SELECT 'a b'"));
         assert!(!same(None, "SELECT \"a  b\"", "SELECT \"a b\""));
         assert!(!same(Some("postgres"), "SELECT $$a  b$$", "SELECT $$a b$$"));

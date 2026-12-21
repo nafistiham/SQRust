@@ -268,3 +268,16 @@ fn fmt_finishes_in_one_run() {
     assert_eq!(once, twice);
     assert!(!once.contains(" \n"), "{once:?}");
 }
+
+#[test]
+fn fmt_leaves_quoted_names_and_jinja_tags_alone() {
+    for source in [
+        "SELECT \"a  \n\n\n\nb\" FROM t\n",
+        "{% set s = 'a  \n\n\n\nb' %}\nSELECT '{{ s }}'\n",
+        "SELECT {{ 'a  \n\n\n\nb' }} FROM t\n",
+    ] {
+        let (code, after) = fmt_roundtrip(source);
+        assert_eq!(after, source);
+        assert_eq!(code, Some(0), "{source:?}");
+    }
+}

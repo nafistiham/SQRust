@@ -26,10 +26,13 @@ pub enum Region {
 }
 
 impl Region {
-    /// True for a string or a quoted name, where every space is part of the
-    /// value.
-    pub fn is_quoted(self) -> bool {
-        matches!(self, Region::String | Region::QuotedIdentifier)
+    /// True where a fix must not touch even the spaces: in a string or a quoted
+    /// name they are part of the value, and a Jinja tag can hold strings.
+    pub fn is_verbatim(self) -> bool {
+        matches!(
+            self,
+            Region::String | Region::QuotedIdentifier | Region::Jinja
+        )
     }
 }
 

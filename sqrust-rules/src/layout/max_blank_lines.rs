@@ -58,10 +58,10 @@ impl MaxBlankLines {
         let mut runs: Vec<BlankRun> = Vec::new();
         let mut previous_was_blank = false;
         for (i, line) in line_spans(&ctx.source).enumerate() {
-            let is_content = matches!(
-                ctx.skip_map().region(line.start),
-                Some(Region::String | Region::QuotedIdentifier | Region::BlockComment)
-            );
+            let is_content = ctx
+                .skip_map()
+                .region(line.start)
+                .is_some_and(|region| region.is_verbatim() || region == Region::BlockComment);
             let is_blank = !is_content && ctx.source[line.start..line.end].trim().is_empty();
             if is_blank && previous_was_blank {
                 if let Some(run) = runs.last_mut() {

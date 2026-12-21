@@ -36,7 +36,7 @@ struct ContentEnd {
 /// that ends inside an unterminated string.
 fn content_end(ctx: &FileContext) -> Option<ContentEnd> {
     let last = ctx.source.len().checked_sub(1)?;
-    if ctx.skip_map().region(last).is_some_and(Region::is_quoted) {
+    if ctx.skip_map().region(last).is_some_and(Region::is_verbatim) {
         return None;
     }
     line_spans(&ctx.source)
