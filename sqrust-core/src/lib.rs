@@ -1,4 +1,5 @@
 pub mod config;
+mod jinja;
 pub mod scan;
 pub use config::Config;
 pub use scan::{
@@ -35,7 +36,9 @@ pub struct FileContext {
     pub parse_errors: Vec<String>,
     /// The dialect the file was parsed with, or `None` for the generic one.
     pub dialect: Option<String>,
-    skip_map: OnceLock<SkipMap>,
+    skip_map: SkipMap,
+    /// `source` with its Jinja tags replaced, if it has any.
+    sql: Option<jinja::Parsed>,
     tokens: OnceLock<Vec<Token>>,
 }
 
@@ -45,7 +48,12 @@ impl FileContext {
     }
 
     pub fn from_source_with_dialect(source: &str, path: &str, dialect: Option<&str>) -> Self {
-        let parsed = Parser::parse_sql(parser_dialect(dialect).as_ref(), source);
+        let skip_map = SkipMap::build(source, dialect);
+        let sql = jinja::to_sql(source, &skip_map);
+        let parsed = Parser::parse_sql(
+            parser_dialect(dialect).as_ref(),
+            sql.as_ref().map_or(source, |parsed| parsed.sql.as_str()),
+        );
         let (statements, parse_errors) = match parsed {
             Ok(statements) => (statements, Vec::new()),
             Err(e) => (Vec::new(), vec![e.to_string()]),
@@ -56,23 +64,41 @@ impl FileContext {
             statements,
             parse_errors,
             dialect: dialect.map(str::to_string),
-            skip_map: OnceLock::new(),
+            skip_map,
+            sql,
             tokens: OnceLock::new(),
+        }
+    }
+
+    /// The text that `statements` was parsed from. It is `source`, except that
+    /// each Jinja tag is replaced by a name or by spaces of the same length, so
+    /// offsets are valid in both.
+    ///
+    /// A rule that looks up a name from the syntax tree has to search here. In
+    /// `source` the name of a `{{ ref('orders') }}` doesn't occur.
+    pub fn sql(&self) -> &str {
+        self.sql.as_ref().map_or(&self.source, |parsed| &parsed.sql)
+    }
+
+    /// A rule's message with any stand-in name turned back into its Jinja tag.
+    pub fn restore_tags(&self, message: String) -> String {
+        match &self.sql {
+            Some(parsed) => parsed.restore_tags(&message),
+            None => message,
         }
     }
 
     /// Which bytes of `source` are strings, comments or Jinja rather than SQL
     /// code. Scanned once per file and shared by every rule.
     pub fn skip_map(&self) -> &SkipMap {
-        self.skip_map
-            .get_or_init(|| SkipMap::build(&self.source, self.dialect.as_deref()))
+        &self.skip_map
     }
 
     /// The words, symbols, strings and `{{ }}` tags of `source`, without
     /// whitespace or comments. Split once per file and shared by every rule.
     pub fn tokens(&self) -> &[Token] {
         self.tokens
-            .get_or_init(|| scan::tokenize(&self.source, self.skip_map()))
+            .get_or_init(|| scan::tokenize(&self.source, &self.skip_map))
     }
 
     /// True if `after` has the same strings, quoted names and Jinja tags as this
@@ -156,6 +182,16 @@ mod tests {
         let ctx = FileContext::from_source("SELECT 1; SELECT 2;", "t.sql");
         assert_eq!(ctx.statements.len(), 2);
         assert!(ctx.parse_errors.is_empty());
+    }
+
+    #[test]
+    fn a_dbt_model_is_parsed() {
+        let source = "{{ config(materialized='table') }}\nSELECT a FROM {{ ref('t') }}\n";
+        let ctx = FileContext::from_source(source, "t.sql");
+        assert_eq!(ctx.parse_errors, Vec::<String>::new());
+        assert_eq!(ctx.statements.len(), 1);
+        assert_eq!(ctx.source, source);
+        assert_eq!(ctx.sql().len(), source.len());
     }
 
     #[test]

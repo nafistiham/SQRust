@@ -79,6 +79,21 @@ pub struct SkipMap {
     skip: Vec<bool>,
     /// Where each region that isn't code ends, in ascending order.
     ends: Vec<usize>,
+    tags: Vec<Tag>,
+}
+
+/// A Jinja tag, wherever it occurs except in a SQL comment.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Tag {
+    pub start: usize,
+    pub end: usize,
+    pub in_string: bool,
+}
+
+impl Tag {
+    pub fn text<'a>(&self, source: &'a str) -> &'a str {
+        &source[self.start..self.end]
+    }
 }
 
 impl Deref for SkipMap {
@@ -95,6 +110,7 @@ impl SkipMap {
             bytes: source.as_bytes(),
             regions: vec![Region::Code; source.len()],
             ends: Vec::new(),
+            tags: Vec::new(),
             lexis: Lexis::of(dialect),
         };
         scanner.run();
@@ -103,6 +119,7 @@ impl SkipMap {
             regions: scanner.regions,
             skip,
             ends: scanner.ends,
+            tags: scanner.tags,
         }
     }
 
@@ -125,6 +142,10 @@ impl SkipMap {
         self.regions.get(offset).copied()
     }
 
+    pub(crate) fn tags(&self) -> &[Tag] {
+        &self.tags
+    }
+
     pub fn contains_region(&self, region: Region) -> bool {
         self.regions.contains(&region)
     }
@@ -143,6 +164,7 @@ struct Scanner<'a> {
     bytes: &'a [u8],
     regions: Vec<Region>,
     ends: Vec<usize>,
+    tags: Vec<Tag>,
     lexis: Lexis,
 }
 
@@ -181,7 +203,14 @@ impl Scanner<'_> {
             b'"' | b'`' => self.quoted(i, Region::QuotedIdentifier, false),
             b'$' => self.dollar_quoted(i),
             b'{' => match self.jinja_end(i) {
-                Some(end) => self.mark(i, end, Region::Jinja),
+                Some(end) => {
+                    self.tags.push(Tag {
+                        start: i,
+                        end,
+                        in_string: false,
+                    });
+                    self.mark(i, end, Region::Jinja)
+                }
                 None => i + 1,
             },
             _ => i + 1,
@@ -244,7 +273,15 @@ impl Scanner<'_> {
             } else if b == b'{' {
                 // dbt writes '{{ var('start_date') }}'. The inner quotes belong
                 // to the template, so they don't end the SQL string.
-                i = self.jinja_end(i).unwrap_or(i + 1);
+                let end = self.jinja_end(i);
+                if let Some(end) = end {
+                    self.tags.push(Tag {
+                        start: i,
+                        end,
+                        in_string: true,
+                    });
+                }
+                i = end.unwrap_or(i + 1);
             } else if b != quote {
                 i += 1;
             } else if is_triple {

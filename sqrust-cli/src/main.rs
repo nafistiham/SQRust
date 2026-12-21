@@ -445,7 +445,7 @@ fn main() {
                                     line: d.line,
                                     col: d.col,
                                     rule: d.rule.to_string(),
-                                    message: d.message,
+                                    message: ctx.restore_tags(d.message),
                                     severity: "warning",
                                 }));
                             diags

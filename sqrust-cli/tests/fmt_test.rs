@@ -136,14 +136,13 @@ fn fmt_is_idempotent() {
 
 // ─── Unparseable input (dbt Jinja) ─────────────────────────────────────────
 
-/// dbt models contain Jinja that sqlparser-rs cannot parse. Text-level fixes
-/// are still applied — that is what makes `fmt` useful for dbt — but the
-/// parse-check safety net cannot run, so the user must be told.
+/// Text-level fixes are applied to a file the parser rejects, but the check
+/// that the result still parses cannot run, so the user must be told.
 #[test]
 fn fmt_warns_when_formatting_an_unparseable_file() {
     let dir = TempDir::new().unwrap();
     let sql = dir.path().join("q.sql");
-    fs::write(&sql, "{{ config(materialized='table') }}\nSELECT *   \nFROM {{ ref('stg') }} ;\n")
+    fs::write(&sql, "SELECT *   \nFROM t WHERE WHERE a ;\n")
         .unwrap();
 
     let output = Command::cargo_bin("sqrust")
@@ -158,10 +157,30 @@ fn fmt_warns_when_formatting_an_unparseable_file() {
         "expected an unparseable-file warning, got stderr:\n{stderr}"
     );
 
-    // The text-level fixes must still have been applied, and the Jinja kept.
+    // The text-level fixes must still have been applied.
     let after = fs::read_to_string(&sql).unwrap();
     assert_eq!(
         after,
+        "SELECT *\nFROM t WHERE WHERE a;\n"
+    );
+}
+
+#[test]
+fn fmt_formats_a_dbt_model_without_a_warning() {
+    let dir = TempDir::new().unwrap();
+    let sql = dir.path().join("q.sql");
+    fs::write(&sql, "{{ config(materialized='table') }}\nSELECT *   \nFROM {{ ref('stg') }} ;\n")
+        .unwrap();
+
+    let output = Command::cargo_bin("sqrust")
+        .unwrap()
+        .args(["fmt", sql.to_str().unwrap()])
+        .output()
+        .unwrap();
+
+    assert_eq!(String::from_utf8_lossy(&output.stderr), "");
+    assert_eq!(
+        fs::read_to_string(&sql).unwrap(),
         "{{ config(materialized='table') }}\nSELECT *\nFROM {{ ref('stg') }};\n"
     );
 }
