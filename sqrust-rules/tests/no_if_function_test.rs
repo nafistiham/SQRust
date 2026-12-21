@@ -115,3 +115,10 @@ fn native_to_bigquery_and_duckdb_and_mysql() {
     assert!(check_in("mysql", sql).is_empty());
     assert_eq!(check_in("postgres", sql).len(), 1);
 }
+
+#[test]
+fn position_is_not_that_of_a_comment() {
+    let diags = check("SELECT /* IF(x) */ IF(a, 1, 2) FROM t");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (1, 20));
+}

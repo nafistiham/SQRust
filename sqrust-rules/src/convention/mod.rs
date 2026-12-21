@@ -154,7 +154,7 @@ fn arguments(ctx: &FileContext, name: usize) -> Option<Vec<&[Token]>> {
 
 /// For each token, the word of `words` that applies to it: the last one before
 /// it inside the same brackets, else the one that applies to the brackets.
-fn clauses(ctx: &FileContext, words: &[&'static str]) -> Vec<Option<&'static str>> {
+pub(crate) fn clauses(ctx: &FileContext, words: &[&'static str]) -> Vec<Option<&'static str>> {
     let mut by_depth: Vec<Option<&'static str>> = Vec::new();
     let mut previous: Option<&Token> = None;
     let mut found = Vec::with_capacity(ctx.tokens().len());
