@@ -1,6 +1,28 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::scan::tokenize;
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap, Token, TokenKind};
+use std::collections::HashSet;
 
 pub struct DuplicateCondition;
+
+/// Words that end a `WHERE` or `HAVING` clause.
+const NEXT_CLAUSE: &[&str] = &[
+    "WHERE",
+    "GROUP",
+    "HAVING",
+    "QUALIFY",
+    "WINDOW",
+    "ORDER",
+    "LIMIT",
+    "OFFSET",
+    "FETCH",
+    "FOR",
+    "UNION",
+    "EXCEPT",
+    "INTERSECT",
+    "MINUS",
+    "RETURNING",
+    "ON",
+];
 
 impl Rule for DuplicateCondition {
     fn name(&self) -> &'static str {
@@ -8,252 +30,121 @@ impl Rule for DuplicateCondition {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        let source = &ctx.source;
-        let skip = ctx.skip_map();
+        // In `sql()` only one branch of a Jinja `if` is left. The same filter in
+        // both branches is no repetition.
+        let source = ctx.sql();
+        let tokens = tokenize(source, &SkipMap::build(source, ctx.dialect.as_deref()));
 
-        let mut diags = Vec::new();
-
-        // Find all WHERE and HAVING clauses and check each for duplicate conditions.
-        check_clauses(source, skip, &mut diags);
-
-        diags
-    }
-}
-
-/// Scans the source for WHERE and HAVING clauses and emits a diagnostic for
-/// each duplicate condition found within a clause.
-fn check_clauses(source: &str, skip: &[bool], diags: &mut Vec<Diagnostic>) {
-    let bytes = source.as_bytes();
-    let len = bytes.len();
-    // Uppercase copy for case-insensitive keyword matching.
-    let upper: Vec<u8> = bytes.iter().map(|b| b.to_ascii_uppercase()).collect();
-
-    let mut i = 0usize;
-    while i < len {
-        if skip[i] {
-            i += 1;
-            continue;
-        }
-
-        // Try to match WHERE or HAVING at position i.
-        let clause_start_opt = if let Some(after) = match_keyword_at(&upper, skip, i, len, b"WHERE") {
-            Some((after, i))
-        } else if let Some(after) = match_keyword_at(&upper, skip, i, len, b"HAVING") {
-            Some((after, i))
-        } else {
-            None
-        };
-
-        if let Some((after_kw, kw_start)) = clause_start_opt {
-            // Extract clause text: from after_kw until the next clause-terminating
-            // keyword (outside strings/comments) or end of source.
-            let clause_end = find_clause_end(&upper, skip, after_kw, len);
-            let clause_source = &source[after_kw..clause_end];
-            let clause_skip = &skip[after_kw..clause_end];
-
-            // Check for duplicates within this clause.
-            check_clause_for_duplicates(
-                source,
-                clause_source,
-                clause_skip,
-                after_kw,
-                kw_start,
-                diags,
-            );
-
-            // Advance past the keyword to avoid re-matching it.
-            i = after_kw;
-            continue;
-        }
-
-        i += 1;
-    }
-}
-
-/// Returns the end offset (exclusive) of a WHERE/HAVING clause body, i.e.
-/// the offset at which the next statement-terminating keyword begins, or the
-/// end of source.
-///
-/// Terminating keywords: GROUP, ORDER, HAVING, LIMIT, UNION, EXCEPT,
-/// INTERSECT, `;`.
-fn find_clause_end(upper: &[u8], skip: &[bool], start: usize, len: usize) -> usize {
-    let terminators: &[&[u8]] = &[
-        b"GROUP", b"ORDER", b"HAVING", b"LIMIT", b"UNION", b"EXCEPT", b"INTERSECT",
-    ];
-    let mut i = start;
-    while i < len {
-        if skip[i] {
-            i += 1;
-            continue;
-        }
-        // Semicolon terminates the clause.
-        if upper[i] == b';' {
-            return i;
-        }
-        // Check each terminating keyword.
-        for kw in terminators {
-            if match_keyword_at(upper, skip, i, len, kw).is_some() {
-                return i;
+        let mut duplicates = Vec::new();
+        for (i, token) in tokens.iter().enumerate() {
+            if token.is_word(source, "WHERE") || token.is_word(source, "HAVING") {
+                let clause = clause_after(source, &tokens, i);
+                find_duplicates(source, clause, &mut duplicates);
             }
         }
-        i += 1;
-    }
-    len
-}
 
-/// Splits a clause body on ` AND ` and ` OR ` (case-insensitive, spaces
-/// required), normalises each piece, then reports any duplicate that appears
-/// for the second or subsequent time.
-fn check_clause_for_duplicates(
-    full_source: &str,
-    clause_text: &str,
-    clause_skip: &[bool],
-    clause_offset: usize,  // byte offset of clause_text within full_source
-    _kw_start: usize,      // position of the WHERE/HAVING keyword (unused for now)
-    diags: &mut Vec<Diagnostic>,
-) {
-    // Split the clause on AND / OR connectives.
-    // We use a simple approach: split the lowercased clause on " and " and " or "
-    // (with spaces), then map the pieces back to their original offsets.
-    let conditions = split_clause(clause_text, clause_skip);
-
-    // Normalize each condition and track where we've seen it.
-    // seen: map from normalized form to the first raw occurrence.
-    let mut seen: Vec<(String, usize)> = Vec::new(); // (normalized, source_offset)
-
-    for (raw, local_offset) in conditions {
-        let normalized = normalize_condition(&raw);
-        if normalized.is_empty() {
-            continue;
-        }
-        let source_offset = clause_offset + local_offset;
-
-        let already_seen = seen.iter().any(|(norm, _)| norm == &normalized);
-        if already_seen {
-            // This is a duplicate — report the position of this occurrence.
-            let (line, col) = line_col(full_source, source_offset);
-            diags.push(Diagnostic {
-                rule: "Lint/DuplicateCondition",
-                message: "Duplicate condition in WHERE/HAVING clause".to_string(),
-                line,
-                col,
-            });
-        } else {
-            seen.push((normalized, source_offset));
-        }
+        duplicates
+            .into_iter()
+            .map(|offset| {
+                let (line, col) = line_col(&ctx.source, offset);
+                Diagnostic {
+                    rule: self.name(),
+                    message: "Duplicate condition in WHERE/HAVING clause".to_string(),
+                    line,
+                    col,
+                }
+            })
+            .collect()
     }
 }
 
-/// Splits `text` into individual conditions by scanning for word-boundary
-/// `AND` and `OR` connectives that are not inside skip regions.
-/// Returns a list of `(raw_condition_text, byte_offset_within_text)` pairs.
-fn split_clause<'a>(text: &'a str, skip: &[bool]) -> Vec<(String, usize)> {
-    let bytes = text.as_bytes();
-    let len = bytes.len();
-    // Uppercase for keyword matching.
-    let upper: Vec<u8> = bytes.iter().map(|b| b.to_ascii_uppercase()).collect();
+/// The tokens between the keyword at `start` and the next clause, or the
+/// parenthesis or semicolon that ends the query.
+fn clause_after<'a>(source: &str, tokens: &'a [Token], start: usize) -> &'a [Token] {
+    let depth = tokens[start].depth;
+    let rest = &tokens[start + 1..];
+    let end = rest.iter().position(|token| {
+        token.depth < depth
+            || token.is_symbol(source, ';')
+            || (token.depth == depth && NEXT_CLAUSE.iter().any(|w| token.is_word(source, w)))
+    });
+    &rest[..end.unwrap_or(rest.len())]
+}
 
-    let mut conditions: Vec<(String, usize)> = Vec::new();
-    let mut segment_start = 0usize;
-    let mut i = 0usize;
+/// Adds the offset of each operand that repeats an earlier one of the same `AND`
+/// or `OR`. In `(a AND b) OR (a AND c)` the two `a` belong to different ones.
+fn find_duplicates(source: &str, condition: &[Token], duplicates: &mut Vec<usize>) {
+    let condition = without_parentheses(source, condition);
+    let mut operands = split_at(source, condition, "OR");
+    if operands.len() == 1 {
+        operands = split_at(source, condition, "AND");
+    }
+    if operands.len() == 1 {
+        return;
+    }
 
-    while i < len {
-        let skip_here = skip.get(i).copied().unwrap_or(false);
-        if skip_here {
-            i += 1;
+    let mut seen = HashSet::new();
+    for operand in operands {
+        let Some(first) = operand.first() else {
             continue;
-        }
-
-        // Try to match AND or OR at position i.
-        let split_end = if let Some(after) = match_keyword_at(&upper, skip, i, len, b"AND") {
-            Some(after)
-        } else if let Some(after) = match_keyword_at(&upper, skip, i, len, b"OR") {
-            Some(after)
-        } else {
-            None
         };
+        if seen.insert(normalize(source, without_parentheses(source, operand))) {
+            find_duplicates(source, operand, duplicates);
+        } else {
+            duplicates.push(first.start);
+        }
+    }
+}
 
-        if let Some(after_kw) = split_end {
-            // Push the segment from segment_start to i (before the connective).
-            let segment = text[segment_start..i].to_string();
-            conditions.push((segment, segment_start));
-            segment_start = after_kw;
-            i = after_kw;
+/// Splits at each `AND` or `OR` that joins two conditions. The `AND` of
+/// `BETWEEN 1 AND 2` doesn't, and those between `CASE` and `END` belong to it.
+fn split_at<'a>(source: &str, tokens: &'a [Token], operator: &str) -> Vec<&'a [Token]> {
+    let depth = tokens.first().map_or(0, |token| token.depth);
+    let mut parts = Vec::new();
+    let mut start = 0;
+    let mut open_cases = 0usize;
+    let mut in_between = false;
+    for (i, token) in tokens.iter().enumerate() {
+        if token.depth != depth {
             continue;
         }
-
-        i += 1;
-    }
-
-    // Push the trailing segment.
-    if segment_start < len {
-        let segment = text[segment_start..len].to_string();
-        conditions.push((segment, segment_start));
-    }
-
-    conditions
-}
-
-/// Normalises a condition for duplicate detection:
-/// - lowercase
-/// - collapse runs of whitespace to a single space
-/// - trim leading/trailing whitespace
-fn normalize_condition(raw: &str) -> String {
-    let lower = raw.to_ascii_lowercase();
-    // Collapse whitespace runs.
-    let mut result = String::with_capacity(lower.len());
-    let mut prev_space = true; // start as true to trim leading whitespace
-    for ch in lower.chars() {
-        if ch.is_whitespace() {
-            if !prev_space {
-                result.push(' ');
-                prev_space = true;
-            }
-        } else {
-            result.push(ch);
-            prev_space = false;
+        if token.is_word(source, "CASE") {
+            open_cases += 1;
+        } else if token.is_word(source, "END") {
+            open_cases = open_cases.saturating_sub(1);
+        } else if open_cases > 0 {
+            continue;
+        } else if token.is_word(source, "BETWEEN") {
+            in_between = true;
+        } else if in_between && token.is_word(source, "AND") {
+            in_between = false;
+        } else if token.is_word(source, operator) {
+            parts.push(&tokens[start..i]);
+            start = i + 1;
         }
     }
-    // Trim trailing space.
-    if result.ends_with(' ') {
-        result.pop();
-    }
-    result
+    parts.push(&tokens[start..]);
+    parts
 }
 
-/// Returns `Some(pos_after_keyword)` if `kw` matches at `pos` in `upper`
-/// with word boundaries on both sides and not inside a skip region.
-fn match_keyword_at(
-    upper: &[u8],
-    skip: &[bool],
-    pos: usize,
-    len: usize,
-    kw: &[u8],
-) -> Option<usize> {
-    let kw_len = kw.len();
-    if pos + kw_len > len {
-        return None;
+fn without_parentheses<'a>(source: &str, mut tokens: &'a [Token]) -> &'a [Token] {
+    while let [open, inner @ .., close] = tokens {
+        let is_pair = open.is_symbol(source, '(')
+            && close.is_symbol(source, ')')
+            && inner.iter().all(|token| token.depth > open.depth);
+        if !is_pair {
+            break;
+        }
+        tokens = inner;
     }
-    if skip.get(pos).copied().unwrap_or(false) {
-        return None;
-    }
-    if &upper[pos..pos + kw_len] != kw {
-        return None;
-    }
-    // Word boundary before.
-    let before_ok = pos == 0 || {
-        let b = upper[pos - 1];
-        !b.is_ascii_alphanumeric() && b != b'_'
+    tokens
+}
+
+/// The text of each token. Keywords and names ignore case, unlike strings.
+fn normalize(source: &str, tokens: &[Token]) -> Vec<String> {
+    let text = |token: &Token| match token.kind {
+        TokenKind::Word => token.text(source).to_ascii_lowercase(),
+        _ => token.text(source).to_string(),
     };
-    // Word boundary after.
-    let after_pos = pos + kw_len;
-    let after_ok = after_pos >= len || {
-        let b = upper[after_pos];
-        !b.is_ascii_alphanumeric() && b != b'_'
-    };
-    if before_ok && after_ok {
-        Some(after_pos)
-    } else {
-        None
-    }
+    tokens.iter().map(text).collect()
 }
