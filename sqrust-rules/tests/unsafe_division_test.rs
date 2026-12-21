@@ -126,3 +126,53 @@ fn integer_zero_denominator_no_violation() {
     let diags = check("SELECT a / 0 FROM t");
     assert!(diags.is_empty());
 }
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    UnsafeDivision.check(&ctx)
+}
+
+fn check_in_snowflake(sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    check_in("snowflake", sql)
+}
+
+#[test]
+fn a_constant_or_guarded_denominator_is_fine() {
+    let queries = [
+        "SELECT secs / (60 * 60) AS hours, delta / -1 AS neg, a /\n  NULLIF(b, 0) AS r FROM t",
+        "SELECT a / /* no zero */ (NULLIF(b, 0)) AS r, a / - (24.0 * 60) AS d FROM t",
+    ];
+    for sql in queries {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn a_stage_path_is_not_a_division() {
+    let queries = [
+        "COPY INTO t FROM @stage/orders/2024/ FILE_FORMAT = (TYPE = CSV)",
+        "LIST @db.s.stage/orders/",
+    ];
+    for sql in queries {
+        assert!(check_in_snowflake(sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn an_unsafe_denominator_is_reported() {
+    let queries = [
+        "SELECT a / (60 * b) AS x FROM t",
+        "SELECT a / -b AS x FROM t",
+        "SELECT a /\n  b AS x FROM t",
+        "SELECT a / (SELECT 1) AS x FROM t",
+        "SELECT a / (NULLIF(b, 0) + c) AS x FROM t",
+    ];
+    for sql in queries {
+        assert_eq!(check(sql).len(), 1, "{sql}");
+    }
+}
+
+#[test]
+fn a_mysql_variable_is_not_a_path() {
+    assert_eq!(check_in("mysql", "SELECT @total/@count AS x").len(), 1);
+}

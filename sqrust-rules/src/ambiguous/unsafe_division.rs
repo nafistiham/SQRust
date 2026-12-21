@@ -1,9 +1,11 @@
-use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
+use super::between_reversed_bounds::number_at;
+use super::{diagnostics, is_dialect};
+use crate::tree::closing_bracket;
+use sqrust_core::{Diagnostic, FileContext, Rule, TokenKind};
 
 pub struct UnsafeDivision;
 
-const MESSAGE: &str =
-    "Division without NULLIF guard may produce divide-by-zero errors; \
+const MESSAGE: &str = "Division without NULLIF guard may produce divide-by-zero errors; \
      consider using expr / NULLIF(denominator, 0)";
 
 impl Rule for UnsafeDivision {
@@ -12,91 +14,61 @@ impl Rule for UnsafeDivision {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        find_violations(&ctx.source, ctx.skip_map(), self.name())
+        let tokens = ctx.tokens();
+        let found = (0..tokens.len())
+            .filter(|&i| is_division(ctx, i) && i + 1 < tokens.len() && !is_never_zero(ctx, i + 1))
+            .map(|i| (tokens[i].start, MESSAGE.to_string()))
+            .collect();
+        diagnostics(ctx, self.name(), found)
     }
 }
 
-fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec<Diagnostic> {
-    let bytes = source.as_bytes();
-    let len = bytes.len();
+fn is_division(ctx: &FileContext, i: usize) -> bool {
+    let tokens = ctx.tokens();
+    let is_slash = |i: usize| tokens.get(i).is_some_and(|t| t.is_symbol(&ctx.source, '/'));
+    let is_double = is_slash(i + 1) || (i > 0 && is_slash(i - 1));
+    is_slash(i) && !is_double && !is_in_stage_path(ctx, i)
+}
 
-    if len == 0 {
-        return Vec::new();
+/// True for the slashes of `@stage/orders/2024/`. In MySQL `@total` is a
+/// variable.
+fn is_in_stage_path(ctx: &FileContext, i: usize) -> bool {
+    let tokens = ctx.tokens();
+    if is_dialect(ctx, &["mysql"]) {
+        return false;
     }
-
-    let mut diags = Vec::new();
-
-    let mut i = 0;
-    while i < len {
-        if skip[i] {
-            i += 1;
-            continue;
-        }
-
-        if bytes[i] == b'/' {
-            // Skip `/*` (block comment start — already handled by skip_set, but
-            // we guard here too to avoid false positives at boundary edges)
-            if i + 1 < len && bytes[i + 1] == b'*' {
-                i += 1;
-                continue;
-            }
-
-            // Skip `//` (integer division in some dialects)
-            if i + 1 < len && bytes[i + 1] == b'/' {
-                i += 2;
-                continue;
-            }
-
-            // The character after `/` must be a space or an identifier start
-            // (not `*` which means block comment).
-            let next = if i + 1 < len { bytes[i + 1] } else { 0 };
-            if next == b'*' {
-                i += 1;
-                continue;
-            }
-
-            // Now determine whether this is an unguarded division.
-            // Skip whitespace after `/` to find the denominator token.
-            let mut j = i + 1;
-            while j < len && (bytes[j] == b' ' || bytes[j] == b'\t') {
-                j += 1;
-            }
-
-            if j >= len {
-                i += 1;
-                continue;
-            }
-
-            // If the denominator starts with a digit (numeric literal) — safe.
-            if bytes[j].is_ascii_digit() {
-                i += 1;
-                continue;
-            }
-
-            // Check if the denominator starts with `NULLIF` (case-insensitive).
-            let nullif = b"NULLIF";
-            if j + nullif.len() <= len && bytes[j..j + nullif.len()].eq_ignore_ascii_case(nullif) {
-                // Confirm word boundary after NULLIF
-                let after_nullif = j + nullif.len();
-                let boundary_ok = after_nullif >= len || !is_word_byte(bytes[after_nullif]);
-                if boundary_ok {
-                    i += 1;
-                    continue;
-                }
-            }
-
-            // Unguarded division — flag the `/` position.
-            let (line, col) = line_col(source, i);
-            diags.push(Diagnostic {
-                rule: rule_name,
-                message: MESSAGE.to_string(),
-                line,
-                col,
-            });
-        }
-
-        i += 1;
+    let mut start = i;
+    while start > 0 && tokens[start - 1].end == tokens[start].start {
+        start -= 1;
     }
+    tokens[start..i]
+        .iter()
+        .any(|t| t.is_symbol(&ctx.source, '@'))
+}
 
-    diags
+/// True if the denominator at token `i` is a constant or has a guard. A literal
+/// zero is for DivisionByZero to report.
+fn is_never_zero(ctx: &FileContext, i: usize) -> bool {
+    let tokens = ctx.tokens();
+    let Some(token) = tokens.get(i) else {
+        return false;
+    };
+    if token.is_symbol(&ctx.source, '-') || token.is_symbol(&ctx.source, '+') {
+        return is_never_zero(ctx, i + 1);
+    }
+    let is_guard = |i: usize| tokens[i].is_word(&ctx.source, "NULLIF");
+    if let Some(close) = closing_bracket(&ctx.source, tokens, i) {
+        let mut inside = i + 1..close;
+        let is_constant = |i: usize| tokens[i].kind == TokenKind::Symbol || is_number(ctx, i);
+        // In `(NULLIF(a, 0) + b)` the guard is only a part.
+        let is_whole = || closing_bracket(&ctx.source, tokens, i + 2) == Some(close - 1);
+        return inside.all(is_constant) || (is_guard(i + 1) && is_whole());
+    }
+    is_guard(i) || number_at(ctx, i).is_some()
+}
+
+fn is_number(ctx: &FileContext, i: usize) -> bool {
+    ctx.tokens()[i]
+        .text(&ctx.source)
+        .starts_with(|c: char| c.is_ascii_digit())
 }
