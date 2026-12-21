@@ -1,0 +1,3 @@
+# The same line endings on every system. A test reads its own source, and the
+# fixtures are compared byte by byte.
+* text=auto eol=lf
