@@ -89,3 +89,31 @@ fn empty_file_no_violation() {
     let d = check("");
     assert_eq!(d.len(), 0);
 }
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    LikeEscapeChar.check(&ctx)
+}
+
+#[test]
+fn a_dialect_with_a_default_escape_is_fine() {
+    for dialect in ["bigquery", "mysql", "postgres"] {
+        assert!(
+            check_in(dialect, "SELECT id FROM t WHERE name LIKE 'a\\_b%'").is_empty(),
+            "{dialect}"
+        );
+    }
+}
+
+#[test]
+fn message_shows_the_escape_clause_of_the_dialect() {
+    let sql = r"SELECT id FROM t WHERE name LIKE 'a\_b%'";
+    for dialect in ["ansi", "duckdb"] {
+        assert!(check_in(dialect, sql)[0]
+            .message
+            .contains(r"add ESCAPE '\' or"));
+    }
+    assert!(check_in("snowflake", sql)[0]
+        .message
+        .contains(r"add ESCAPE '\\' or"));
+}
