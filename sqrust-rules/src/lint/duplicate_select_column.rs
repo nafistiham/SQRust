@@ -1,6 +1,7 @@
-use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
-use sqlparser::ast::{Query, SelectItem, SetExpr, Statement, TableFactor};
-use std::collections::HashMap;
+use super::{display_name, name_position, repeated_names};
+use sqlparser::ast::{Expr, Ident, Query, SelectItem, SetExpr, Statement, TableFactor};
+use sqrust_core::{Diagnostic, FileContext, Rule};
+use std::slice;
 
 pub struct DuplicateSelectColumn;
 
@@ -17,56 +18,34 @@ impl Rule for DuplicateSelectColumn {
         let mut diags = Vec::new();
         for stmt in &ctx.statements {
             if let Statement::Query(query) = stmt {
-                check_query(query, ctx.sql(), &mut diags);
+                check_query(query, ctx, &mut diags);
             }
         }
         diags
     }
 }
 
-fn check_query(query: &Query, source: &str, diags: &mut Vec<Diagnostic>) {
+fn check_query(query: &Query, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     // Recurse into CTEs first.
     if let Some(with) = &query.with {
         for cte in &with.cte_tables {
-            check_query(&cte.query, source, diags);
+            check_query(&cte.query, ctx, diags);
         }
     }
-    check_set_expr(&query.body, source, diags);
+    check_set_expr(&query.body, ctx, diags);
 }
 
-fn check_set_expr(expr: &SetExpr, source: &str, diags: &mut Vec<Diagnostic>) {
+fn check_set_expr(expr: &SetExpr, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     match expr {
         SetExpr::Select(sel) => {
-            // Build a canonical name for each projection item.
-            let mut seen: HashMap<String, usize> = HashMap::new();
-            let mut dupes: Vec<String> = Vec::new();
-
-            for item in &sel.projection {
-                let canonical = match item {
-                    SelectItem::UnnamedExpr(expr) => canonical_expr_name(expr),
-                    SelectItem::ExprWithAlias { alias, .. } => {
-                        Some(alias.value.to_ascii_lowercase())
-                    }
-                    // Wildcards and qualified wildcards are ignored.
-                    SelectItem::Wildcard(_) | SelectItem::QualifiedWildcard(_, _) => None,
-                };
-
-                if let Some(name) = canonical {
-                    let count = seen.entry(name.clone()).or_insert(0);
-                    *count += 1;
-                    if *count == 2 {
-                        dupes.push(name);
-                    }
-                }
-            }
-
-            for dupe in &dupes {
-                let (line, col) = find_identifier_position(source, dupe);
+            let columns = sel.projection.iter().filter_map(selected_name);
+            for column in repeated_names(columns, ctx.dialect.as_deref()) {
+                let (line, col) = name_position(ctx, column);
                 diags.push(Diagnostic {
                     rule: "Lint/DuplicateSelectColumn",
                     message: format!(
                         "Column '{}' is selected more than once in this SELECT",
-                        dupe
+                        display_name(column)
                     ),
                     line,
                     col,
@@ -75,72 +54,37 @@ fn check_set_expr(expr: &SetExpr, source: &str, diags: &mut Vec<Diagnostic>) {
 
             // Recurse into subqueries in FROM clause.
             for table in &sel.from {
-                check_table_factor(&table.relation, source, diags);
+                check_table_factor(&table.relation, ctx, diags);
                 for join in &table.joins {
-                    check_table_factor(&join.relation, source, diags);
+                    check_table_factor(&join.relation, ctx, diags);
                 }
             }
         }
         SetExpr::SetOperation { left, right, .. } => {
-            check_set_expr(left, source, diags);
-            check_set_expr(right, source, diags);
+            check_set_expr(left, ctx, diags);
+            check_set_expr(right, ctx, diags);
         }
         SetExpr::Query(inner) => {
-            check_query(inner, source, diags);
+            check_query(inner, ctx, diags);
         }
         _ => {}
     }
 }
 
-fn check_table_factor(tf: &TableFactor, source: &str, diags: &mut Vec<Diagnostic>) {
+fn check_table_factor(tf: &TableFactor, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     if let TableFactor::Derived { subquery, .. } = tf {
-        check_query(subquery, source, diags);
+        check_query(subquery, ctx, diags);
     }
 }
 
-/// Returns a canonical lowercase name for an expression used as a column reference.
-/// Returns `None` for expressions that can't be meaningfully compared (literals, function calls, etc.).
-fn canonical_expr_name(expr: &sqlparser::ast::Expr) -> Option<String> {
-    match expr {
-        sqlparser::ast::Expr::Identifier(id) => Some(id.value.to_ascii_lowercase()),
-        sqlparser::ast::Expr::CompoundIdentifier(parts) => {
-            // Use the last part (the column name), ignoring table/schema qualifiers.
-            parts.last().map(|id| id.value.to_ascii_lowercase())
-        }
+/// The alias of a selected item, or else the column with its table: `o.id` and
+/// `c.id` are different columns. Anything else, such as a function call, has no
+/// name to compare.
+fn selected_name(item: &SelectItem) -> Option<&[Ident]> {
+    match item {
+        SelectItem::ExprWithAlias { alias, .. } => Some(slice::from_ref(alias)),
+        SelectItem::UnnamedExpr(Expr::Identifier(column)) => Some(slice::from_ref(column)),
+        SelectItem::UnnamedExpr(Expr::CompoundIdentifier(parts)) => Some(parts),
         _ => None,
     }
-}
-
-/// Finds the first whole-word occurrence of `name` in `source` (case-insensitive)
-/// and returns its 1-indexed (line, col). Falls back to (1, 1) if not found.
-fn find_identifier_position(source: &str, name: &str) -> (usize, usize) {
-    let source_lower = source.to_ascii_lowercase();
-    let bytes = source_lower.as_bytes();
-    let name_len = name.len();
-    let src_len = bytes.len();
-
-    let mut search_from = 0usize;
-    while search_from < src_len {
-        let Some(rel) = source_lower[search_from..].find(name) else {
-            break;
-        };
-        let abs = search_from + rel;
-
-        let before_ok = abs == 0 || {
-            let b = bytes[abs - 1];
-            !b.is_ascii_alphanumeric() && b != b'_'
-        };
-        let after = abs + name_len;
-        let after_ok = after >= src_len || {
-            let b = bytes[after];
-            !b.is_ascii_alphanumeric() && b != b'_'
-        };
-
-        if before_ok && after_ok {
-            return line_col(source, abs);
-        }
-        search_from = next_char(&source_lower, abs);
-    }
-
-    (1, 1)
 }

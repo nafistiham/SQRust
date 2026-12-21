@@ -132,3 +132,34 @@ fn message_format_is_correct() {
         "Column 'dup' is selected more than once in this SELECT"
     );
 }
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    DuplicateSelectColumn.check(&FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect)))
+}
+
+/// The line and column of each violation.
+fn places(diags: &[sqrust_core::Diagnostic]) -> Vec<(usize, usize)> {
+    diags.iter().map(|d| (d.line, d.col)).collect()
+}
+
+#[test]
+fn columns_of_two_tables_are_different() {
+    let sql = "SELECT o.id, c.id FROM orders AS o JOIN customers AS c ON o.customer_id = c.id;";
+    assert!(check_in("ansi", sql).is_empty());
+    assert!(check("SELECT a.t.id, b.t.id FROM a.t, b.t").is_empty());
+}
+
+#[test]
+fn the_same_column_of_one_table_is_reported() {
+    let sql = "SELECT o.id, c.id,\n  O.ID FROM orders AS o JOIN customers AS c ON o.customer_id = c.id";
+    let diags = check(sql);
+    assert_eq!(places(&diags), [(2, 3)]);
+    assert!(diags[0].message.contains("'O.ID'"));
+}
+
+#[test]
+fn quoted_columns_keep_their_case() {
+    let sql = "SELECT \"Sales\", \"sales\" FROM metrics";
+    assert!(check_in("postgres", sql).is_empty());
+    assert_eq!(check_in("bigquery", "SELECT `Sales`, `sales` FROM metrics").len(), 1);
+}
