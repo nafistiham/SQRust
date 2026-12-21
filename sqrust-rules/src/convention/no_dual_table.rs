@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct NoDualTable;
 
@@ -13,14 +13,6 @@ impl Rule for NoDualTable {
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
         find_violations(&ctx.source, ctx.skip_map(), self.name())
     }
-}
-
-/// Converts a byte offset in `source` to a 1-indexed (line, col) pair.
-fn line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }
 
 #[inline]

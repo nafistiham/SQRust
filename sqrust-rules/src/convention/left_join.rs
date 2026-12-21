@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{JoinOperator, Query, Select, SetExpr, Statement, TableFactor};
 use crate::capitalisation::is_word_char;
 
@@ -54,7 +54,7 @@ fn check_select(sel: &Select, skip: &SkipMap, src: &str, count: &mut usize, diag
                 let occ = *count;
                 *count += 1;
                 if let Some(offset) = find_nth_keyword(src, skip, b"RIGHT", occ) {
-                    let (line, col) = offset_to_line_col(src, offset);
+                    let (line, col) = line_col(src, offset);
                     diags.push(Diagnostic {
                         rule: "Convention/LeftJoin",
                         message: "Prefer LEFT JOIN over RIGHT JOIN; rewrite from the other table's perspective".to_string(),
@@ -116,11 +116,4 @@ fn find_nth_keyword(source: &str, skip: &SkipMap, keyword: &[u8], nth: usize) ->
         i += 1;
     }
     None
-}
-
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset.min(source.len())];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

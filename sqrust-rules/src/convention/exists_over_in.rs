@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{
     Expr, Join, JoinConstraint, JoinOperator, Query, Select, SelectItem, SetExpr, Statement,
     TableFactor,
@@ -184,7 +184,7 @@ fn check_expr(
             if !negated {
                 // Consume the next pre-collected offset to get accurate line/col.
                 let offset = offsets.get(*idx).copied().unwrap_or(0);
-                let (line, col) = offset_to_line_col(source, offset);
+                let (line, col) = line_col(source, offset);
                 diags.push(Diagnostic {
                     rule: "Convention/ExistsOverIn",
                     message: "Use EXISTS instead of IN with a subquery for better performance"
@@ -400,16 +400,4 @@ fn collect_in_subquery_offsets(source: &str, skip: &SkipMap) -> Vec<usize> {
 
 fn is_word_char(ch: u8) -> bool {
     ch.is_ascii_alphanumeric() || ch == b'_'
-}
-
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let safe_offset = offset.min(source.len());
-    let before = &source[..safe_offset];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before
-        .rfind('\n')
-        .map(|p| safe_offset - p - 1)
-        .unwrap_or(safe_offset)
-        + 1;
-    (line, col)
 }

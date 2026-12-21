@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Expr, Query, Select, SelectItem, SetExpr, Statement, TableFactor, With};
 
 pub struct SelectStar;
@@ -78,7 +78,7 @@ fn check_select(
         let (line, col) = match off {
             Some(o) => {
                 *search_from = o + 6;
-                offset_to_line_col(src, o)
+                line_col(src, o)
             }
             None => (1, 1),
         };
@@ -180,11 +180,4 @@ fn find_keyword_from(src: &str, keyword: &str, from: usize) -> Option<usize> {
 
 fn is_word_char(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_'
-}
-
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset.min(source.len())];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{BinaryOperator, Expr, Query, Select, SetExpr, Statement, TableFactor};
 use crate::capitalisation::is_word_char;
 
@@ -77,7 +77,7 @@ fn collect_cross_table_eq(expr: &Expr, ctx: &FileContext, count: &mut usize, dia
                             let occ = *count;
                             *count += 1;
                             if let Some(offset) = find_nth_word(&ctx.source, ctx.skip_map(), &l_parts[0].value, occ) {
-                                let (line, col) = offset_to_line_col(&ctx.source, offset);
+                                let (line, col) = line_col(&ctx.source, offset);
                                 diags.push(Diagnostic {
                                     rule: "Convention/JoinConditionStyle",
                                     message: "Join condition found in WHERE clause; move it to the ON clause".to_string(),
@@ -134,11 +134,4 @@ fn find_nth_word(source: &str, skip: &SkipMap, word: &str, nth: usize) -> Option
         i += 1;
     }
     None
-}
-
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset.min(source.len())];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

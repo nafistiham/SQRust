@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 use crate::capitalisation::is_word_char;
 
 pub struct ExplicitAlias;
@@ -128,7 +128,7 @@ impl Rule for ExplicitAlias {
                     }
 
                     // It's an implicit alias — flag it
-                    let (line, col) = offset_to_line_col(source, as_start);
+                    let (line, col) = line_col(source, as_start);
                     diags.push(Diagnostic {
                         rule: self.name(),
                         message: format!(
@@ -148,11 +148,4 @@ impl Rule for ExplicitAlias {
 
         diags
     }
-}
-
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset.min(source.len())];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

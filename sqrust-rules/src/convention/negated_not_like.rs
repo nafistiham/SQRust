@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{
     Expr, Query, Select, SelectItem, SetExpr, Statement, TableFactor, UnaryOperator,
 };
@@ -220,7 +220,7 @@ fn find_not_keyword_position(source: &str, nth: usize) -> (usize, usize) {
             let after_ok = i + 3 >= len || !is_word_char_byte(bytes[i + 3]);
             if after_ok {
                 if count == nth {
-                    return offset_to_line_col(source, i);
+                    return line_col(source, i);
                 }
                 count += 1;
                 i += 3;
@@ -236,11 +236,4 @@ fn find_not_keyword_position(source: &str, nth: usize) -> (usize, usize) {
 #[inline]
 fn is_word_char_byte(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_'
-}
-
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset.min(source.len())];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

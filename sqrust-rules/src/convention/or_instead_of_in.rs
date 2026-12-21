@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Expr, Query, Select, SetExpr, Statement, With};
 use std::collections::HashMap;
 
@@ -97,7 +97,7 @@ fn check_expr_for_or_chains(expr: &Expr, src: &str, rule: &'static str, diags: &
         for (col, offsets) in &counts {
             if offsets.len() >= MIN_OR_COUNT_FOR_IN {
                 let off = offsets[0];
-                let (line, col_pos) = offset_to_line_col(src, off);
+                let (line, col_pos) = line_col(src, off);
                 diags.push(Diagnostic {
                     rule,
                     message: format!(
@@ -187,11 +187,4 @@ fn find_word_in_source(src: &str, word: &str, start: usize) -> Option<usize> {
 
 fn is_word_char_plain(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_' || b == b'.'
-}
-
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset.min(source.len())];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

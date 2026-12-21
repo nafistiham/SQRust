@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct NoMoneyType;
 
@@ -13,13 +13,6 @@ impl Rule for NoMoneyType {
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
         find_violations(&ctx.source, ctx.skip_map(), self.name())
     }
-}
-
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }
 
 #[inline]
@@ -73,7 +66,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
             let after_ok = after_pos >= len || !is_word_char(bytes[after_pos]);
 
             if before_ok && after_ok {
-                let (line, col) = offset_to_line_col(source, i);
+                let (line, col) = line_col(source, i);
                 diags.push(Diagnostic {
                     rule: rule_name,
                     message: kw.message.to_string(),

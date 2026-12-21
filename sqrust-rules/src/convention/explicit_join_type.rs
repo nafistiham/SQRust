@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
 use crate::capitalisation::is_word_char;
 
 pub struct ExplicitJoinType;
@@ -58,7 +58,7 @@ impl Rule for ExplicitJoinType {
                     };
 
                     if !is_qualified {
-                        let (line, col) = offset_to_line_col(source, word_start);
+                        let (line, col) = line_col(source, word_start);
                         diags.push(Diagnostic {
                             rule: self.name(),
                             message: "Bare JOIN defaults to INNER JOIN — use INNER JOIN explicitly for clarity".to_string(),
@@ -116,11 +116,4 @@ fn preceding_word<'a>(bytes: &'a [u8], pos: usize, skip: &SkipMap) -> Option<&'a
     let word_start = j;
 
     Some(&bytes[word_start..word_end])
-}
-
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset.min(source.len())];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }
