@@ -1,6 +1,6 @@
 use sqrust_core::{Diagnostic, FileContext, Rule};
 
-use super::{is_word_char, SkipMap};
+use super::is_word_char;
 
 /// All SQL reserved keywords that must be written in UPPERCASE.
 /// Stored as uppercase for comparison purposes.
@@ -24,7 +24,7 @@ impl Rule for Keywords {
         let source = &ctx.source;
         let bytes = source.as_bytes();
         let len = bytes.len();
-        let skip_map = SkipMap::build(source);
+        let skip_map = ctx.skip_map();
 
         let mut diags = Vec::new();
 

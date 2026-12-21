@@ -1,6 +1,6 @@
 use sqrust_core::{Diagnostic, FileContext, Rule};
 
-use super::{is_word_char, SkipMap};
+use super::is_word_char;
 
 /// SQL boolean/null literals that must be written in UPPERCASE (SQLFluff CP04).
 ///
@@ -21,7 +21,7 @@ impl Rule for Literals {
         let source = &ctx.source;
         let bytes = source.as_bytes();
         let len = bytes.len();
-        let skip_map = SkipMap::build(source);
+        let skip_map = ctx.skip_map();
 
         let mut diags = Vec::new();
         let mut i = 0;
@@ -93,7 +93,7 @@ impl Rule for Literals {
         let source = &ctx.source;
         let bytes = source.as_bytes();
         let len = bytes.len();
-        let skip_map = SkipMap::build(source);
+        let skip_map = ctx.skip_map();
 
         let mut result = String::with_capacity(source.len());
         let mut changed = false;

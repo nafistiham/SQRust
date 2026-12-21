@@ -1,6 +1,6 @@
 use sqrust_core::{Diagnostic, FileContext, Rule};
 
-use super::{is_word_char, SkipMap};
+use super::is_word_char;
 
 /// SQL built-in function names that must be written in UPPERCASE when used
 /// as function calls (i.e. immediately followed by `(`).
@@ -69,7 +69,7 @@ impl Rule for Functions {
         let source = &ctx.source;
         let bytes = source.as_bytes();
         let len = bytes.len();
-        let skip_map = SkipMap::build(source);
+        let skip_map = ctx.skip_map();
 
         let mut diags = Vec::new();
 
