@@ -64,6 +64,10 @@ export function activate(context: vscode.ExtensionContext): void {
       const editor = vscode.window.activeTextEditor;
       if (editor && isSql(editor.document)) {
         lintDocument(editor.document);
+      } else {
+        vscode.window.showInformationMessage(
+          "SQRust: Open a saved .sql file to check it."
+        );
       }
     })
   );
@@ -74,13 +78,23 @@ export function activate(context: vscode.ExtensionContext): void {
     })
   );
 
-  // Lint all currently-open SQL files on activation.
-  if (isEnabled()) {
-    vscode.workspace.textDocuments.forEach((doc) => {
-      if (isSql(doc)) {
-        scheduleLint(doc);
+  // Old results may be wrong for the new settings, so start over.
+  context.subscriptions.push(
+    vscode.workspace.onDidChangeConfiguration((event) => {
+      if (event.affectsConfiguration("sqrust")) {
+        shownFailures.clear();
+        diagnosticCollection.clear();
+        lintOpenDocuments();
       }
-    });
+    })
+  );
+
+  lintOpenDocuments();
+}
+
+function lintOpenDocuments(): void {
+  if (isEnabled()) {
+    vscode.workspace.textDocuments.filter(isSql).forEach(scheduleLint);
   }
 }
 
@@ -353,8 +367,11 @@ export function buildArgs(targetPath: string): string[] {
 // ─── Utility ─────────────────────────────────────────────────────────────────
 
 export function isSql(doc: vscode.TextDocument): boolean {
+  // sqrust reads the file itself, so there has to be one. An unsaved document
+  // or the old side of a Git diff has none.
   return (
-    doc.languageId === "sql" || doc.uri.fsPath.toLowerCase().endsWith(".sql")
+    doc.uri.scheme === "file" &&
+    (doc.languageId === "sql" || doc.uri.fsPath.toLowerCase().endsWith(".sql"))
   );
 }
 
