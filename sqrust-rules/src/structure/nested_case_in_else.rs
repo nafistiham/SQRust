@@ -1,7 +1,7 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{Expr, Query, Select, SelectItem, SetExpr, Statement, TableFactor};
 
-use crate::capitalisation::{is_word_char, SkipMap};
+use crate::capitalisation::is_word_char;
 
 pub struct NestedCaseInElse;
 
@@ -153,7 +153,7 @@ fn walk_expr(
                     // nested CASE) and emit a diagnostic at it.
                     let nth = *else_count;
                     let offset =
-                        find_nth_keyword(&ctx.source, "ELSE", nth).unwrap_or(0);
+                        find_nth_keyword(&ctx.source, ctx.skip_map(), "ELSE", nth).unwrap_or(0);
                     let (line, col) = offset_to_line_col(&ctx.source, offset);
                     diags.push(Diagnostic {
                         rule: "Structure/NestedCaseInElse",
@@ -221,12 +221,11 @@ fn walk_expr(
 /// Find the `nth` (0-indexed) whole-word, case-insensitive occurrence of
 /// `keyword` in `source`, skipping inside strings/comments.
 /// Returns `Some(byte_offset)` or `None`.
-fn find_nth_keyword(source: &str, keyword: &str, nth: usize) -> Option<usize> {
+fn find_nth_keyword(source: &str, skip: &SkipMap, keyword: &str, nth: usize) -> Option<usize> {
     let bytes = source.as_bytes();
     let kw: Vec<u8> = keyword.bytes().map(|b| b.to_ascii_uppercase()).collect();
     let kw_len = kw.len();
     let src_len = bytes.len();
-    let skip = SkipMap::build(source);
 
     let mut count = 0usize;
     let mut i = 0usize;

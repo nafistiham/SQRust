@@ -1,6 +1,6 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 
-use crate::capitalisation::{is_word_char, SkipMap};
+use crate::capitalisation::is_word_char;
 
 pub struct SubqueryInJoinCondition;
 
@@ -14,7 +14,7 @@ impl Rule for SubqueryInJoinCondition {
             return Vec::new();
         }
 
-        find_subqueries_in_join_on(&ctx.source, self.name())
+        find_subqueries_in_join_on(&ctx.source, ctx.skip_map(), self.name())
     }
 }
 
@@ -29,10 +29,9 @@ impl Rule for SubqueryInJoinCondition {
 /// 3. After ON, skip whitespace; if `(SELECT` follows, emit a diagnostic
 ///
 /// We re-scan the whole source to find all JOIN...ON...subquery patterns.
-fn find_subqueries_in_join_on(source: &str, rule: &'static str) -> Vec<Diagnostic> {
+fn find_subqueries_in_join_on(source: &str, skip_map: &SkipMap, rule: &'static str) -> Vec<Diagnostic> {
     let bytes = source.as_bytes();
     let len = bytes.len();
-    let skip_map = SkipMap::build(source);
 
     let mut diags = Vec::new();
 
@@ -57,10 +56,10 @@ fn find_subqueries_in_join_on(source: &str, rule: &'static str) -> Vec<Diagnosti
     ];
 
     // Collect byte offsets of all JOIN keyword positions.
-    let join_offsets = collect_keyword_offsets(bytes, len, &skip_map, b"JOIN");
+    let join_offsets = collect_keyword_offsets(bytes, len, skip_map, b"JOIN");
 
     // Collect byte offsets of all ON keyword positions.
-    let on_offsets = collect_keyword_offsets(bytes, len, &skip_map, b"ON");
+    let on_offsets = collect_keyword_offsets(bytes, len, skip_map, b"ON");
 
     // For each ON, check if there is a JOIN somewhere before it (within the
     // statement). Then check if (SELECT follows the ON.

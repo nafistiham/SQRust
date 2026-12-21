@@ -1,7 +1,7 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{GroupByExpr, Query, Select, SetExpr, Statement, TableFactor};
 
-use crate::capitalisation::{is_word_char, SkipMap};
+use crate::capitalisation::is_word_char;
 
 pub struct DistinctGroupBy;
 
@@ -15,7 +15,7 @@ impl Rule for DistinctGroupBy {
             return Vec::new();
         }
 
-        let distinct_offsets = collect_distinct_offsets(&ctx.source);
+        let distinct_offsets = collect_distinct_offsets(&ctx.source, ctx.skip_map());
         let mut diags = Vec::new();
         let mut distinct_index: usize = 0;
 
@@ -133,10 +133,9 @@ fn recurse_table_factor(
 
 /// Collect byte offsets of every `DISTINCT` keyword (case-insensitive,
 /// word-boundary, outside strings/comments) in source order.
-fn collect_distinct_offsets(source: &str) -> Vec<usize> {
+fn collect_distinct_offsets(source: &str, skip_map: &SkipMap) -> Vec<usize> {
     let bytes = source.as_bytes();
     let len = bytes.len();
-    let skip_map = SkipMap::build(source);
     let kw = b"DISTINCT";
     let kw_len = kw.len();
     let mut offsets = Vec::new();

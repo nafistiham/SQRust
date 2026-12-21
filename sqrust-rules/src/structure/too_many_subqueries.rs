@@ -1,9 +1,9 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{
     Expr, Query, Select, SelectItem, SetExpr, Statement, TableFactor,
 };
 
-use crate::capitalisation::{is_word_char, SkipMap};
+use crate::capitalisation::is_word_char;
 
 pub struct TooManySubqueries {
     /// Maximum number of subqueries allowed in a single SQL statement.
@@ -34,7 +34,7 @@ impl Rule for TooManySubqueries {
             if let Statement::Query(query) = stmt {
                 let n = count_subqueries_in_query(query);
                 if n > self.max_subqueries {
-                    let (line, col) = find_nth_select_pos(&ctx.source, 1);
+                    let (line, col) = find_nth_select_pos(&ctx.source, ctx.skip_map(), 1);
                     diags.push(Diagnostic {
                         rule: "Structure/TooManySubqueries",
                         message: format!(
@@ -180,10 +180,9 @@ fn count_subqueries_in_expr(expr: &Expr) -> usize {
 /// Find the `nth` (0-indexed) occurrence of a keyword (case-insensitive,
 /// word-boundary, outside strings/comments) in `source`. Returns a 1-indexed
 /// (line, col) pair. Falls back to (1, 1) if not found.
-fn find_nth_keyword_pos(source: &str, keyword: &str, nth: usize) -> (usize, usize) {
+fn find_nth_keyword_pos(source: &str, skip_map: &SkipMap, keyword: &str, nth: usize) -> (usize, usize) {
     let bytes = source.as_bytes();
     let len = bytes.len();
-    let skip_map = SkipMap::build(source);
     let kw_upper: Vec<u8> = keyword.bytes().map(|b| b.to_ascii_uppercase()).collect();
     let kw_len = kw_upper.len();
 
@@ -230,8 +229,8 @@ fn find_nth_keyword_pos(source: &str, keyword: &str, nth: usize) -> (usize, usiz
 
 /// Find the position of the `nth` (0-indexed) SELECT keyword.
 /// The outer query is SELECT #0; the first subquery is SELECT #1.
-fn find_nth_select_pos(source: &str, nth: usize) -> (usize, usize) {
-    find_nth_keyword_pos(source, "SELECT", nth)
+fn find_nth_select_pos(source: &str, skip: &SkipMap, nth: usize) -> (usize, usize) {
+    find_nth_keyword_pos(source, skip, "SELECT", nth)
 }
 
 /// Converts a byte offset in `source` to a 1-indexed (line, col) pair.

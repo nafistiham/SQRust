@@ -1,7 +1,7 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{Expr, Query, Select, SelectItem, SetExpr, Statement, TableFactor};
 
-use crate::capitalisation::{is_word_char, SkipMap};
+use crate::capitalisation::is_word_char;
 
 pub struct MaxSelectColumns {
     /// Maximum number of non-wildcard columns allowed in a single SELECT list.
@@ -24,7 +24,7 @@ impl Rule for MaxSelectColumns {
             return Vec::new();
         }
 
-        let select_offsets = collect_select_offsets(&ctx.source);
+        let select_offsets = collect_select_offsets(&ctx.source, ctx.skip_map());
 
         let mut diags = Vec::new();
         let mut select_index: usize = 0;
@@ -185,10 +185,9 @@ fn recurse_expr(
 
 /// Collect byte offsets of every `SELECT` keyword (case-insensitive,
 /// word-boundary, outside strings/comments) in source order.
-fn collect_select_offsets(source: &str) -> Vec<usize> {
+fn collect_select_offsets(source: &str, skip_map: &SkipMap) -> Vec<usize> {
     let bytes = source.as_bytes();
     let len = bytes.len();
-    let skip_map = SkipMap::build(source);
     let kw = b"SELECT";
     let kw_len = kw.len();
     let mut offsets = Vec::new();

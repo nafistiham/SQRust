@@ -1,7 +1,7 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{Expr, Offset, Query, Select, SetExpr, Statement, TableFactor, Value};
 
-use crate::capitalisation::{is_word_char, SkipMap};
+use crate::capitalisation::is_word_char;
 
 /// Threshold above which an OFFSET is considered large (exclusive).
 const LARGE_OFFSET_THRESHOLD: i64 = 1000;
@@ -51,7 +51,7 @@ fn check_query(
         if let Some(n) = extract_large_offset(offset) {
             let occurrence = *offset_counter;
             *offset_counter += 1;
-            let (line, col) = find_nth_keyword_pos(&ctx.source, "OFFSET", occurrence);
+            let (line, col) = find_nth_keyword_pos(&ctx.source, ctx.skip_map(), "OFFSET", occurrence);
             diags.push(Diagnostic {
                 rule: "Structure/LargeOffset",
                 message: format!(
@@ -130,10 +130,9 @@ fn extract_large_offset(offset: &Offset) -> Option<i64> {
 /// Finds the `nth` (0-indexed) occurrence of `keyword` (case-insensitive,
 /// word-boundary) in `source`. Returns a 1-indexed (line, col) pair.
 /// Falls back to (1, 1) if not found.
-fn find_nth_keyword_pos(source: &str, keyword: &str, nth: usize) -> (usize, usize) {
+fn find_nth_keyword_pos(source: &str, skip_map: &SkipMap, keyword: &str, nth: usize) -> (usize, usize) {
     let bytes = source.as_bytes();
     let len = bytes.len();
-    let skip_map = SkipMap::build(source);
     let kw_upper: Vec<u8> = keyword.bytes().map(|b| b.to_ascii_uppercase()).collect();
     let kw_len = kw_upper.len();
 

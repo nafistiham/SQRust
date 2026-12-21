@@ -1,10 +1,10 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{
     Expr, Function, FunctionArg, FunctionArgExpr, FunctionArguments, Query, Select, SelectItem,
     SetExpr, Statement, TableFactor,
 };
 
-use crate::capitalisation::{is_word_char, SkipMap};
+use crate::capitalisation::is_word_char;
 
 pub struct NestedAggregate;
 
@@ -136,7 +136,7 @@ fn walk_expr(
                     let occ = counters.entry(name_upper.clone()).or_insert(0);
                     let occurrence = *occ;
                     *occ += 1;
-                    let offset = find_nth_occurrence(&ctx.source, &name_upper, occurrence);
+                    let offset = find_nth_occurrence(&ctx.source, ctx.skip_map(), &name_upper, occurrence);
                     let (line, col) = offset_to_line_col(&ctx.source, offset);
                     diags.push(Diagnostic {
                         rule: "Structure/NestedAggregate",
@@ -280,9 +280,8 @@ fn contains_aggregate(expr: &Expr) -> bool {
 /// Finds the byte offset of the `nth` (0-indexed) whole-word,
 /// case-insensitive occurrence of `name` (already uppercased) in `source`,
 /// skipping positions inside strings/comments. Returns 0 if not found.
-fn find_nth_occurrence(source: &str, name: &str, nth: usize) -> usize {
+fn find_nth_occurrence(source: &str, skip_map: &SkipMap, name: &str, nth: usize) -> usize {
     let bytes = source.as_bytes();
-    let skip_map = SkipMap::build(source);
     let name_bytes: Vec<u8> = name.bytes().map(|b| b.to_ascii_uppercase()).collect();
     let name_len = name_bytes.len();
     let src_len = bytes.len();

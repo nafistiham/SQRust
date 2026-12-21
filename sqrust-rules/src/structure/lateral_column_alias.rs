@@ -1,11 +1,11 @@
 use std::collections::HashSet;
 
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{
     Expr, GroupByExpr, Ident, Query, Select, SelectItem, SetExpr, Statement, TableFactor,
 };
 
-use crate::capitalisation::{is_word_char, SkipMap};
+use crate::capitalisation::is_word_char;
 
 pub struct LateralColumnAlias;
 
@@ -237,7 +237,7 @@ fn check_ident(
         return;
     }
 
-    let offset = find_identifier_offset(&ctx.source, &ident.value);
+    let offset = find_identifier_offset(&ctx.source, ctx.skip_map(), &ident.value);
     let (line, col) = offset_to_line_col(&ctx.source, offset);
 
     diags.push(Diagnostic {
@@ -256,9 +256,8 @@ fn check_ident(
 /// Finds the byte offset of the first whole-word, case-insensitive occurrence
 /// of `name` in `source`, skipping positions inside strings/comments.
 /// Returns 0 if not found.
-fn find_identifier_offset(source: &str, name: &str) -> usize {
+fn find_identifier_offset(source: &str, skip_map: &SkipMap, name: &str) -> usize {
     let bytes = source.as_bytes();
-    let skip_map = SkipMap::build(source);
     let name_bytes: Vec<u8> = name.bytes().map(|b| b.to_ascii_lowercase()).collect();
     let name_len = name_bytes.len();
     let src_len = bytes.len();

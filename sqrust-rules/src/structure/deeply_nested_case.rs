@@ -1,6 +1,6 @@
 use sqrust_core::{Diagnostic, FileContext, Rule};
 
-use crate::capitalisation::{is_word_char, SkipMap};
+use crate::capitalisation::is_word_char;
 
 pub struct DeeplyNestedCase {
     pub max_depth: usize,
@@ -27,7 +27,7 @@ impl Rule for DeeplyNestedCase {
             return Vec::new();
         }
 
-        let skip = SkipMap::build(source);
+        let skip = ctx.skip_map();
         let bytes = source.as_bytes();
         let len = bytes.len();
 

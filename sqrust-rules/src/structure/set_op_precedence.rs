@@ -1,6 +1,6 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 
-use crate::capitalisation::{is_word_char, SkipMap};
+use crate::capitalisation::is_word_char;
 
 pub struct SetOpPrecedence;
 
@@ -15,7 +15,7 @@ impl Rule for SetOpPrecedence {
         }
 
         let source = &ctx.source;
-        let diags = check_source(self.name(), source);
+        let diags = check_source(self.name(), ctx.skip_map(), source);
         diags
     }
 }
@@ -24,10 +24,9 @@ impl Rule for SetOpPrecedence {
 /// syntactic level. A new "level" begins each time we enter a parenthesised
 /// group (depth increase). We flag only when the mix occurs within the same
 /// parenthesis depth.
-fn check_source(rule: &'static str, source: &str) -> Vec<Diagnostic> {
+fn check_source(rule: &'static str, skip_map: &SkipMap, source: &str) -> Vec<Diagnostic> {
     let bytes = source.as_bytes();
     let len = bytes.len();
-    let skip_map = SkipMap::build(source);
 
     // We collect (depth, op_kind, byte_offset) for every set-op keyword we find.
     // op_kind: 0 = UNION/EXCEPT, 1 = INTERSECT

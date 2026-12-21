@@ -1,7 +1,7 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{Expr, Query, Select, SelectItem, SetExpr, Statement, TableFactor, Value};
 
-use crate::capitalisation::{is_word_char, SkipMap};
+use crate::capitalisation::is_word_char;
 
 pub struct ZeroLimitClause;
 
@@ -51,7 +51,7 @@ fn check_query(
         if is_zero_literal(limit_expr) {
             let occurrence = *limit_counter;
             *limit_counter += 1;
-            let (line, col) = find_nth_keyword_pos(&ctx.source, "LIMIT", occurrence);
+            let (line, col) = find_nth_keyword_pos(&ctx.source, ctx.skip_map(), "LIMIT", occurrence);
             diags.push(Diagnostic {
                 rule: "Structure/ZeroLimitClause",
                 message: "LIMIT 0 always returns an empty result set".to_string(),
@@ -157,10 +157,9 @@ fn is_zero_literal(expr: &Expr) -> bool {
 /// Finds the `nth` (0-indexed) occurrence of `keyword` (case-insensitive,
 /// word-boundary, outside strings/comments) in `source`. Returns a 1-indexed
 /// (line, col) pair. Falls back to (1, 1) if not found.
-fn find_nth_keyword_pos(source: &str, keyword: &str, nth: usize) -> (usize, usize) {
+fn find_nth_keyword_pos(source: &str, skip_map: &SkipMap, keyword: &str, nth: usize) -> (usize, usize) {
     let bytes = source.as_bytes();
     let len = bytes.len();
-    let skip_map = SkipMap::build(source);
     let kw_upper: Vec<u8> = keyword.bytes().map(|b| b.to_ascii_uppercase()).collect();
     let kw_len = kw_upper.len();
 

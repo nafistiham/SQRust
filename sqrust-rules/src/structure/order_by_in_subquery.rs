@@ -1,7 +1,7 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{Expr, Query, Select, SelectItem, SetExpr, Statement, TableFactor};
 
-use crate::capitalisation::{is_word_char, SkipMap};
+use crate::capitalisation::is_word_char;
 
 pub struct OrderByInSubquery;
 
@@ -54,7 +54,7 @@ fn check_inner_query(query: &Query, ctx: &FileContext, diags: &mut Vec<Diagnosti
     // Flag if ORDER BY present and no LIMIT and no OFFSET.
     if let Some(order_by) = &query.order_by {
         if !order_by.exprs.is_empty() && query.limit.is_none() && query.offset.is_none() {
-            let (line, col) = find_keyword_pos(&ctx.source, "ORDER BY");
+            let (line, col) = find_keyword_pos(&ctx.source, ctx.skip_map(), "ORDER BY");
             diags.push(Diagnostic {
                 rule: "Structure/OrderByInSubquery",
                 message: "ORDER BY in subquery without LIMIT has no effect on the final result"
@@ -138,10 +138,9 @@ fn check_expr(expr: &Expr, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
 /// strings and comments.
 ///
 /// Returns a 1-indexed (line, col) pair. Falls back to (1, 1) if not found.
-fn find_keyword_pos(source: &str, keyword: &str) -> (usize, usize) {
+fn find_keyword_pos(source: &str, skip_map: &SkipMap, keyword: &str) -> (usize, usize) {
     let bytes = source.as_bytes();
     let len = bytes.len();
-    let skip_map = SkipMap::build(source);
     let kw_upper: Vec<u8> = keyword.bytes().map(|b| b.to_ascii_uppercase()).collect();
     let kw_len = kw_upper.len();
 

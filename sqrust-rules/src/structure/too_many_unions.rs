@@ -1,7 +1,7 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{Query, SetExpr, Statement};
 
-use crate::capitalisation::{is_word_char, SkipMap};
+use crate::capitalisation::is_word_char;
 
 pub struct TooManyUnions {
     /// Maximum number of UNION/INTERSECT/EXCEPT set operations allowed in a
@@ -55,7 +55,7 @@ fn check_query(
     let n = count_set_ops(&query.body);
     if n > max {
         // Find the first set operation keyword in source.
-        let (line, col) = find_first_set_op_pos(&ctx.source);
+        let (line, col) = find_first_set_op_pos(&ctx.source, ctx.skip_map());
         diags.push(Diagnostic {
             rule: "Structure/TooManyUnions",
             message: format!(
@@ -87,13 +87,13 @@ fn count_set_ops(body: &SetExpr) -> usize {
 
 /// Find the position of the first set operation keyword (UNION, INTERSECT, or
 /// EXCEPT) in `source`. Returns 1-indexed (line, col). Falls back to (1, 1).
-fn find_first_set_op_pos(source: &str) -> (usize, usize) {
+fn find_first_set_op_pos(source: &str, skip: &SkipMap) -> (usize, usize) {
     let keywords = ["UNION", "INTERSECT", "EXCEPT"];
 
     let mut best: Option<usize> = None;
 
     for kw in &keywords {
-        if let Some(offset) = find_keyword_offset(source, kw) {
+        if let Some(offset) = find_keyword_offset(source, skip, kw) {
             best = Some(match best {
                 None => offset,
                 Some(prev) => prev.min(offset),
@@ -109,10 +109,9 @@ fn find_first_set_op_pos(source: &str) -> (usize, usize) {
 
 /// Find the byte offset of the first occurrence of `keyword` as a whole word
 /// (case-insensitive, outside strings/comments). Returns None if not found.
-fn find_keyword_offset(source: &str, keyword: &str) -> Option<usize> {
+fn find_keyword_offset(source: &str, skip_map: &SkipMap, keyword: &str) -> Option<usize> {
     let bytes = source.as_bytes();
     let len = bytes.len();
-    let skip_map = SkipMap::build(source);
     let kw_upper: Vec<u8> = keyword.bytes().map(|b| b.to_ascii_uppercase()).collect();
     let kw_len = kw_upper.len();
 

@@ -1,10 +1,10 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{
     BinaryOperator, Expr, JoinConstraint, JoinOperator, Query, Select, SetExpr, Statement,
     TableFactor,
 };
 
-use crate::capitalisation::{is_word_char, SkipMap};
+use crate::capitalisation::is_word_char;
 
 pub struct MaxJoinOnConditions {
     /// Maximum number of conditions allowed in a single JOIN ON clause.
@@ -111,7 +111,7 @@ fn check_select(
                 let ops = count_and_or_ops(on_expr);
                 let total = ops + 1;
                 if total > max {
-                    let (line, col) = find_keyword_pos(&ctx.source, "ON", on_occurrence);
+                    let (line, col) = find_keyword_pos(&ctx.source, ctx.skip_map(), "ON", on_occurrence);
                     diags.push(Diagnostic {
                         rule: "Structure/MaxJoinOnConditions",
                         message: format!(
@@ -163,10 +163,9 @@ fn count_and_or_ops(expr: &Expr) -> usize {
 /// Find the `nth` (0-indexed) occurrence of a keyword (case-insensitive,
 /// word-boundary, outside strings/comments) in `source`. Returns a
 /// 1-indexed (line, col) pair. Falls back to (1, 1) if not found.
-fn find_keyword_pos(source: &str, keyword: &str, nth: usize) -> (usize, usize) {
+fn find_keyword_pos(source: &str, skip_map: &SkipMap, keyword: &str, nth: usize) -> (usize, usize) {
     let bytes = source.as_bytes();
     let len = bytes.len();
-    let skip_map = SkipMap::build(source);
     let kw_upper: Vec<u8> = keyword.bytes().map(|b| b.to_ascii_uppercase()).collect();
     let kw_len = kw_upper.len();
 

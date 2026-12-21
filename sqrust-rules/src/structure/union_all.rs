@@ -1,6 +1,6 @@
 use sqrust_core::{Diagnostic, FileContext, Rule};
 
-use crate::capitalisation::{is_word_char, SkipMap};
+use crate::capitalisation::is_word_char;
 
 pub struct UnionAll;
 
@@ -13,7 +13,7 @@ impl Rule for UnionAll {
         let source = &ctx.source;
         let bytes = source.as_bytes();
         let len = bytes.len();
-        let skip_map = SkipMap::build(source);
+        let skip_map = ctx.skip_map();
 
         let mut diags = Vec::new();
         let mut i = 0;

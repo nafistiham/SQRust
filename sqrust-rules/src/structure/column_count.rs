@@ -1,7 +1,7 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{Expr, Query, Select, SelectItem, SetExpr, Statement, TableFactor};
 
-use crate::capitalisation::{is_word_char, SkipMap};
+use crate::capitalisation::is_word_char;
 
 pub struct ColumnCount {
     /// Maximum number of columns allowed in a single SELECT list.
@@ -26,7 +26,7 @@ impl Rule for ColumnCount {
 
         // Collect all SELECT keyword offsets in source order so we can assign
         // accurate line/col to each violating SELECT.
-        let select_offsets = collect_select_offsets(&ctx.source);
+        let select_offsets = collect_select_offsets(&ctx.source, ctx.skip_map());
 
         let mut diags = Vec::new();
         // `select_index` tracks how many SELECT keywords we have consumed so
@@ -187,10 +187,9 @@ fn recurse_expr(
 
 /// Collect byte offsets of every `SELECT` keyword (case-insensitive,
 /// word-boundary, outside strings/comments) in source order.
-fn collect_select_offsets(source: &str) -> Vec<usize> {
+fn collect_select_offsets(source: &str, skip_map: &SkipMap) -> Vec<usize> {
     let bytes = source.as_bytes();
     let len = bytes.len();
-    let skip_map = SkipMap::build(source);
     let kw = b"SELECT";
     let kw_len = kw.len();
     let mut offsets = Vec::new();

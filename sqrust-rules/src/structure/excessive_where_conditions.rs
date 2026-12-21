@@ -1,7 +1,7 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{BinaryOperator, Expr, Query, Select, SetExpr, Statement, TableFactor};
 
-use crate::capitalisation::{is_word_char, SkipMap};
+use crate::capitalisation::is_word_char;
 
 pub struct ExcessiveWhereConditions {
     /// Maximum number of AND/OR operators allowed in a WHERE or HAVING clause.
@@ -86,7 +86,7 @@ fn check_select(
     if let Some(selection) = &sel.selection {
         let n = count_conditions(selection);
         if n > max {
-            let (line, col) = find_keyword_pos(&ctx.source, "WHERE");
+            let (line, col) = find_keyword_pos(&ctx.source, ctx.skip_map(), "WHERE");
             diags.push(Diagnostic {
                 rule: "Structure/ExcessiveWhereConditions",
                 message: format!(
@@ -104,7 +104,7 @@ fn check_select(
     if let Some(having) = &sel.having {
         let n = count_conditions(having);
         if n > max {
-            let (line, col) = find_keyword_pos(&ctx.source, "HAVING");
+            let (line, col) = find_keyword_pos(&ctx.source, ctx.skip_map(), "HAVING");
             diags.push(Diagnostic {
                 rule: "Structure/ExcessiveWhereConditions",
                 message: format!(
@@ -162,10 +162,9 @@ fn count_conditions(expr: &Expr) -> usize {
 /// Find the first occurrence of a keyword (case-insensitive, word-boundary,
 /// outside strings/comments) in `source`. Returns a 1-indexed (line, col)
 /// pair. Falls back to (1, 1) if not found.
-fn find_keyword_pos(source: &str, keyword: &str) -> (usize, usize) {
+fn find_keyword_pos(source: &str, skip_map: &SkipMap, keyword: &str) -> (usize, usize) {
     let bytes = source.as_bytes();
     let len = bytes.len();
-    let skip_map = SkipMap::build(source);
     let kw_upper: Vec<u8> = keyword.bytes().map(|b| b.to_ascii_uppercase()).collect();
     let kw_len = kw_upper.len();
 

@@ -1,6 +1,6 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 
-use crate::capitalisation::{is_word_char, SkipMap};
+use crate::capitalisation::is_word_char;
 
 /// Threshold: flag when the total number of set operators (UNION, UNION ALL,
 /// INTERSECT, EXCEPT) in a file reaches or exceeds this value.
@@ -18,7 +18,7 @@ impl Rule for ExcessiveUnionChain {
             return Vec::new();
         }
 
-        let (count, first_pos) = count_set_operators(&ctx.source);
+        let (count, first_pos) = count_set_operators(&ctx.source, ctx.skip_map());
 
         if count >= THRESHOLD {
             let (line, col) = match first_pos {
@@ -50,10 +50,9 @@ impl Rule for ExcessiveUnionChain {
 ///
 /// Note: `UNION ALL` is counted as one set operator because the `UNION` keyword
 /// already represents the operation; `ALL` is just a modifier.
-fn count_set_operators(source: &str) -> (usize, Option<usize>) {
+fn count_set_operators(source: &str, skip_map: &SkipMap) -> (usize, Option<usize>) {
     let bytes = source.as_bytes();
     let len = bytes.len();
-    let skip_map = SkipMap::build(source);
 
     // Keywords to count — ordered from longest to shortest so that `UNION ALL`
     // is not double-counted (we consume the full token each time).

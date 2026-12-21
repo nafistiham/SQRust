@@ -1,6 +1,6 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{Query, SelectItem, SetExpr, Statement, With};
-use crate::capitalisation::{is_word_char, SkipMap};
+use crate::capitalisation::is_word_char;
 
 pub struct WildcardInUnion;
 
@@ -16,7 +16,7 @@ impl Rule for WildcardInUnion {
         let mut diags = Vec::new();
         for stmt in &ctx.statements {
             if let Statement::Query(q) = stmt {
-                check_query(q, &ctx.source, self.name(), &mut diags, false, 0);
+                check_query(q, ctx.skip_map(), &ctx.source, self.name(), &mut diags, false, 0);
             }
         }
         diags
@@ -26,7 +26,7 @@ impl Rule for WildcardInUnion {
 /// `in_union` is true when this SetExpr is a branch of a UNION/INTERSECT/EXCEPT.
 /// `search_from` is the byte offset from which to start searching for SELECT/* in source.
 fn check_query(
-    q: &Query,
+    q: &Query, skip: &SkipMap,
     src: &str,
     rule: &'static str,
     diags: &mut Vec<Diagnostic>,
@@ -35,14 +35,14 @@ fn check_query(
 ) {
     if let Some(With { cte_tables, .. }) = &q.with {
         for cte in cte_tables {
-            check_query(&cte.query, src, rule, diags, false, 0);
+            check_query(&cte.query, skip, src, rule, diags, false, 0);
         }
     }
-    check_set_expr(&q.body, src, rule, diags, in_union, search_from);
+    check_set_expr(&q.body, skip, src, rule, diags, in_union, search_from);
 }
 
 fn check_set_expr(
-    body: &SetExpr,
+    body: &SetExpr, skip: &SkipMap,
     src: &str,
     rule: &'static str,
     diags: &mut Vec<Diagnostic>,
@@ -60,7 +60,7 @@ fn check_set_expr(
                 });
                 if has_wildcard {
                     // Find the SELECT keyword starting from search_from, then find * after it
-                    if let Some(off) = find_star_in_select(src, search_from) {
+                    if let Some(off) = find_star_in_select(src, skip, search_from) {
                         let (line, col) = offset_to_line_col(src, off);
                         diags.push(Diagnostic {
                             rule,
@@ -77,14 +77,14 @@ fn check_set_expr(
             // Left branch starts at search_from; right branch starts after the set operator keyword.
             // We pass search_from to left and try to find a good split for right.
             let left_from = search_from;
-            check_set_expr(left, src, rule, diags, true, left_from);
+            check_set_expr(left, skip, src, rule, diags, true, left_from);
 
             // Estimate the right-branch start offset by finding the set operator keyword
             // (UNION/INTERSECT/EXCEPT) after the left branch.
-            let right_from = find_right_branch_start(src, left, search_from).unwrap_or(search_from);
-            check_set_expr(right, src, rule, diags, true, right_from);
+            let right_from = find_right_branch_start(src, skip, left, search_from).unwrap_or(search_from);
+            check_set_expr(right, skip, src, rule, diags, true, right_from);
         }
-        SetExpr::Query(q) => check_query(q, src, rule, diags, in_union, search_from),
+        SetExpr::Query(q) => check_query(q, skip, src, rule, diags, in_union, search_from),
         _ => {}
     }
 }
@@ -92,10 +92,9 @@ fn check_set_expr(
 /// Find the `*` that belongs to the SELECT starting at or after `search_from`.
 /// Strategy: find the SELECT keyword from search_from, then find the first `*`
 /// after that SELECT keyword (skipping strings/comments).
-fn find_star_in_select(src: &str, search_from: usize) -> Option<usize> {
+fn find_star_in_select(src: &str, skip: &SkipMap, search_from: usize) -> Option<usize> {
     let bytes = src.as_bytes();
     let len = bytes.len();
-    let skip = SkipMap::build(src);
 
     // Find SELECT keyword at or after search_from
     let select_kw = b"SELECT";
@@ -166,10 +165,9 @@ fn find_star_in_select(src: &str, search_from: usize) -> Option<usize> {
 
 /// Estimate the byte offset where the right branch of a set operation starts.
 /// We look for UNION/INTERSECT/EXCEPT after an approximation of where the left branch ends.
-fn find_right_branch_start(src: &str, left: &SetExpr, search_from: usize) -> Option<usize> {
+fn find_right_branch_start(src: &str, skip: &SkipMap, left: &SetExpr, search_from: usize) -> Option<usize> {
     let bytes = src.as_bytes();
     let len = bytes.len();
-    let skip = SkipMap::build(src);
 
     // Approximate the end of the left branch by counting SELECT/FROM tokens.
     // Simpler approach: find the set operator keyword (UNION/INTERSECT/EXCEPT) after search_from,

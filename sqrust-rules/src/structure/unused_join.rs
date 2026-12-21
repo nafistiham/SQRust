@@ -1,7 +1,7 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{Expr, FunctionArg, FunctionArgExpr, FunctionArguments, GroupByExpr, Query, Select, SelectItem, SetExpr, Statement, TableFactor};
 
-use crate::capitalisation::{is_word_char, SkipMap};
+use crate::capitalisation::is_word_char;
 
 pub struct UnusedJoin;
 
@@ -110,7 +110,7 @@ fn check_select(
                 if !used.contains(&ref_upper) {
                     // Not used in SELECT/WHERE/HAVING/GROUP BY/ORDER BY.
                     let source = &ctx.source;
-                    let def_pos = find_word_position(source, &ref_name).unwrap_or(0);
+                    let def_pos = find_word_position(source, ctx.skip_map(), &ref_name).unwrap_or(0);
                     let (line, col) = offset_to_line_col(source, def_pos);
                     diags.push(Diagnostic {
                         rule: "Structure/UnusedJoin",
@@ -226,12 +226,11 @@ fn table_factor_ref_name(tf: &TableFactor) -> Option<String> {
 
 // ── Source-text helpers ───────────────────────────────────────────────────────
 
-fn find_word_position(source: &str, word: &str) -> Option<usize> {
+fn find_word_position(source: &str, skip: &SkipMap, word: &str) -> Option<usize> {
     let bytes = source.as_bytes();
     let word_upper: Vec<u8> = word.bytes().map(|b| b.to_ascii_uppercase()).collect();
     let wlen = word_upper.len();
     let len = bytes.len();
-    let skip = SkipMap::build(source);
     let mut i = 0;
     while i + wlen <= len {
         if !skip.is_code(i) {

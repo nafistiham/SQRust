@@ -1,6 +1,6 @@
 use sqrust_core::{Diagnostic, FileContext, Rule};
 
-use crate::capitalisation::{is_word_char, SkipMap};
+use crate::capitalisation::is_word_char;
 
 pub struct NestedSubquery {
     /// Maximum number of subquery nesting levels allowed.
@@ -23,7 +23,7 @@ impl Rule for NestedSubquery {
         let source = &ctx.source;
         let bytes = source.as_bytes();
         let len = bytes.len();
-        let skip_map = SkipMap::build(source);
+        let skip_map = ctx.skip_map();
 
         // Count occurrences of `(` followed by optional whitespace followed by
         // the keyword SELECT (word-boundary on both sides).
