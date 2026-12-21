@@ -116,3 +116,22 @@ fn lowercase_coalesce_null_violation() {
     let diags = check("SELECT coalesce(col, null) FROM t");
     assert_eq!(diags.len(), 1);
 }
+
+#[test]
+fn null_inside_an_argument_is_not_an_argument() {
+    for sql in [
+        "SELECT COALESCE(CASE WHEN blocked THEN NULL ELSE amount END, fallback) FROM invoices;",
+        "SELECT COALESCE(a IS NULL, b) FROM t",
+        "SELECT COALESCE(NULLIF(a, NULL), b) FROM t",
+        "SELECT COALESCE(a, 'NULL') FROM t",
+    ] {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn a_nested_coalesce_is_reported_at_its_own_position() {
+    let diags = check("SELECT COALESCE(a, COALESCE(b, /* none */ NULL)) FROM t");
+    assert_eq!(diags.len(), 1);
+    assert_eq!(diags[0].col, 20);
+}
