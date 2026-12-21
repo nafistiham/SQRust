@@ -1,7 +1,7 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
-use sqlparser::ast::{Distinct, Expr, OrderBy, Query, Select, SelectItem, SetExpr, Statement,
-    TableFactor};
-use std::collections::HashSet;
+use super::diagnostics;
+use crate::tree::{Node, Tree};
+use sqlparser::ast::{Distinct, Expr, Ident, SelectItem, SetExpr};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct SelectDistinctOrderBy;
 
@@ -11,174 +11,60 @@ impl Rule for SelectDistinctOrderBy {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        if !ctx.parse_errors.is_empty() {
-            return Vec::new();
-        }
-
-        let mut diags = Vec::new();
-        for stmt in &ctx.statements {
-            if let Statement::Query(query) = stmt {
-                check_query(query, ctx, &mut diags);
+        let mut found = Vec::new();
+        Tree::new(ctx).walk(|node, at| {
+            let Node::OrderBy(item, query) = node else {
+                return;
+            };
+            let SetExpr::Select(select) = query.body.as_ref() else {
+                return;
+            };
+            let Some(column) = column_name(&item.expr).and_then(|names| names.last()) else {
+                return;
+            };
+            let is_distinct = matches!(select.distinct, Some(Distinct::Distinct));
+            if is_distinct && !select.projection.iter().any(|i| selects(i, &item.expr)) {
+                let message = format!(
+                    "SELECT DISTINCT with ORDER BY column '{}' not in SELECT list \
+                     — behavior is undefined or an error in most databases",
+                    column.value.to_ascii_lowercase()
+                );
+                found.push((at, message));
             }
-        }
-        diags
+        });
+        diagnostics(ctx, self.name(), found)
     }
 }
 
-fn check_query(query: &Query, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
-    if let Some(with) = &query.with {
-        for cte in &with.cte_tables {
-            check_query(&cte.query, ctx, diags);
+/// True if a select item is the column, or has its name as an alias.
+pub(super) fn selects(item: &SelectItem, column: &Expr) -> bool {
+    match item {
+        SelectItem::Wildcard(_) | SelectItem::QualifiedWildcard(..) => true,
+        SelectItem::UnnamedExpr(expr) => is_same_column(expr, column),
+        SelectItem::ExprWithAlias { expr, alias } => {
+            let is_alias = matches!(
+                column,
+                Expr::Identifier(name) if name.value.eq_ignore_ascii_case(&alias.value)
+            );
+            is_alias || is_same_column(expr, column)
         }
-    }
-    check_set_expr(&query.body, query.order_by.as_ref(), ctx, diags);
-}
-
-fn check_set_expr(
-    expr: &SetExpr,
-    order_by: Option<&OrderBy>,
-    ctx: &FileContext,
-    diags: &mut Vec<Diagnostic>,
-) {
-    match expr {
-        SetExpr::Select(select) => {
-            check_select(select, order_by, ctx, diags);
-        }
-        SetExpr::Query(inner) => {
-            check_query(inner, ctx, diags);
-        }
-        SetExpr::SetOperation { left, right, .. } => {
-            check_set_expr(left, None, ctx, diags);
-            check_set_expr(right, None, ctx, diags);
-        }
-        _ => {}
     }
 }
 
-fn check_select(
-    select: &Select,
-    order_by: Option<&OrderBy>,
-    ctx: &FileContext,
-    diags: &mut Vec<Diagnostic>,
-) {
-    // Recurse into FROM subqueries.
-    for twj in &select.from {
-        recurse_table_factor(&twj.relation, ctx, diags);
-        for join in &twj.joins {
-            recurse_table_factor(&join.relation, ctx, diags);
-        }
-    }
-
-    // Only flag when DISTINCT is present.
-    if !matches!(select.distinct, Some(Distinct::Distinct)) {
-        return;
-    }
-
-    let Some(ob) = order_by else {
-        return;
+/// True if both are names of columns, and possibly of the same one. A table or
+/// schema counts only if both have it.
+fn is_same_column(a: &Expr, b: &Expr) -> bool {
+    let (Some(a), Some(b)) = (column_name(a), column_name(b)) else {
+        return false;
     };
-
-    if ob.exprs.is_empty() {
-        return;
-    }
-
-    // Collect SELECT column names (lowercased).
-    let select_names = collect_select_names(&select.projection);
-
-    // If wildcard is in projection, any ORDER BY column is fine.
-    if select_names.contains("*") {
-        return;
-    }
-
-    // For each ORDER BY expression that is a plain identifier, check if it
-    // appears in the SELECT list.
-    for order_expr in &ob.exprs {
-        if let Some(col_name) = extract_identifier_name(&order_expr.expr) {
-            if !select_names.contains(col_name.as_str()) {
-                let (line, col) = find_nth_keyword_position(ctx.sql(), "ORDER BY", 0);
-                diags.push(Diagnostic {
-                    rule: "Ambiguous/SelectDistinctOrderBy",
-                    message: format!(
-                        "SELECT DISTINCT with ORDER BY column '{}' not in SELECT list \
-                         — behavior is undefined or an error in most databases",
-                        col_name
-                    ),
-                    line,
-                    col,
-                });
-            }
-        }
-    }
+    let mut pairs = a.iter().rev().zip(b.iter().rev());
+    pairs.all(|(a, b)| a.value.eq_ignore_ascii_case(&b.value))
 }
 
-fn recurse_table_factor(factor: &TableFactor, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
-    if let TableFactor::Derived { subquery, .. } = factor {
-        check_query(subquery, ctx, diags);
-    }
-}
-
-/// Returns a set of lowercase column/alias names from the SELECT projection.
-/// Includes "*" if a wildcard is present.
-fn collect_select_names(projection: &[SelectItem]) -> HashSet<String> {
-    let mut names = HashSet::new();
-    for item in projection {
-        match item {
-            SelectItem::Wildcard(_) | SelectItem::QualifiedWildcard(_, _) => {
-                names.insert("*".to_string());
-            }
-            SelectItem::UnnamedExpr(expr) => {
-                if let Some(name) = extract_identifier_name(expr) {
-                    names.insert(name);
-                }
-            }
-            SelectItem::ExprWithAlias { alias, .. } => {
-                names.insert(alias.value.to_ascii_lowercase());
-            }
-        }
-    }
-    names
-}
-
-/// Extracts the lowercase identifier name from a simple column reference.
-/// Returns `None` for complex expressions like function calls or arithmetic.
-fn extract_identifier_name(expr: &Expr) -> Option<String> {
+fn column_name(expr: &Expr) -> Option<&[Ident]> {
     match expr {
-        Expr::Identifier(ident) => Some(ident.value.to_ascii_lowercase()),
-        Expr::CompoundIdentifier(parts) => {
-            // Use the last part (the column name).
-            parts.last().map(|i| i.value.to_ascii_lowercase())
-        }
+        Expr::Identifier(name) => Some(std::slice::from_ref(name)),
+        Expr::CompoundIdentifier(names) => Some(names),
         _ => None,
     }
-}
-
-/// Finds the `n`-th (0-indexed) case-insensitive occurrence of `keyword`
-/// in `source` at a word boundary and returns a 1-indexed (line, col).
-/// Falls back to (1, 1) if not found.
-fn find_nth_keyword_position(source: &str, keyword: &str, n: usize) -> (usize, usize) {
-    let upper = source.to_ascii_uppercase();
-    let kw_upper = keyword.to_ascii_uppercase();
-    let bytes = upper.as_bytes();
-    let kw_bytes = kw_upper.as_bytes();
-    let kw_len = kw_bytes.len();
-
-    let mut found = 0usize;
-    let mut i = 0;
-    while i + kw_len <= bytes.len() {
-        if bytes[i..i + kw_len] == *kw_bytes {
-            let before_ok =
-                i == 0 || (!bytes[i - 1].is_ascii_alphanumeric() && bytes[i - 1] != b'_');
-            let after = i + kw_len;
-            let after_ok = after >= bytes.len()
-                || (!bytes[after].is_ascii_alphanumeric() && bytes[after] != b'_');
-            if before_ok && after_ok {
-                if found == n {
-                    return line_col(source, i);
-                }
-                found += 1;
-            }
-        }
-        i += 1;
-    }
-    (1, 1)
 }

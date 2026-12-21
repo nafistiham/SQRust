@@ -98,3 +98,52 @@ fn distinct_in_cte_with_bad_order_by_violation() {
     let diags = check(sql);
     assert_eq!(diags.len(), 1);
 }
+
+#[test]
+fn views_new_tables_and_inserts_are_checked() {
+    let query = "SELECT DISTINCT a FROM t ORDER BY b";
+    for start in [
+        "",
+        "CREATE VIEW v AS ",
+        "CREATE TABLE v AS ",
+        "INSERT INTO v ",
+    ] {
+        assert_eq!(check(&format!("{start}{query}")).len(), 1, "{start}");
+    }
+}
+
+#[test]
+fn position_is_that_of_the_offending_part() {
+    let diags = check("SELECT a FROM t ORDER BY b;\nSELECT DISTINCT a FROM t ORDER BY b");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 35));
+}
+
+#[test]
+fn a_selected_column_with_an_alias_is_fine() {
+    let queries = [
+        "SELECT DISTINCT o.customer_id AS id, o.region FROM orders AS o ORDER BY o.customer_id",
+        "SELECT DISTINCT o.customer_id AS id FROM orders AS o ORDER BY customer_id",
+        "SELECT DISTINCT customer_id FROM orders AS o ORDER BY o.customer_id",
+    ];
+    for sql in queries {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn position_is_that_of_the_column() {
+    let diags = check("SELECT DISTINCT a FROM t ORDER BY a, UPPER(a),\n  b DESC");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 3));
+}
+
+#[test]
+fn the_same_column_of_another_table_is_reported() {
+    let queries = [
+        "SELECT DISTINCT o.id FROM orders AS o JOIN items AS i ON i.order_id = o.id ORDER BY i.id",
+    ];
+    for sql in queries {
+        assert_eq!(check(sql).len(), 1, "{sql}");
+    }
+}
