@@ -94,3 +94,28 @@ fn message_contains_intersect_and_precedence() {
     assert!(diags[0].message.contains("INTERSECT"));
     assert!(diags[0].message.contains("precedence"));
 }
+
+// ── by dialect ───────────────────────────────────────────────────────────────
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    assert!(ctx.parse_errors.is_empty(), "{:?}", ctx.parse_errors);
+    SetOpPrecedence.check(&ctx)
+}
+
+#[test]
+fn operators_of_different_queries_no_violation() {
+    let sql = "WITH a AS (SELECT id FROM t UNION ALL SELECT id FROM u), b AS (SELECT id FROM v INTERSECT SELECT id FROM w) SELECT a.id FROM a JOIN b ON a.id = b.id;";
+    assert!(check_in("postgres", sql).is_empty());
+    assert!(check("SELECT 1 UNION SELECT 2; SELECT 3 INTERSECT SELECT 4").is_empty());
+    let sql = "SELECT * EXCEPT (id) FROM a INTERSECT DISTINCT SELECT * FROM b";
+    assert!(check_in("bigquery", sql).is_empty());
+}
+
+#[test]
+fn operators_on_both_sides_of_parentheses_one_violation() {
+    let sql = "SELECT a FROM t UNION SELECT a FROM (SELECT a FROM u) x\nINTERSECT SELECT a FROM v";
+    let diags = check(sql);
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (1, 17));
+}

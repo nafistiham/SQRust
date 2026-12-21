@@ -1,4 +1,4 @@
-use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, Token};
 
 pub struct SetOpPrecedence;
 
@@ -13,117 +13,57 @@ impl Rule for SetOpPrecedence {
         }
 
         let source = &ctx.source;
-        let diags = check_source(self.name(), ctx.skip_map(), source);
-        diags
-    }
-}
+        let is_intersect = |op: &&Token| op.is_word(source, "INTERSECT");
+        let mut diags = Vec::new();
 
-/// Scan source for mixed set operators (UNION/EXCEPT + INTERSECT) at each
-/// syntactic level. A new "level" begins each time we enter a parenthesised
-/// group (depth increase). We flag only when the mix occurs within the same
-/// parenthesis depth.
-fn check_source(rule: &'static str, skip_map: &SkipMap, source: &str) -> Vec<Diagnostic> {
-    let bytes = source.as_bytes();
-    let len = bytes.len();
-
-    // We collect (depth, op_kind, byte_offset) for every set-op keyword we find.
-    // op_kind: 0 = UNION/EXCEPT, 1 = INTERSECT
-    let mut ops: Vec<(i32, u8, usize)> = Vec::new();
-    let mut paren_depth: i32 = 0;
-
-    let mut i = 0;
-    while i < len {
-        if !skip_map.is_code(i) {
-            i += 1;
-            continue;
-        }
-
-        let b = bytes[i];
-
-        // Track parenthesis depth.
-        if b == b'(' {
-            paren_depth += 1;
-            i += 1;
-            continue;
-        }
-        if b == b')' {
-            if paren_depth > 0 {
-                paren_depth -= 1;
+        for ops in set_operators_by_query(ctx) {
+            let intersects = ops.iter().copied().filter(is_intersect).count();
+            if intersects == 0 || intersects == ops.len() {
+                continue;
             }
-            i += 1;
-            continue;
-        }
-
-        // Look for a word-boundary start.
-        if !is_word_byte(b) || (i > 0 && is_word_byte(bytes[i - 1])) {
-            i += 1;
-            continue;
-        }
-
-        // Read the full word.
-        let word_start = i;
-        let mut j = i;
-        while j < len && is_word_byte(bytes[j]) {
-            j += 1;
-        }
-        let word_end = j;
-
-        // Confirm entire word is in code region.
-        let all_code = (word_start..word_end).all(|k| skip_map.is_code(k));
-        if all_code {
-            let word = &bytes[word_start..word_end];
-
-            if matches_keyword(word, b"UNION") || matches_keyword(word, b"EXCEPT") {
-                ops.push((paren_depth, 0, word_start));
-            } else if matches_keyword(word, b"INTERSECT") {
-                ops.push((paren_depth, 1, word_start));
-            }
-        }
-
-        i = word_end;
-    }
-
-    // For each distinct paren depth level, check whether both UNION/EXCEPT (kind=0)
-    // and INTERSECT (kind=1) appear.
-    let mut diags = Vec::new();
-
-    // Collect all distinct depths.
-    let mut depths: Vec<i32> = ops.iter().map(|(d, _, _)| *d).collect();
-    depths.sort_unstable();
-    depths.dedup();
-
-    for depth in depths {
-        let ops_at_depth: Vec<(u8, usize)> = ops
-            .iter()
-            .filter(|(d, _, _)| *d == depth)
-            .map(|(_, kind, off)| (*kind, *off))
-            .collect();
-
-        let has_union_or_except = ops_at_depth.iter().any(|(k, _)| *k == 0);
-        let has_intersect = ops_at_depth.iter().any(|(k, _)| *k == 1);
-
-        if has_union_or_except && has_intersect {
-            // Emit one diagnostic at the position of the first UNION/EXCEPT or
-            // INTERSECT at this level (whichever comes first in source order).
-            let first_offset = ops_at_depth.iter().map(|(_, off)| *off).min().unwrap_or(0);
-            let (line, col) = line_col(source, first_offset);
+            let (line, col) = line_col(source, ops[0].start);
             diags.push(Diagnostic {
-                rule,
+                rule: self.name(),
                 message: "Mixing UNION/EXCEPT with INTERSECT without explicit parentheses is ambiguous — INTERSECT has higher precedence than UNION".to_string(),
                 line,
                 col,
             });
         }
-    }
 
-    diags
+        diags
+    }
 }
 
-/// Case-insensitive keyword match (word must equal keyword in length and chars).
-fn matches_keyword(word: &[u8], keyword: &[u8]) -> bool {
-    word.len() == keyword.len()
-        && keyword
-            .iter()
-            .zip(word.iter())
-            .all(|(a, b)| a.eq_ignore_ascii_case(b))
+/// The set operators of the file, in source order, apart for each statement and
+/// each pair of parentheses. Only operators in one group compete.
+fn set_operators_by_query(ctx: &FileContext) -> Vec<Vec<&Token>> {
+    let source = &ctx.source;
+    let mut groups: Vec<Vec<&Token>> = vec![Vec::new()];
+    // The groups of the parentheses that are open, innermost last.
+    let mut outer = Vec::new();
+    let mut current = 0;
+    let mut previous: Option<&Token> = None;
+
+    for token in ctx.tokens() {
+        let opens = token.is_symbol(source, '(');
+        if opens || token.is_symbol(source, ';') {
+            if opens {
+                outer.push(current);
+            }
+            current = groups.len();
+            groups.push(Vec::new());
+        } else if token.is_symbol(source, ')') {
+            current = outer.pop().unwrap_or(current);
+        } else if is_set_operator(source, token, previous) {
+            groups[current].push(token);
+        }
+        previous = Some(token);
+    }
+    groups
+}
+
+fn is_set_operator(source: &str, token: &Token, previous: Option<&Token>) -> bool {
+    // In `SELECT * EXCEPT (id)` it leaves out a column.
+    let follows_star = previous.is_some_and(|p| p.is_symbol(source, '*'));
+    ["UNION", "EXCEPT", "INTERSECT"].iter().any(|op| token.is_word(source, op)) && !follows_star
 }
