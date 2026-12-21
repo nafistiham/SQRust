@@ -1,3 +1,4 @@
+use super::find_create;
 use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 
 pub struct CreateViewWithSelectStar;
@@ -8,150 +9,53 @@ impl Rule for CreateViewWithSelectStar {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        let source = &ctx.source;
-        let skip = ctx.skip_map();
-        let lower = source.to_ascii_lowercase();
-        let bytes = lower.as_bytes();
-        let len = bytes.len();
-
-        let mut diags = Vec::new();
-
-        // Look for "create" keyword occurrences
-        let create_kw = "create";
-        let create_len = create_kw.len();
-        let mut i = 0;
-
-        while i + create_len <= len {
-            if !skip.is_skipped(i) && lower.as_bytes()[i..].starts_with(create_kw.as_bytes()) {
-                let before_ok = i == 0 || {
-                    let b = bytes[i - 1];
-                    !b.is_ascii_alphanumeric() && b != b'_'
-                };
-                let after_pos = i + create_len;
-                let after_ok = after_pos >= len || {
-                    let b = bytes[after_pos];
-                    !b.is_ascii_alphanumeric() && b != b'_'
-                };
-
-                if before_ok && after_ok {
-                    // Find the end of this statement
-                    let stmt_end = find_stmt_end(&lower, i);
-                    let window = &lower[i..stmt_end];
-
-                    // The window must contain "view" (preceded by CREATE or CREATE OR REPLACE)
-                    if window_contains_keyword(window, "view") {
-                        // Check there is no table-like keyword between CREATE and VIEW
-                        // that would indicate a CREATE TABLE ... AS ... pattern.
-                        // We verify the pattern is strictly CREATE ... VIEW (no TABLE between)
-                        let view_pos_in_window = find_keyword_in(window, "view");
-                        let table_pos_in_window = find_keyword_in(window, "table");
-
-                        let is_create_view = match (view_pos_in_window, table_pos_in_window) {
-                            (Some(_), None) => true,
-                            (Some(vp), Some(tp)) => vp < tp,
-                            _ => false,
-                        };
-
-                        if is_create_view {
-                            // Now check for "select *" or "select\t*" in the window
-                            // after the VIEW keyword
-                            if let Some(vp) = view_pos_in_window {
-                                let after_view = &window[vp..];
-                                if contains_select_star(after_view) {
-                                    let (line, col) = line_col(source, i);
-                                    diags.push(Diagnostic {
-                                        rule: self.name(),
-                                        message: "CREATE VIEW with SELECT * is fragile; new \
-                                                  columns added to underlying tables will not \
-                                                  appear in the view"
-                                            .to_string(),
-                                        line,
-                                        col,
-                                    });
-                                }
-                            }
-                        }
-                    }
+        find_create(ctx, "VIEW")
+            .into_iter()
+            .filter(|&(_, view)| exposes_star(ctx, view))
+            .map(|(create, _)| {
+                let (line, col) = line_col(&ctx.source, ctx.tokens()[create].start);
+                Diagnostic {
+                    rule: self.name(),
+                    message: "CREATE VIEW with SELECT * is fragile; new columns added to \
+                              underlying tables will not appear in the view"
+                        .to_string(),
+                    line,
+                    col,
                 }
-                i += create_len;
-            } else {
-                i += 1;
-            }
-        }
-
-        diags
+            })
+            .collect()
     }
 }
 
-/// Returns true if the lowercased window contains "select *" or "select" followed
-/// by optional whitespace/tabs and then "*" (but NOT "select *," patterns with extra
-/// columns — actually per spec any SELECT * in the view body is flagged).
-fn contains_select_star(window: &str) -> bool {
-    let bytes = window.as_bytes();
-    let len = bytes.len();
-    let pat = "select";
-    let pat_len = pat.len();
-    let mut i = 0;
-    while i + pat_len <= len {
-        if window.as_bytes()[i..].starts_with(pat.as_bytes()) {
-            // Word boundary before
-            let before_ok = i == 0 || {
-                let b = bytes[i - 1];
-                !b.is_ascii_alphanumeric() && b != b'_'
-            };
-            if before_ok {
-                // Skip whitespace/tabs after "select"
-                let mut j = i + pat_len;
-                while j < len && (bytes[j] == b' ' || bytes[j] == b'\t' || bytes[j] == b'\n' || bytes[j] == b'\r') {
-                    j += 1;
-                }
-                if j < len && bytes[j] == b'*' {
-                    return true;
-                }
-            }
-        }
-        i += 1;
-    }
-    false
-}
+/// True if the view's own columns include a `*`. One in a CTE or a subquery,
+/// such as `EXISTS (SELECT * ...)`, sits in deeper parentheses. It doesn't
+/// decide which columns the view has.
+fn exposes_star(ctx: &FileContext, view: usize) -> bool {
+    let source = &ctx.source;
+    let rest = &ctx.tokens()[view..];
+    let end = rest.iter().position(|t| t.is_symbol(source, ';'));
+    let statement = &rest[..end.unwrap_or(rest.len())];
+    let view_depth = statement[0].depth;
+    let Some(start) = statement
+        .iter()
+        .position(|t| t.depth == view_depth && t.is_word(source, "AS"))
+    else {
+        return false;
+    };
+    let query = &statement[start + 1..];
+    // `AS (SELECT ...)` puts the whole query in parentheses.
+    let parentheses = query
+        .iter()
+        .take_while(|t| t.is_symbol(source, '('))
+        .count();
+    let depth = view_depth + parentheses;
 
-/// Finds the byte position of `keyword` (already lowercase) within `window`,
-/// respecting word boundaries. Returns None if not found.
-fn find_keyword_in(window: &str, keyword: &str) -> Option<usize> {
-    let kw_len = keyword.len();
-    let bytes = window.as_bytes();
-    let len = bytes.len();
-    let mut i = 0;
-    while i + kw_len <= len {
-        if window.as_bytes()[i..].starts_with(keyword.as_bytes()) {
-            let before_ok = i == 0 || {
-                let b = bytes[i - 1];
-                !b.is_ascii_alphanumeric() && b != b'_'
-            };
-            let after_pos = i + kw_len;
-            let after_ok = after_pos >= len || {
-                let b = bytes[after_pos];
-                !b.is_ascii_alphanumeric() && b != b'_'
-            };
-            if before_ok && after_ok {
-                return Some(i);
-            }
-        }
-        i += 1;
-    }
-    None
-}
-
-/// Returns true if the lowercased window contains `keyword` with word boundaries.
-fn window_contains_keyword(window: &str, keyword: &str) -> bool {
-    find_keyword_in(window, keyword).is_some()
-}
-
-/// Returns the byte index just past the end of the current statement (i.e. the
-/// position of the next `;` or the end of the source).
-fn find_stmt_end(lower: &str, from: usize) -> usize {
-    lower[from..]
-        .find(';')
-        .map(|rel| from + rel)
-        .unwrap_or(lower.len())
+    query.windows(2).any(|pair| {
+        let starts_column = ["SELECT", "DISTINCT", "ALL"]
+            .iter()
+            .any(|word| pair[0].is_word(source, word))
+            || pair[0].is_symbol(source, ',')
+            || pair[0].is_symbol(source, '.');
+        pair[1].depth == depth && pair[1].is_symbol(source, '*') && starts_column
+    })
 }

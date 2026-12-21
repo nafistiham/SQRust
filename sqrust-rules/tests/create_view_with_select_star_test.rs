@@ -145,3 +145,55 @@ fn two_views_with_select_star_two_violations() {
     let diags = check(sql);
     assert_eq!(diags.len(), 2);
 }
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    CreateViewWithSelectStar.check(&FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect)))
+}
+
+/// The line and column of each violation.
+fn places(diags: &[sqrust_core::Diagnostic]) -> Vec<(usize, usize)> {
+    diags.iter().map(|d| (d.line, d.col)).collect()
+}
+
+#[test]
+fn a_star_that_is_not_a_column_of_the_view() {
+    for query in [
+        "SELECT id FROM users WHERE EXISTS (SELECT * FROM orders)",
+        "SELECT id FROM (SELECT * FROM users) AS u",
+        "WITH u AS (SELECT * FROM users) SELECT id FROM u",
+        "(WITH u AS (SELECT * FROM users) SELECT id FROM u)",
+        "SELECT COUNT(*), price * 2 AS double FROM orders",
+    ] {
+        let sql = format!("CREATE VIEW flagged AS {query};");
+        assert!(check_in("ansi", &sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn a_star_that_is_a_column_of_the_view() {
+    for query in [
+        "(SELECT * FROM users)",
+        "WITH u AS (SELECT id FROM users) SELECT * FROM u",
+        "SELECT id FROM a UNION ALL SELECT * FROM b",
+        "SELECT DISTINCT * FROM users",
+        "SELECT u.*, o.id FROM users AS u JOIN orders AS o ON o.user_id = u.id",
+        "SELECT 1 AS one, * FROM users",
+    ] {
+        let sql = format!("CREATE VIEW v AS {query};");
+        assert_eq!(places(&check_in("ansi", &sql)), [(1, 1)], "{sql}");
+    }
+}
+
+#[test]
+fn other_kinds_of_view_are_checked_as_well() {
+    for kind in ["MATERIALIZED VIEW", "TEMPORARY VIEW", "OR REPLACE SECURE VIEW"] {
+        let sql = format!("CREATE {kind} v AS SELECT * FROM t");
+        assert_eq!(check(&sql).len(), 1, "{sql}");
+    }
+}
+
+#[test]
+fn a_view_is_not_blamed_for_the_next_statement() {
+    let sql = "CREATE VIEW a AS SELECT id FROM t;\nCREATE TABLE view AS SELECT * FROM t;\nCREATE VIEW b AS SELECT * FROM t;";
+    assert_eq!(places(&check(sql)), [(3, 1)]);
+}
