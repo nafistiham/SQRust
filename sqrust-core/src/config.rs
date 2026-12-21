@@ -1,3 +1,4 @@
+use crate::Rule;
 use serde::Deserialize;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -60,6 +61,10 @@ pub struct RulesConfig {
     #[serde(default)]
     pub disable: Vec<String>,
 
+    /// Rules to turn on that are off by default. `sqrust rules` marks them.
+    #[serde(default)]
+    pub enable: Vec<String>,
+
     // ── Option B (reserved, not yet active) ─────────────────────────────────
     // The fields below are planned for v0.2.0. They are commented out so the
     // parser rejects them with a clear error rather than silently ignoring them,
@@ -89,10 +94,42 @@ impl Config {
         }
     }
 
-    /// Returns true if the rule with this name should run.
-    pub fn rule_enabled(&self, name: &str) -> bool {
-        !self.rules.disable.iter().any(|d| d == name)
+    /// Returns true if this rule should run.
+    pub fn is_enabled(&self, rule: &dyn Rule) -> bool {
+        let is_listed = |list: &[String]| list.iter().any(|name| is_name_of(name, rule));
+        !is_listed(&self.rules.disable)
+            && (rule.enabled_by_default() || is_listed(&self.rules.enable))
     }
+
+    /// Problems with the names in `[rules]` and the patterns in `[sqrust]`.
+    /// Each would otherwise be ignored, and the setting would do nothing.
+    pub fn warnings(&self, rules: &[Box<dyn Rule>]) -> Vec<String> {
+        let mut warnings = Vec::new();
+        for (key, names) in [
+            ("disable", &self.rules.disable),
+            ("enable", &self.rules.enable),
+        ] {
+            for name in names {
+                match rules.iter().find(|r| is_name_of(name, r.as_ref())) {
+                    None => warnings.push(format!(
+                        "`{key}` lists '{name}', which is not a rule; run `sqrust rules` to see all names"
+                    )),
+                    Some(rule) if rule.name() != name => warnings.push(format!(
+                        "`{key}` lists '{name}'; write its full name, '{}'",
+                        rule.name()
+                    )),
+                    Some(_) => {}
+                }
+            }
+        }
+        warnings
+    }
+}
+
+/// True if `name` is the rule's name, or its name without the category, which 18
+/// rules went by up to version 0.1.4.
+fn is_name_of(name: &str, rule: &dyn Rule) -> bool {
+    rule.name() == name || rule.name().split_once('/').is_some_and(|(_, n)| n == name)
 }
 
 /// Walk up from `start` looking for `sqrust.toml`.
@@ -129,6 +166,7 @@ fn find_config(start: &Path) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{Diagnostic, FileContext};
 
     fn parse(toml: &str) -> Config {
         toml::from_str(toml).expect("valid toml")
@@ -151,14 +189,41 @@ disable = ["Convention/SelectStar", "Layout/LongLines"]
         assert!(cfg.rules.disable.contains(&"Convention/SelectStar".to_string()));
     }
 
+    struct Named(&'static str, bool);
+
+    impl Rule for Named {
+        fn name(&self) -> &'static str {
+            self.0
+        }
+        fn check(&self, _: &FileContext) -> Vec<Diagnostic> {
+            Vec::new()
+        }
+        fn enabled_by_default(&self) -> bool {
+            self.1
+        }
+    }
+
     #[test]
-    fn rule_enabled_respects_disable() {
-        let cfg = parse(r#"
-[rules]
-disable = ["Convention/SelectStar"]
-"#);
-        assert!(!cfg.rule_enabled("Convention/SelectStar"));
-        assert!(cfg.rule_enabled("Layout/LongLines"));
+    fn rules_can_be_turned_off_and_on() {
+        let on = Named("Layout/On", true);
+        let off = Named("Layout/Off", false);
+        let cfg = parse("");
+        assert!(cfg.is_enabled(&on) && !cfg.is_enabled(&off));
+        let cfg = parse("[rules]\ndisable = ['Layout/On']\nenable = ['Layout/Off']");
+        assert!(!cfg.is_enabled(&on) && cfg.is_enabled(&off));
+        let cfg = parse("[rules]\ndisable = ['Layout/Off']\nenable = ['Layout/Off']");
+        assert!(!cfg.is_enabled(&off));
+    }
+
+    #[test]
+    fn a_name_without_its_category_works_but_warns() {
+        let rules: Vec<Box<dyn Rule>> = vec![Box::new(Named("Structure/TooManyJoins", true))];
+        let cfg = parse("[rules]\ndisable = ['TooManyJoins', 'Layout/Typo']");
+        assert!(!cfg.is_enabled(rules[0].as_ref()));
+        let warnings = cfg.warnings(&rules);
+        assert_eq!(warnings.len(), 2);
+        assert!(warnings[0].contains("'Structure/TooManyJoins'"));
+        assert!(warnings[1].contains("'Layout/Typo', which is not a rule"));
     }
 
     #[test]

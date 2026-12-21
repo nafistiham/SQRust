@@ -1,9 +1,12 @@
+mod config_edit;
+
 use clap::{Parser, Subcommand};
 use serde::Serialize;
 use rayon::prelude::*;
 use sqrust_core::{FileContext, Rule};
 use sqrust_rules::rules;
 use sqrust_core::Config;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process;
 use walkdir::WalkDir;
@@ -215,127 +218,46 @@ fn is_included(path: &Path, include: &[String]) -> bool {
     matches_any_glob(path, include)
 }
 
-/// Locate sqrust.toml by walking up from cwd, or return a path in cwd to create.
-fn find_or_default_config_path() -> PathBuf {
-    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-    let mut dir = cwd.clone();
-    loop {
-        let candidate = dir.join("sqrust.toml");
-        if candidate.exists() {
-            return candidate;
+/// Print to stdout in one go. A closed pipe, as in `sqrust rules | head`, ends
+/// the program quietly; `println!` would panic.
+fn print_output(text: &str) {
+    if let Err(e) = std::io::stdout().write_all(text.as_bytes()) {
+        if e.kind() != std::io::ErrorKind::BrokenPipe {
+            eprintln!("sqrust: cannot write output: {}", e);
         }
-        match dir.parent() {
-            Some(p) => dir = p.to_path_buf(),
-            None => break,
-        }
+        process::exit(2);
     }
-    cwd.join("sqrust.toml")
 }
 
-/// Add or remove a rule name from the `[rules] disable` array in sqrust.toml.
-/// Creates the file if it doesn't exist.
-fn modify_disable_list(rule: &str, add: bool) {
-    let valid_names: std::collections::HashSet<&str> = rules().iter().map(|r| r.name()).collect();
-    if !valid_names.contains(rule) {
-        eprintln!("sqrust: unknown rule '{}'", rule);
+/// The position a parser message ends with, as in `... at Line: 3, Column: 48`,
+/// or the start of the file.
+fn parse_error_position(message: &str) -> (usize, usize) {
+    let number_after = |label: &str| {
+        let rest = &message[message.rfind(label)? + label.len()..];
+        let end = rest.find(|c: char| !c.is_ascii_digit()).unwrap_or(rest.len());
+        rest[..end].parse().ok().filter(|&n| n > 0)
+    };
+    match (number_after("Line: "), number_after("Column: ")) {
+        (Some(line), Some(col)) => (line, col),
+        _ => (1, 1),
+    }
+}
+
+/// `sqrust rules --enable/--disable`.
+fn set_rule(name: &str, on: bool) {
+    let rules = rules();
+    let Some(rule) = rules.iter().find(|r| r.name() == name) else {
+        eprintln!("sqrust: unknown rule '{}'", name);
         eprintln!("Run `sqrust rules` to see all valid rule names.");
         process::exit(1);
-    }
-    let path = find_or_default_config_path();
-
-    let raw = if path.exists() {
-        std::fs::read_to_string(&path).unwrap_or_default()
-    } else {
-        String::new()
     };
-
-    // toml_edit preserves comments, key order and formatting on round-trip.
-    // Re-serialising a plain `toml::Value` would silently delete every comment
-    // in the user's config and reorder their sections.
-    let mut doc: toml_edit::DocumentMut = if raw.is_empty() {
-        toml_edit::DocumentMut::new()
-    } else {
-        match raw.parse() {
-            Ok(d) => d,
-            Err(e) => {
-                eprintln!("sqrust: cannot parse {}: {}", path.display(), e);
-                process::exit(2);
-            }
+    match config_edit::set_rule(rule.as_ref(), on) {
+        Ok(message) => println!("{}", message),
+        Err(e) => {
+            eprintln!("sqrust: {}", e);
+            process::exit(2);
         }
-    };
-
-    // Ensure [rules] exists. Every branch must handle a config whose `rules` /
-    // `disable` keys hold the wrong TOML type — unwrapping here would turn a
-    // typo in sqrust.toml into a panic.
-    if doc.get("rules").is_none() {
-        doc["rules"] = toml_edit::Item::Table(toml_edit::Table::new());
     }
-    let Some(rules_table) = doc["rules"].as_table_like_mut() else {
-        eprintln!(
-            "sqrust: `rules` in {} must be a table, found {}",
-            path.display(),
-            doc["rules"].type_name()
-        );
-        process::exit(2);
-    };
-
-    if rules_table.get("disable").is_none() {
-        rules_table.insert(
-            "disable",
-            toml_edit::Item::Value(toml_edit::Value::Array(toml_edit::Array::new())),
-        );
-    }
-    let disable_item = rules_table.get_mut("disable").expect("just inserted");
-    let type_name = disable_item.type_name();
-    let Some(disable) = disable_item.as_array_mut() else {
-        eprintln!(
-            "sqrust: `rules.disable` in {} must be an array, found {}",
-            path.display(),
-            type_name
-        );
-        process::exit(2);
-    };
-
-    let already_present = disable.iter().any(|v| v.as_str() == Some(rule));
-
-    let mut modified = false;
-
-    if add {
-        if !already_present {
-            modified = true;
-            // Keep an already-multi-line array multi-line instead of
-            // appending onto the last entry's line.
-            let multiline = disable.to_string().contains('\n');
-            disable.push(rule);
-            if multiline {
-                if let Some(v) = disable.iter_mut().last() {
-                    v.decor_mut().set_prefix("\n    ");
-                }
-                disable.set_trailing_comma(true);
-                disable.set_trailing("\n");
-            }
-            println!("Disabled: {}", rule);
-        } else {
-            println!("{} is already disabled.", rule);
-        }
-    } else if already_present {
-        modified = true;
-        disable.retain(|v| v.as_str() != Some(rule));
-        println!("Enabled: {}", rule);
-    } else {
-        println!("{} was not in the disable list.", rule);
-    }
-
-    // Don't rewrite the file — or claim we did — when nothing changed.
-    if !modified {
-        return;
-    }
-
-    std::fs::write(&path, doc.to_string()).unwrap_or_else(|e| {
-        eprintln!("sqrust: cannot write {}: {}", path.display(), e);
-        process::exit(2);
-    });
-    println!("Updated: {}", path.display());
 }
 
 fn main() {
@@ -388,9 +310,13 @@ fn main() {
             let effective_dialect: Option<&str> =
                 cli_dialect.or_else(|| config.sqrust.dialect.as_deref());
 
-            let active_rules: Vec<Box<dyn Rule>> = rules()
+            let all_rules = rules();
+            for warning in config.warnings(&all_rules) {
+                eprintln!("sqrust: warning: {}", warning);
+            }
+            let active_rules: Vec<Box<dyn Rule>> = all_rules
                 .into_iter()
-                .filter(|r| config.rule_enabled(r.name()))
+                .filter(|r| config.is_enabled(r.as_ref()))
                 .collect();
 
             let all_files = collect_sql_files(paths, &config.sqrust.exclude).unwrap_or_else(|e| {
@@ -429,13 +355,16 @@ fn main() {
                                 }
                             };
                             let ctx = FileContext::from_source_with_dialect(&source, &path.to_string_lossy(), effective_dialect);
-                            let mut diags: Vec<JsonViolation> = ctx.parse_errors.iter().map(|e| JsonViolation {
-                                file: path.display().to_string(),
-                                line: 1,
-                                col: 1,
-                                rule: "Parse/Error".to_string(),
-                                message: e.clone(),
-                                severity: "error",
+                            let mut diags: Vec<JsonViolation> = ctx.parse_errors.iter().map(|e| {
+                                let (line, col) = parse_error_position(e);
+                                JsonViolation {
+                                    file: path.display().to_string(),
+                                    line,
+                                    col,
+                                    rule: "Parse/Error".to_string(),
+                                    message: ctx.restore_tags(e.clone()),
+                                    severity: "error",
+                                }
                             }).collect();
                             diags.extend(active_rules
                                 .iter()
@@ -463,11 +392,17 @@ fn main() {
                     });
 
                     if use_json {
-                        println!("{}", serde_json::to_string_pretty(&violations).unwrap_or_else(|_| "[]".to_string()));
+                        let json = serde_json::to_string_pretty(&violations)
+                            .unwrap_or_else(|_| "[]".to_string());
+                        print_output(&(json + "\n"));
                     } else {
-                        for v in &violations {
-                            println!("{}:{}:{}: [{}] {}", v.file, v.line, v.col, v.rule, v.message);
-                        }
+                        let text: String = violations
+                            .iter()
+                            .map(|v| {
+                                format!("{}:{}:{}: [{}] {}\n", v.file, v.line, v.col, v.rule, v.message)
+                            })
+                            .collect();
+                        print_output(&text);
                     }
 
                     // A file we could not read was never checked, so reporting
@@ -599,17 +534,20 @@ fn main() {
 
         Commands::Rules { category, enable, disable } => {
             if let Some(rule) = enable {
-                modify_disable_list(&rule, false);
+                set_rule(&rule, true);
                 return;
             }
             if let Some(rule) = disable {
-                modify_disable_list(&rule, true);
+                set_rule(&rule, false);
                 return;
             }
 
             // List all rules with their enabled/disabled status.
             let config_start = Path::new(".");
-            let config = Config::load(config_start).unwrap_or_default();
+            let config = Config::load(config_start).unwrap_or_else(|e| {
+                eprintln!("sqrust: {}", e);
+                process::exit(2);
+            });
 
             let all_rules = rules();
             let cat_filter = category.as_deref().map(|c| c.to_lowercase());
@@ -629,20 +567,24 @@ fn main() {
             let total = filtered.len();
             let mut enabled_count = 0usize;
 
+            let mut text = String::new();
             for rule in &filtered {
-                let on = config.rule_enabled(rule.name());
-                if on { enabled_count += 1; }
-                let mark = if on { "✓" } else { "✗" };
-                let suffix = if on { String::new() } else { "  (disabled)".to_string() };
-                println!("{}  {}{}", mark, rule.name(), suffix);
+                let on = config.is_enabled(rule.as_ref());
+                enabled_count += usize::from(on);
+                let (mark, suffix) = match (on, rule.enabled_by_default()) {
+                    (true, _) => ("✓", ""),
+                    (false, true) => ("✗", "  (disabled)"),
+                    (false, false) => ("✗", "  (off by default)"),
+                };
+                text += &format!("{}  {}{}\n", mark, rule.name(), suffix);
             }
 
             let disabled_count = total - enabled_count;
-            println!();
-            println!(
-                "{} rules total — {} enabled, {} disabled",
+            text += &format!(
+                "\n{} rules total — {} enabled, {} disabled\n",
                 total, enabled_count, disabled_count
             );
+            print_output(&text);
         }
     }
 }

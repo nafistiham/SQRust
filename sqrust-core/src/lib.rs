@@ -181,6 +181,11 @@ fn parser_dialect(name: Option<&str>) -> Box<dyn Dialect> {
 pub trait Rule: Send + Sync {
     fn name(&self) -> &'static str;
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic>;
+    /// False for a rule that contradicts another one or asks for a style most
+    /// projects don't follow. It runs only if `[rules] enable` lists it.
+    fn enabled_by_default(&self) -> bool {
+        true
+    }
     /// Returns the fixed source if this rule supports auto-fix, None otherwise.
     fn fix(&self, _ctx: &FileContext) -> Option<String> {
         None
