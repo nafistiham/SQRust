@@ -193,28 +193,28 @@ Rules that enforce formatting and whitespace conventions.
 | Rule | Description |
 |------|-------------|
 | `Layout/AliasOnNewLine` | Alias (`AS`) should be on the same line as the expression |
-| `Layout/ArithmeticOperatorAtLineEnd` | Arithmetic operators should be at the end of the line, not the start |
+| `Layout/ArithmeticOperatorAtLineEnd` | Arithmetic operator at the end of a line; put it at the start of the next |
 | `Layout/ArithmeticOperatorPadding` | Spaces required around arithmetic operators |
-| `Layout/BlankLineAfterCte` | Missing blank line after the CTE block |
+| `Layout/BlankLineAfterCte` | Blank line between the last CTE and the main query |
 | `Layout/BlankLineBetweenCTEs` | Missing blank lines between CTE definitions |
 | `Layout/BlankLineBetweenStatements` | Missing blank line between top-level statements |
-| `Layout/CaseEndNewLine` | `END` of a `CASE` expression should start on its own line |
-| `Layout/ClauseOnNewLine` | SQL clauses (`SELECT`, `FROM`, `WHERE`, etc.) should be on new lines |
+| `Layout/CaseEndNewLine` | `END` on its own line in a `CASE` that spans lines |
+| `Layout/ClauseOnNewLine` | `FROM`, `WHERE`, `JOIN` and other clauses start a line. One-line statements are fine |
 | `Layout/ClosingParenNewLine` | Closing parenthesis should be on its own line |
 | `Layout/CommaAfterLastColumn` | Trailing comma after the last column in a SELECT list |
 | `Layout/CommentSpacing` | Comments should have a space after `--` or `/*` |
-| `Layout/CommentStyle` | Inconsistent comment style (`--` vs `/* */`) |
+| `Layout/CommentStyle` | One-line `/* */` comment that could be a `--` comment |
 | `Layout/ComparisonOperatorSpacing` | Spaces required around comparison operators |
 | `Layout/ConsistentCommentStyle` | Mix of inline and block comments |
-| `Layout/ConsistentQuoteStyle` | Inconsistent use of single vs double quotes |
-| `Layout/FunctionCallSpacing` | No space allowed between function name and opening parenthesis |
+| `Layout/ConsistentQuoteStyle` | Strings in both single and double quotes. BigQuery and MySQL only, not in dbt models |
+| `Layout/FunctionCallSpacing` | Space between a built-in function and its `(` |
 | `Layout/GroupByColumnPerLine` | In multi-line `GROUP BY`, each column should be on its own line |
 | `Layout/GroupByOnNewLine` | `GROUP BY` clause should start on a new line |
 | `Layout/HavingOnNewLine` | `HAVING` clause should start on a new line |
 | `Layout/IndentationConsistency` | Inconsistent indentation (mixed tabs and spaces, or varying levels) |
-| `Layout/JoinOnNewLine` | `JOIN` clauses should start on new lines |
+| `Layout/JoinOnNewLine` | `ON` on the same line as its `JOIN` *(off by default)* |
 | `Layout/LeadingComma` | Comma at the start of a line instead of the end |
-| `Layout/LeadingOperator` | Binary operator at the start of a line instead of the end |
+| `Layout/LeadingOperator` | `AND` or `OR` at the start of a line *(off by default)* |
 | `Layout/LimitOnNewLine` | `LIMIT` clause should start on a new line |
 | `Layout/LongLines` | Lines exceeding the configured maximum length |
 | `Layout/MaxBlankLines` | Consecutive blank lines exceeding the configured maximum |
@@ -227,35 +227,35 @@ Rules that enforce formatting and whitespace conventions.
 | `Layout/NoMultipleStatementsOnLine` | Multiple SQL statements on a single line |
 | `Layout/NoSpaceAfterUnaryMinus` | Space between unary minus and its operand |
 | `Layout/NoSpaceAroundDot` | Spaces around the `.` in qualified identifiers |
-| `Layout/NoSpaceBeforeOpenParen` | Space before opening parenthesis in a function call |
+| `Layout/NoSpaceBeforeOpenParen` | Tab between a built-in function and its `(` |
 | `Layout/NoSpaceInsideBrackets` | Spaces inside `[]` brackets |
-| `Layout/OperatorAtLineStart` | Binary operator at start of line instead of end |
+| `Layout/OperatorAtLineStart` | `AND` or `OR` at the end of a line; put it at the start of the next |
 | `Layout/OrderByColumnPerLine` | In multi-line `ORDER BY`, each column should be on its own line |
 | `Layout/OrderByOnNewLine` | `ORDER BY` clause should start on a new line |
 | `Layout/ParenthesisSpacing` | Spaces inside parentheses |
 | `Layout/SelectColumnPerLine` | Each selected column should be on its own line |
 | `Layout/SelectStarSpacing` | Spacing around `SELECT *` |
-| `Layout/SelectTargetNewLine` | SELECT targets should start on a new line after `SELECT` |
+| `Layout/SelectTargetNewLine` | `SELECT` columns share a line. `Layout/SelectColumnPerLine` covers it *(off by default)* |
 | `Layout/SetOperatorNewLine` | `UNION`/`INTERSECT`/`EXCEPT` should be on their own line |
 | `Layout/SingleSpaceAfterComma` | Commas should be followed by exactly one space |
-| `Layout/SpaceAfterAs` | Space required after `AS` keyword |
+| `Layout/SpaceAfterAs` | No space between `AS` and a quoted alias |
 | `Layout/SpaceAfterKeyword` | Space required after SQL keywords |
 | `Layout/SpaceAfterNot` | Space required after `NOT` |
-| `Layout/SpaceAfterSemicolon` | Space or newline required after `;` |
+| `Layout/SpaceAfterSemicolon` | Text after `;` on the same line. `Layout/NoMultipleStatementsOnLine` covers it *(off by default)* |
 | `Layout/SpaceAroundBitwiseOperator` | Spaces required around bitwise operators (`&`, `|`, `^`) |
 | `Layout/SpaceAroundConcatOperator` | Spaces required around `||` concat operator |
 | `Layout/SpaceAroundEquals` | Spaces required around `=` in SET clauses |
 | `Layout/SpaceAroundModulo` | Spaces required around the modulo operator `%` |
 | `Layout/SpaceBeforeComma` | Space before a comma |
 | `Layout/SpaceBeforeIn` | Space required before `IN` keyword |
-| `Layout/StatementSemicolons` | SQL statements should end with `;` |
+| `Layout/StatementSemicolons` | Statement without a final semicolon. Not for dbt models, which must not have one |
 | `Layout/TabIndentation` | Tab characters used for indentation instead of spaces |
 | `Layout/TrailingBlankLines` | Trailing blank lines at the end of the file |
 | `Layout/TrailingNewline` | File should end with a single newline |
 | `Layout/TrailingWhitespace` | Trailing whitespace on a line |
 | `Layout/UnicodeIdentifiers` | Non-ASCII characters in identifiers |
 | `Layout/UnnecessaryAliasQuoting` | Alias is quoted unnecessarily |
-| `Layout/WhenOnNewLine` | `WHEN` clause should start on a new line for readability |
+| `Layout/WhenOnNewLine` | Each `WHEN` on its own line in a `CASE` that spans lines |
 | `Layout/WhereOnNewLine` | `WHERE` clause should start on a new line |
 | `Layout/WhitespaceBeforeSemicolon` | Whitespace before the closing `;` |
 

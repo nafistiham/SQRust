@@ -8,6 +8,11 @@ impl Rule for SpaceAfterSemicolon {
         "Layout/SpaceAfterSemicolon"
     }
 
+    /// `NoMultipleStatementsOnLine` reports the same lines.
+    fn enabled_by_default(&self) -> bool {
+        false
+    }
+
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
         let tokens = ctx.tokens();
         (1..tokens.len())
