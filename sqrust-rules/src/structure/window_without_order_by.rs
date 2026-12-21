@@ -1,7 +1,8 @@
-use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
+use super::{child_exprs, keywords_after, subquery_of};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 use sqlparser::ast::{
-    Expr, Function, FunctionArg, FunctionArgExpr, FunctionArguments, OrderByExpr, Query, Select,
-    SelectItem, SetExpr, Statement, TableFactor, WindowType,
+    Expr, Function, Ident, NamedWindowDefinition, NamedWindowExpr, Query, Select, SelectItem,
+    SetExpr, Spanned, Statement, TableFactor, WindowFrameBound, WindowSpec, WindowType,
 };
 
 pub struct WindowWithoutOrderBy;
@@ -42,8 +43,12 @@ fn check_query(query: &Query, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
 
     // Check ORDER BY expressions at query level.
     if let Some(order_by) = &query.order_by {
+        let named = match query.body.as_ref() {
+            SetExpr::Select(sel) => sel.named_window.as_slice(),
+            _ => &[],
+        };
         for ob in &order_by.exprs {
-            check_order_by_expr(ob, ctx, diags);
+            check_expr(&ob.expr, named, ctx, diags);
         }
     }
 }
@@ -68,18 +73,18 @@ fn check_select(sel: &Select, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     // Check SELECT projection expressions.
     for item in &sel.projection {
         if let SelectItem::UnnamedExpr(e) | SelectItem::ExprWithAlias { expr: e, .. } = item {
-            check_expr(e, ctx, diags);
+            check_expr(e, &sel.named_window, ctx, diags);
         }
     }
 
     // Check WHERE clause.
     if let Some(selection) = &sel.selection {
-        check_expr(selection, ctx, diags);
+        check_expr(selection, &sel.named_window, ctx, diags);
     }
 
     // Check HAVING clause.
     if let Some(having) = &sel.having {
-        check_expr(having, ctx, diags);
+        check_expr(having, &sel.named_window, ctx, diags);
     }
 
     // Recurse into subqueries in FROM clause.
@@ -97,130 +102,121 @@ fn check_table_factor(tf: &TableFactor, ctx: &FileContext, diags: &mut Vec<Diagn
     }
 }
 
-fn check_order_by_expr(ob: &OrderByExpr, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
-    check_expr(&ob.expr, ctx, diags);
-}
-
 /// Recursively walk an expression to find window functions that have a frame
-/// specification but no ORDER BY clause in the window spec.
-fn check_expr(expr: &Expr, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
-    match expr {
-        Expr::Function(func) => {
-            check_function(func, ctx, diags);
-        }
-        Expr::BinaryOp { left, right, .. } => {
-            check_expr(left, ctx, diags);
-            check_expr(right, ctx, diags);
-        }
-        Expr::UnaryOp { expr, .. } => {
-            check_expr(expr, ctx, diags);
-        }
-        Expr::Nested(e) => {
-            check_expr(e, ctx, diags);
-        }
-        Expr::IsNull(e) => {
-            check_expr(e, ctx, diags);
-        }
-        Expr::IsNotNull(e) => {
-            check_expr(e, ctx, diags);
-        }
-        Expr::Case {
-            operand,
-            conditions,
-            results,
-            else_result,
-        } => {
-            if let Some(op) = operand {
-                check_expr(op, ctx, diags);
-            }
-            for c in conditions {
-                check_expr(c, ctx, diags);
-            }
-            for r in results {
-                check_expr(r, ctx, diags);
-            }
-            if let Some(el) = else_result {
-                check_expr(el, ctx, diags);
-            }
-        }
-        Expr::Subquery(q) => {
-            check_query(q, ctx, diags);
-        }
-        Expr::InSubquery { subquery, .. } => {
-            check_query(subquery, ctx, diags);
-        }
-        Expr::Exists { subquery, .. } => {
-            check_query(subquery, ctx, diags);
-        }
-        _ => {}
+/// specification but no ORDER BY clause in the window spec. `named` has the
+/// windows that the WINDOW clause of its SELECT defines.
+fn check_expr(
+    expr: &Expr,
+    named: &[NamedWindowDefinition],
+    ctx: &FileContext,
+    diags: &mut Vec<Diagnostic>,
+) {
+    if let Expr::Function(func) = expr {
+        check_function(func, named, ctx, diags);
+    }
+    if let Some(query) = subquery_of(expr) {
+        check_query(query, ctx, diags);
+    }
+    for child in child_exprs(expr) {
+        check_expr(child, named, ctx, diags);
     }
 }
 
 /// Check a Function node: if it has a window spec with a frame but no ORDER BY,
 /// emit a diagnostic.
-fn check_function(func: &Function, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
-    if let Some(WindowType::WindowSpec(spec)) = &func.over {
-        if spec.window_frame.is_some() && spec.order_by.is_empty() {
-            let (line, col) = find_over_pos(ctx.sql());
-            diags.push(Diagnostic {
-                rule: "Structure/WindowWithoutOrderBy",
-                message: "Window function has a frame specification but no ORDER BY; results are non-deterministic".to_string(),
-                line,
-                col,
-            });
-        }
-    }
-
-    // Recurse into function arguments — they can contain window functions too.
-    if let FunctionArguments::List(list) = &func.args {
-        for arg in &list.args {
-            let fae = match arg {
-                FunctionArg::Named { arg, .. }
-                | FunctionArg::ExprNamed { arg, .. }
-                | FunctionArg::Unnamed(arg) => arg,
-            };
-            if let FunctionArgExpr::Expr(e) = fae {
-                check_expr(e, ctx, diags);
-            }
-        }
+fn check_function(
+    func: &Function,
+    named: &[NamedWindowDefinition],
+    ctx: &FileContext,
+    diags: &mut Vec<Diagnostic>,
+) {
+    let Some(window) = func.over.as_ref().map(|over| resolve_window(over, named)) else {
+        return;
+    };
+    if window.window_frame.is_some() && window.order_by.is_empty() && !ignores_order(func, &window) {
+        let (line, col) = keywords_after(ctx, func.span().start, 0, "OVER").unwrap_or((1, 1));
+        diags.push(Diagnostic {
+            rule: "Structure/WindowWithoutOrderBy",
+            message: "Window function has a frame specification but no ORDER BY; results are non-deterministic".to_string(),
+            line,
+            col,
+        });
     }
 }
 
-// ── keyword position helper ───────────────────────────────────────────────────
+/// Aggregates that give the same result for the same rows in any order.
+const UNORDERED_AGGREGATES: &[&str] = &[
+    "AVG",
+    "BIT_AND",
+    "BIT_OR",
+    "BIT_XOR",
+    "BOOL_AND",
+    "BOOL_OR",
+    "COUNT",
+    "COUNTIF",
+    "COUNT_IF",
+    "EVERY",
+    "MAX",
+    "MEDIAN",
+    "MIN",
+    "STDDEV",
+    "STDDEV_POP",
+    "STDDEV_SAMP",
+    "SUM",
+    "VARIANCE",
+    "VAR_POP",
+    "VAR_SAMP",
+];
 
-/// Scan source for the first `OVER` keyword (case-insensitive, word-boundary)
-/// and return its 1-indexed (line, col). Falls back to (1, 1).
-fn find_over_pos(source: &str) -> (usize, usize) {
-    let keyword = "OVER";
-    let upper = source.to_ascii_uppercase();
-    let kw_len = keyword.len();
-    let bytes = upper.as_bytes();
-    let len = bytes.len();
+/// True if `func` is such an aggregate and its frame is the whole partition, so
+/// that every row gets the same rows whatever the order.
+fn ignores_order(func: &Function, window: &WindowSpec) -> bool {
+    let is_whole_partition = window.window_frame.as_ref().is_some_and(|frame| {
+        matches!(frame.start_bound, WindowFrameBound::Preceding(None))
+            && matches!(frame.end_bound, Some(WindowFrameBound::Following(None)))
+    });
+    let name = func.name.0.last().map(|name| name.value.to_ascii_uppercase());
+    is_whole_partition && name.is_some_and(|name| UNORDERED_AGGREGATES.contains(&name.as_str()))
+}
 
-    let mut pos = 0;
-    while pos + kw_len <= len {
-        if let Some(rel) = upper[pos..].find(keyword) {
-            let abs = pos + rel;
-
-            let before_ok = abs == 0 || {
-                let b = bytes[abs - 1];
-                !b.is_ascii_alphanumeric() && b != b'_'
-            };
-            let after = abs + kw_len;
-            let after_ok = after >= len || {
-                let b = bytes[after];
-                !b.is_ascii_alphanumeric() && b != b'_'
-            };
-
-            if before_ok && after_ok {
-                return line_col(source, abs);
-            }
-
-            pos = next_char(&upper, abs);
-        } else {
+/// The window that `over` stands for, together with what it takes over from the
+/// windows in `named`: `OVER (w ROWS ...)` has the ORDER BY of `w`.
+pub(super) fn resolve_window(over: &WindowType, named: &[NamedWindowDefinition]) -> WindowSpec {
+    let mut window = match over {
+        WindowType::WindowSpec(spec) => spec.clone(),
+        WindowType::NamedWindow(name) => same_as(name),
+    };
+    // Windows that name each other would go on forever.
+    for _ in named {
+        let Some(name) = window.window_name.take() else {
             break;
-        }
+        };
+        let has_name = |w: &&NamedWindowDefinition| w.0.value.eq_ignore_ascii_case(&name.value);
+        let base = match named.iter().find(has_name).map(|w| &w.1) {
+            Some(NamedWindowExpr::WindowSpec(spec)) => spec.clone(),
+            Some(NamedWindowExpr::NamedWindow(name)) => same_as(name),
+            None => break,
+        };
+        window = WindowSpec {
+            window_name: base.window_name,
+            partition_by: or_else(window.partition_by, base.partition_by),
+            order_by: or_else(window.order_by, base.order_by),
+            window_frame: window.window_frame.or(base.window_frame),
+        };
     }
+    window
+}
 
-    (1, 1)
+/// A window that is only another name for the window `name`.
+fn same_as(name: &Ident) -> WindowSpec {
+    WindowSpec {
+        window_name: Some(name.clone()),
+        partition_by: Vec::new(),
+        order_by: Vec::new(),
+        window_frame: None,
+    }
+}
+
+fn or_else<T>(own: Vec<T>, inherited: Vec<T>) -> Vec<T> {
+    if own.is_empty() { inherited } else { own }
 }

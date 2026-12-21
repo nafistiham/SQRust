@@ -152,3 +152,49 @@ fn multiple_violations_in_one_query() {
     );
     assert_eq!(diags.len(), 2);
 }
+
+// ── by dialect ───────────────────────────────────────────────────────────────
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    assert!(ctx.parse_errors.is_empty(), "{:?}", ctx.parse_errors);
+    WindowWithoutOrderBy.check(&ctx)
+}
+
+#[test]
+fn order_by_of_a_named_window_no_violation() {
+    let sql = "SELECT SUM(amount) OVER (w ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS running_total\nFROM orders\nWINDOW w AS (ORDER BY created_at);";
+    assert!(check_in("postgres", sql).is_empty());
+    let sql = "SELECT SUM(a) OVER (w2 ROWS UNBOUNDED PRECEDING) FROM t WINDOW w1 AS (ORDER BY id), w2 AS (w1)";
+    assert!(check(sql).is_empty());
+}
+
+#[test]
+fn named_window_without_order_by_one_violation() {
+    let sql = "SELECT SUM(a) OVER w FROM t WINDOW w AS (ROWS UNBOUNDED PRECEDING)";
+    assert_eq!(check(sql).len(), 1);
+}
+
+#[test]
+fn aggregate_over_the_whole_partition_no_violation() {
+    let sql = "SELECT SUM(amount) OVER (PARTITION BY customer_id ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) AS customer_total FROM orders;";
+    assert!(check_in("postgres", sql).is_empty());
+}
+
+#[test]
+fn order_matters_for_other_functions_and_frames() {
+    let sql = "SELECT FIRST_VALUE(a) OVER (ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) FROM t";
+    assert_eq!(check(sql).len(), 1);
+    let sql = "SELECT ARRAY_AGG(a) OVER (ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) FROM t";
+    assert_eq!(check(sql).len(), 1);
+    let sql = "SELECT SUM(a) OVER (ROWS BETWEEN 1 PRECEDING AND UNBOUNDED FOLLOWING) FROM t";
+    assert_eq!(check(sql).len(), 1);
+}
+
+#[test]
+fn position_is_the_over_of_the_window() {
+    let sql = "SELECT SUM(a) OVER (ORDER BY a),\n  SUM(a) FILTER (WHERE a > 1) OVER (ROWS UNBOUNDED PRECEDING) FROM t";
+    let diags = check_in("postgres", sql);
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 31));
+}
