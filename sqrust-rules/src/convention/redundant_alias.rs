@@ -8,6 +8,11 @@ impl Rule for RedundantAlias {
         "Convention/RedundantAlias"
     }
 
+    /// `Lint/SelfAlias` reports the same.
+    fn enabled_by_default(&self) -> bool {
+        false
+    }
+
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
         if !ctx.parse_errors.is_empty() {
             return Vec::new();

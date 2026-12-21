@@ -9,6 +9,11 @@ impl Rule for SelectStarInCTE {
         "Structure/SelectStarInCTE"
     }
 
+    /// `Convention/SelectStar` reports the same, and other queries too.
+    fn enabled_by_default(&self) -> bool {
+        false
+    }
+
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
         if !ctx.parse_errors.is_empty() {
             return Vec::new();

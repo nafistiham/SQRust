@@ -13,6 +13,12 @@ impl Rule for LateralColumnAlias {
         "Structure/LateralColumnAlias"
     }
 
+    /// `Lint/ColumnAliasInWhere` reports the same for `WHERE`. In `GROUP BY` and
+    /// `HAVING` many databases allow an alias.
+    fn enabled_by_default(&self) -> bool {
+        false
+    }
+
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
         if !ctx.parse_errors.is_empty() {
             return Vec::new();

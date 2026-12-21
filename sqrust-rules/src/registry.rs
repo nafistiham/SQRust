@@ -382,4 +382,44 @@ mod tests {
             assert!(name.split('/').count() == 2, "{name} lacks a category");
         }
     }
+
+    /// Rules that report the same thing, or the opposite of each other. With both
+    /// on, a user reads everything twice or can't satisfy them at all.
+    #[test]
+    fn at_most_one_of_each_pair_is_on() {
+        const PAIRS: &[[&str; 2]] = &[
+            ["Layout/LeadingOperator", "Layout/OperatorAtLineStart"],
+            ["Layout/SelectTargetNewLine", "Layout/SelectColumnPerLine"],
+            [
+                "Layout/SpaceAfterSemicolon",
+                "Layout/NoMultipleStatementsOnLine",
+            ],
+            ["Lint/CommentWithoutSpace", "Layout/CommentSpacing"],
+            [
+                "Lint/AddColumnWithoutDefault",
+                "Lint/AlterTableAddNotNullWithoutDefault",
+            ],
+            ["Convention/CaseElse", "Convention/UnnecessaryElseNull"],
+            ["Ambiguous/CastToVarchar", "Ambiguous/CastWithoutLength"],
+            ["Ambiguous/IntervalExpression", "Ambiguous/DateArithmetic"],
+            ["Structure/MaxSelectColumns", "Structure/ColumnCount"],
+            [
+                "Convention/BooleanComparison",
+                "Ambiguous/ImplicitBooleanComparison",
+            ],
+            ["Convention/RedundantAlias", "Lint/SelfAlias"],
+            ["Structure/OrderByInCte", "Structure/OrderByInSubquery"],
+            ["Structure/SelectStarInCTE", "Convention/SelectStar"],
+            ["Structure/LateralColumnAlias", "Lint/ColumnAliasInWhere"],
+        ];
+        let rules = rules();
+        let is_on = |name: &str| {
+            let rule = rules.iter().find(|rule| rule.name() == name);
+            rule.unwrap_or_else(|| panic!("no rule {name}"))
+                .enabled_by_default()
+        };
+        for [off, on] in PAIRS {
+            assert!(!is_on(off) && is_on(on), "{off} and {on}");
+        }
+    }
 }

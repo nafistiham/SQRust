@@ -115,7 +115,7 @@ A rule about a function or syntax that only some databases have is silent when `
 | Rule | Description |
 |------|-------------|
 | `Convention/AvoidIif` | `IIF` is a SQL Server extension; use `CASE WHEN` |
-| `Convention/BooleanComparison` | Avoid `WHERE flag = TRUE`; use `WHERE flag` |
+| `Convention/BooleanComparison` | `x = TRUE`. `Ambiguous/ImplicitBooleanComparison` covers it *(off by default)* |
 | `Convention/CaseElse` | `CASE` expression without an `ELSE` branch *(off by default)* |
 | `Convention/CastVsConvert` | Prefer `CAST` over `CONVERT` for portability |
 | `Convention/Coalesce` | Prefer `COALESCE` over `ISNULL`/`NVL`/`IFNULL` |
@@ -171,7 +171,7 @@ A rule about a function or syntax that only some databases have is silent when `
 | `Convention/PreferAnsiTrim` | `LTRIM` and `RTRIM`; use `TRIM(LEADING ' ' FROM x)` or `TRAILING`. Silent for BigQuery and Snowflake |
 | `Convention/PreferCoalesceOverNullCase` | `CASE WHEN x IS NULL THEN y ELSE x END` should be `COALESCE(x, y)` |
 | `Convention/PreferExtract` | Use `EXTRACT(YEAR FROM col)` over `YEAR(col)` |
-| `Convention/RedundantAlias` | Alias that is identical to the column name |
+| `Convention/RedundantAlias` | `a AS a`. `Lint/SelfAlias` covers it *(off by default)* |
 | `Convention/SelectDistinctStar` | `SELECT DISTINCT *` — distinct on all columns |
 | `Convention/SelectStar` | Avoid `SELECT *`; list columns explicitly |
 | `Convention/SelectTopN` | `SELECT TOP N` is SQL Server–specific; use `LIMIT` |
@@ -364,22 +364,22 @@ Rules that flag complex or potentially inefficient query structures.
 | `Structure/InsertValuesLimit` | `INSERT ... VALUES` with many rows (consider bulk load) |
 | `Structure/LargeInList` | `IN (...)` list exceeds the configured length; use a temp table or subquery |
 | `Structure/LargeOffset` | `OFFSET` value is very large (full-scan performance risk) |
-| `Structure/LateralColumnAlias` | Column alias used in `WHERE`, `GROUP BY` or `HAVING` |
+| `Structure/LateralColumnAlias` | Column alias used in `WHERE`, `GROUP BY` or `HAVING`. `Lint/ColumnAliasInWhere` covers `WHERE` *(off by default)* |
 | `Structure/LateralJoin` | `LATERAL JOIN` is not supported in all dialects |
 | `Structure/LimitWithoutOrderBy` | `LIMIT` without `ORDER BY` returns arbitrary rows |
 | `Structure/MaxJoinOnConditions` | `JOIN ON` clause with many conditions |
-| `Structure/MaxSelectColumns` | SELECT list exceeds configured max column count |
+| `Structure/MaxSelectColumns` | More than 20 columns in a `SELECT`. `Structure/ColumnCount` covers it *(off by default)* |
 | `Structure/MixedAggregateAndColumns` | Non-aggregated columns mixed with aggregate functions without `GROUP BY` |
 | `Structure/MultipleStatementsInFile` | File contains multiple statements; consider one statement per file |
 | `Structure/NaturalJoin` | `NATURAL JOIN` — join columns are implicit |
 | `Structure/NestedAggregate` | Aggregate function nested inside another aggregate |
 | `Structure/NestedCaseInElse` | `CASE` nested in the `ELSE` branch of another `CASE` |
 | `Structure/NestedSubquery` | Subquery nested inside another subquery |
-| `Structure/OrderByInCte` | `ORDER BY` inside a CTE has no effect unless paired with `LIMIT` |
+| `Structure/OrderByInCte` | `ORDER BY` in a CTE. `Structure/OrderByInSubquery` covers it *(off by default)* |
 | `Structure/OrderByInSubquery` | `ORDER BY` in a subquery without `LIMIT`, `OFFSET`, `FETCH` or `TOP` has no effect |
 | `Structure/ScalarSubqueryInSelect` | Scalar subquery in SELECT list |
 | `Structure/SelectOnlyLiterals` | `SELECT` only literal values (no columns) |
-| `Structure/SelectStarInCTE` | `SELECT *` inside a CTE definition |
+| `Structure/SelectStarInCTE` | `SELECT *` in a CTE. `Convention/SelectStar` covers it *(off by default)* |
 | `Structure/SetOpPrecedence` | `UNION`/`INTERSECT`/`EXCEPT` without explicit parentheses |
 | `Structure/SubqueryInHaving` | Subquery in `HAVING` clause |
 | `Structure/SubqueryInJoinCondition` | Subquery in a `JOIN ON` condition |
