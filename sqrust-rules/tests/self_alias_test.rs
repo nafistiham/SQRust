@@ -97,3 +97,42 @@ fn function_with_alias_no_violation() {
     let diags = check(sql);
     assert!(diags.is_empty());
 }
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    SelfAlias.check(&FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect)))
+}
+
+/// The line and column of each violation.
+fn places(diags: &[sqrust_core::Diagnostic]) -> Vec<(usize, usize)> {
+    diags.iter().map(|d| (d.line, d.col)).collect()
+}
+
+#[test]
+fn an_alias_that_changes_the_case_is_kept() {
+    let sql = "SELECT id AS \"ID\" FROM users;";
+    for dialect in ["postgres", "mysql", "bigquery", "duckdb"] {
+        assert!(check_in(dialect, sql).is_empty(), "{dialect}");
+    }
+    assert!(check_in("duckdb", "SELECT id AS Id FROM users").is_empty());
+    assert!(check_in("snowflake", "SELECT id AS \"id\" FROM users").is_empty());
+}
+
+#[test]
+fn an_alias_that_folds_to_the_column_is_redundant() {
+    assert_eq!(check_in("snowflake", "SELECT id AS \"ID\" FROM users").len(), 1);
+    assert_eq!(check_in("postgres", "SELECT id AS \"id\" FROM users").len(), 1);
+    assert_eq!(check_in("postgres", "SELECT u.id AS ID FROM users u").len(), 1);
+    assert_eq!(check_in("mysql", "SELECT `id` AS id FROM users").len(), 1);
+}
+
+#[test]
+fn the_alias_is_reported_where_it_is() {
+    let sql = "SELECT id AS key FROM t;\nSELECT id AS id,\n  a AS a FROM t;";
+    assert_eq!(places(&check(sql)), [(2, 14), (3, 8)]);
+}
+
+#[test]
+fn an_accent_in_a_tag_does_not_move_the_position() {
+    let sql = "{{ config(tags='é') }} SELECT id AS id FROM t";
+    assert_eq!(places(&check(sql)), [(1, 37)]);
+}
