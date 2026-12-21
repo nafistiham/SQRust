@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct SpaceAroundBitwiseOperator;
 
@@ -37,7 +37,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
         let space_after = i + 1 >= len || bytes[i + 1] == b' ' || bytes[i + 1] == b'\t' || bytes[i + 1] == b'\n';
 
         if !space_before || !space_after {
-            let (line, col) = offset_to_line_col(source, i);
+            let (line, col) = line_col(source, i);
             diags.push(Diagnostic {
                 rule: rule_name,
                 message: format!("Missing space around bitwise operator '{}'", byte as char),
@@ -48,11 +48,4 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
     }
 
     diags
-}
-
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p).unwrap_or(offset + 1);
-    (line, col)
 }

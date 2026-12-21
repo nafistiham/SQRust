@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
 use crate::capitalisation::is_word_char;
 
 pub struct SetOperatorNewLine;
@@ -42,7 +42,7 @@ impl Rule for SetOperatorNewLine {
                         && bytes[after_kw + 1] == b'-');
 
                 if !newline_before || !newline_after {
-                    let (line, col) = offset_to_line_col(source, kw_start);
+                    let (line, col) = line_col(source, kw_start);
                     diags.push(Diagnostic {
                         rule: "Layout/SetOperatorNewLine",
                         message: "Set operator (UNION/INTERSECT/EXCEPT) must be on its own line, surrounded by newlines".to_string(),
@@ -119,11 +119,4 @@ fn match_kw(bytes: &[u8], skip_map: &SkipMap, i: usize, kw: &[u8]) -> Option<usi
         return None;
     }
     Some(end)
-}
-
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset.min(source.len())];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

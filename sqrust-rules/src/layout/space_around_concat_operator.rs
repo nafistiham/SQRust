@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 
 pub struct SpaceAroundConcatOperator;
 
@@ -86,7 +86,7 @@ impl Rule for SpaceAroundConcatOperator {
                     || bytes[after_idx] == b'\r';
 
                 if !has_space_before || !has_space_after {
-                    let (line, col) = byte_offset_to_line_col(src, i);
+                    let (line, col) = line_col(src, i);
                     diags.push(Diagnostic {
                         rule: self.name(),
                         message: "Missing space around || concat operator \u{2014} use 'a || b' style"
@@ -106,22 +106,4 @@ impl Rule for SpaceAroundConcatOperator {
 
         diags
     }
-}
-
-/// Convert a byte offset into 1-based (line, col).
-fn byte_offset_to_line_col(src: &str, offset: usize) -> (usize, usize) {
-    let mut line = 1usize;
-    let mut col = 1usize;
-    for (i, ch) in src.char_indices() {
-        if i == offset {
-            break;
-        }
-        if ch == '\n' {
-            line += 1;
-            col = 1;
-        } else {
-            col += 1;
-        }
-    }
-    (line, col)
 }

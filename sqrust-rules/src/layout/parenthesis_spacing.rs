@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct ParenthesisSpacing;
 
@@ -95,7 +95,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
             && bytes[i + 1] == b' '
             && !skip[i + 1]
         {
-            let (line, col) = byte_offset_to_line_col(source, i + 1);
+            let (line, col) = line_col(source, i + 1);
             diags.push(Diagnostic {
                 rule: rule_name,
                 message: "Space after opening parenthesis; remove the space".to_string(),
@@ -114,7 +114,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
             && !skip[i]
             && !is_indentation_before(bytes, i + 1)
         {
-            let (line, col) = byte_offset_to_line_col(source, i);
+            let (line, col) = line_col(source, i);
             diags.push(Diagnostic {
                 rule: rule_name,
                 message: "Space before closing parenthesis; remove the space".to_string(),
@@ -125,21 +125,4 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
     }
 
     diags
-}
-
-/// Converts a byte offset into a 1-indexed (line, col) pair.
-fn byte_offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let mut line = 1usize;
-    let mut line_start = 0usize;
-    for (i, ch) in source.char_indices() {
-        if i == offset {
-            break;
-        }
-        if ch == '\n' {
-            line += 1;
-            line_start = i + 1;
-        }
-    }
-    let col = offset - line_start + 1;
-    (line, col)
 }

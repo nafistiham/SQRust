@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct SpaceAroundEquals;
 
@@ -123,7 +123,7 @@ fn find_violations(source: &str, skip_map: &SkipMap, rule_name: &'static str) ->
         let missing_after = !is_whitespace(next_byte) && next_byte != b'\0';
 
         if missing_before || missing_after {
-            let (line, col) = byte_offset_to_line_col(source, i);
+            let (line, col) = line_col(source, i);
             diags.push(Diagnostic {
                 rule: rule_name,
                 message: "Operator '=' should have spaces on both sides".to_string(),
@@ -139,21 +139,4 @@ fn find_violations(source: &str, skip_map: &SkipMap, rule_name: &'static str) ->
 #[inline]
 fn is_whitespace(b: u8) -> bool {
     b == b' ' || b == b'\t' || b == b'\n' || b == b'\r'
-}
-
-/// Converts a byte offset into a 1-indexed (line, col) pair.
-fn byte_offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let mut line = 1usize;
-    let mut line_start = 0usize;
-    for (i, ch) in source.char_indices() {
-        if i == offset {
-            break;
-        }
-        if ch == '\n' {
-            line += 1;
-            line_start = i + 1;
-        }
-    }
-    let col = offset - line_start + 1;
-    (line, col)
 }

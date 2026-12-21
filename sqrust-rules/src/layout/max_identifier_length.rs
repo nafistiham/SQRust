@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 
 pub struct MaxIdentifierLength {
     pub max_length: usize,
@@ -66,7 +66,7 @@ impl Rule for MaxIdentifierLength {
                 let content = &src[content_start..i];
                 i += 1; // closing quote
                 if content.len() > max {
-                    let (line, col) = offset_to_line_col(src, start);
+                    let (line, col) = line_col(src, start);
                     diags.push(Diagnostic {
                         rule: "Layout/MaxIdentifierLength",
                         message: format!(
@@ -91,7 +91,7 @@ impl Rule for MaxIdentifierLength {
                 let ident = &src[start..i];
                 // Skip SQL keywords.
                 if !is_keyword(ident) && ident.len() > max {
-                    let (line, col) = offset_to_line_col(src, start);
+                    let (line, col) = line_col(src, start);
                     diags.push(Diagnostic {
                         rule: "Layout/MaxIdentifierLength",
                         message: format!(
@@ -135,11 +135,4 @@ fn is_keyword(s: &str) -> bool {
     KEYWORDS
         .iter()
         .any(|k| k.eq_ignore_ascii_case(s))
-}
-
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

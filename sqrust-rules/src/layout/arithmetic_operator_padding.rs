@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 
 pub struct ArithmeticOperatorPadding;
 
@@ -62,7 +62,7 @@ impl Rule for ArithmeticOperatorPadding {
                 let space_after = i + 1 >= len || is_space(bytes[i + 1]);
 
                 if !space_before || !space_after {
-                    let (line, col) = offset_to_line_col(source, i);
+                    let (line, col) = line_col(source, i);
                     diags.push(Diagnostic {
                         rule: self.name(),
                         message: format!(
@@ -108,11 +108,4 @@ fn next_non_whitespace(bytes: &[u8], pos: usize, len: usize) -> Option<u8> {
         j += 1;
     }
     None
-}
-
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset.min(source.len())];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

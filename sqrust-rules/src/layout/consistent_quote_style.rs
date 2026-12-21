@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 
 pub struct ConsistentQuoteStyle;
 
@@ -108,7 +108,7 @@ impl Rule for ConsistentQuoteStyle {
         if single_quote_count > 0 && double_quote_count > 0 {
             // Compute line/col from the position of the first double-quoted string
             let pos = first_double_quote_pos.unwrap_or(0);
-            let (line, col) = byte_offset_to_line_col(src, pos);
+            let (line, col) = line_col(src, pos);
             vec![Diagnostic {
                 rule: self.name(),
                 message:
@@ -121,22 +121,4 @@ impl Rule for ConsistentQuoteStyle {
             Vec::new()
         }
     }
-}
-
-/// Convert a byte offset into 1-based (line, col).
-fn byte_offset_to_line_col(src: &str, offset: usize) -> (usize, usize) {
-    let mut line = 1usize;
-    let mut col = 1usize;
-    for (i, ch) in src.char_indices() {
-        if i == offset {
-            break;
-        }
-        if ch == '\n' {
-            line += 1;
-            col = 1;
-        } else {
-            col += 1;
-        }
-    }
-    (line, col)
 }

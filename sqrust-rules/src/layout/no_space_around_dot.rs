@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct NoSpaceAroundDot;
 
@@ -18,19 +18,6 @@ fn is_word_char(b: u8) -> bool {
 
 fn is_digit(b: u8) -> bool {
     b.is_ascii_digit()
-}
-
-fn byte_offset_to_line_col(bytes: &[u8], offset: usize) -> (usize, usize) {
-    let mut line = 1usize;
-    let mut line_start = 0usize;
-    for i in 0..offset {
-        if bytes[i] == b'\n' {
-            line += 1;
-            line_start = i + 1;
-        }
-    }
-    let col = offset - line_start + 1;
-    (line, col)
 }
 
 fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec<Diagnostic> {
@@ -101,7 +88,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
         let after_is_word = after_char.map(is_word_char).unwrap_or(false);
 
         if (space_before || space_after) && (before_is_word || after_is_word) {
-            let (line, col) = byte_offset_to_line_col(bytes, pos);
+            let (line, col) = line_col(source, pos);
             diags.push(Diagnostic {
                 rule: rule_name,
                 message: "Spaces around '.' in qualified name — use 'schema.table' not 'schema . table'".to_string(),

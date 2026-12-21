@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct CaseEndNewLine;
 
@@ -45,7 +45,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
                 let before_slice = &source[line_start..i];
                 if !before_slice.trim_start().is_empty() {
                     // There is non-whitespace content before END on this line.
-                    let (line_num, col) = offset_to_line_col(source, i);
+                    let (line_num, col) = line_col(source, i);
                     diags.push(Diagnostic {
                         rule: rule_name,
                         message:
@@ -80,24 +80,6 @@ fn find_line_start(bytes: &[u8], offset: usize) -> usize {
         }
         i -= 1;
     }
-}
-
-/// Convert a byte offset in `source` to (line, col), both 1-indexed.
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let mut line = 1usize;
-    let mut col = 1usize;
-    for (i, ch) in source.char_indices() {
-        if i == offset {
-            break;
-        }
-        if ch == '\n' {
-            line += 1;
-            col = 1;
-        } else {
-            col += 1;
-        }
-    }
-    (line, col)
 }
 
 /// Returns `true` if `source` contains `keyword` (uppercase) as a whole word.

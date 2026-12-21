@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 
 pub struct UnnecessaryAliasQuoting;
 
@@ -52,19 +52,6 @@ fn is_simple_identifier(name: &str) -> bool {
     }
     let lower = name.to_ascii_lowercase();
     !RESERVED_KEYWORDS.contains(&lower.as_str())
-}
-
-fn byte_offset_to_line_col(bytes: &[u8], offset: usize) -> (usize, usize) {
-    let mut line = 1usize;
-    let mut line_start = 0usize;
-    for i in 0..offset {
-        if bytes[i] == b'\n' {
-            line += 1;
-            line_start = i + 1;
-        }
-    }
-    let col = offset - line_start + 1;
-    (line, col)
 }
 
 fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
@@ -123,7 +110,7 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
                         };
 
                         if is_simple_identifier(alias) {
-                            let (line, col) = byte_offset_to_line_col(bytes, j);
+                            let (line, col) = line_col(source, j);
                             diags.push(Diagnostic {
                                 rule: rule_name,
                                 message: format!(

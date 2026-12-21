@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 
 pub struct CommentStyle;
 
@@ -77,7 +77,7 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
             if !has_newline || !closed {
                 // Only flag if there was no newline (i.e. single-line usage)
                 if !has_newline {
-                    let (line, col) = byte_offset_to_line_col(source, start);
+                    let (line, col) = line_col(source, start);
                     diags.push(Diagnostic {
                         rule: rule_name,
                         message:
@@ -96,21 +96,4 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
     }
 
     diags
-}
-
-/// Converts a byte offset into a 1-indexed (line, col) pair.
-fn byte_offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let mut line = 1usize;
-    let mut line_start = 0usize;
-    for (i, ch) in source.char_indices() {
-        if i == offset {
-            break;
-        }
-        if ch == '\n' {
-            line += 1;
-            line_start = i + 1;
-        }
-    }
-    let col = offset - line_start + 1;
-    (line, col)
 }

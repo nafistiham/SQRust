@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 
 pub struct ComparisonOperatorSpacing;
 
@@ -88,7 +88,7 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
         if bytes[i] == b'!' && i + 1 < len && bytes[i + 1] == b'=' {
             let op = "!=";
             if !well_spaced(bytes, i, 2) {
-                let (line, col) = byte_offset_to_line_col(source, i);
+                let (line, col) = line_col(source, i);
                 diags.push(make_diag(rule_name, op, line, col));
             }
             i += 2;
@@ -107,7 +107,7 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
             if i + 1 < len && (bytes[i + 1] == b'>' || bytes[i + 1] == b'=') {
                 let op = if bytes[i + 1] == b'>' { "<>" } else { "<=" };
                 if !well_spaced(bytes, i, 2) {
-                    let (line, col) = byte_offset_to_line_col(source, i);
+                    let (line, col) = line_col(source, i);
                     diags.push(make_diag(rule_name, op, line, col));
                 }
                 i += 2;
@@ -125,7 +125,7 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
             }
             // Single <
             if !well_spaced(bytes, i, 1) {
-                let (line, col) = byte_offset_to_line_col(source, i);
+                let (line, col) = line_col(source, i);
                 diags.push(make_diag(rule_name, "<", line, col));
             }
             i += 1;
@@ -142,7 +142,7 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
             if i + 1 < len && bytes[i + 1] == b'=' {
                 let op = ">=";
                 if !well_spaced(bytes, i, 2) {
-                    let (line, col) = byte_offset_to_line_col(source, i);
+                    let (line, col) = line_col(source, i);
                     diags.push(make_diag(rule_name, op, line, col));
                 }
                 i += 2;
@@ -159,7 +159,7 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
                 continue;
             }
             if !well_spaced(bytes, i, 1) {
-                let (line, col) = byte_offset_to_line_col(source, i);
+                let (line, col) = line_col(source, i);
                 diags.push(make_diag(rule_name, ">", line, col));
             }
             i += 1;
@@ -200,21 +200,4 @@ fn make_diag(rule_name: &'static str, op: &str, line: usize, col: usize) -> Diag
         line,
         col,
     }
-}
-
-/// Converts a byte offset into a 1-indexed (line, col) pair.
-fn byte_offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let mut line = 1usize;
-    let mut line_start = 0usize;
-    for (i, ch) in source.char_indices() {
-        if i == offset {
-            break;
-        }
-        if ch == '\n' {
-            line += 1;
-            line_start = i + 1;
-        }
-    }
-    let col = offset - line_start + 1;
-    (line, col)
 }

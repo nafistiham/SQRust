@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 
 pub struct NestedParentheses {
     pub max_depth: usize,
@@ -59,7 +59,7 @@ fn find_violations(source: &str, rule_name: &'static str, max_depth: usize) -> V
             depth += 1;
             if depth > max_depth && !over_max {
                 over_max = true;
-                let (line, col) = byte_offset_to_line_col(source, i);
+                let (line, col) = line_col(source, i);
                 diags.push(Diagnostic {
                     rule: rule_name,
                     message: format!(
@@ -85,21 +85,4 @@ fn find_violations(source: &str, rule_name: &'static str, max_depth: usize) -> V
     }
 
     diags
-}
-
-/// Converts a byte offset into a 1-indexed (line, col) pair.
-fn byte_offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let mut line = 1usize;
-    let mut line_start = 0usize;
-    for (i, ch) in source.char_indices() {
-        if i == offset {
-            break;
-        }
-        if ch == '\n' {
-            line += 1;
-            line_start = i + 1;
-        }
-    }
-    let col = offset - line_start + 1;
-    (line, col)
 }

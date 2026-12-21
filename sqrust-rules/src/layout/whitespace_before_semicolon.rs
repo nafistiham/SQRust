@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 
 pub struct WhitespaceBeforeSemicolon;
 
@@ -85,7 +85,7 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
                 while ws_start > 0 && (bytes[ws_start - 1] == b' ' || bytes[ws_start - 1] == b'\t') {
                     ws_start -= 1;
                 }
-                let (line, col) = byte_offset_to_line_col(source, ws_start);
+                let (line, col) = line_col(source, ws_start);
                 diags.push(Diagnostic {
                     rule: rule_name,
                     message: "Unexpected whitespace before semicolon".to_string(),
@@ -189,21 +189,4 @@ fn apply_fix(source: &str) -> String {
         .collect();
 
     String::from_utf8(kept).expect("only ASCII whitespace removed from valid UTF-8")
-}
-
-/// Converts a byte offset into a 1-indexed (line, col) pair.
-fn byte_offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let mut line = 1usize;
-    let mut line_start = 0usize;
-    for (i, ch) in source.char_indices() {
-        if i == offset {
-            break;
-        }
-        if ch == '\n' {
-            line += 1;
-            line_start = i + 1;
-        }
-    }
-    let col = offset - line_start + 1;
-    (line, col)
 }

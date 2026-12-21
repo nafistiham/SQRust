@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
 use crate::capitalisation::is_word_char;
 
 pub struct BlankLineAfterCte;
@@ -104,7 +104,7 @@ fn scan_ctes(
 
         // Check if the gap contains a blank line (two or more consecutive newlines)
         if !has_blank_line(gap) {
-            let (line, col) = offset_to_line_col(source, comma_pos);
+            let (line, col) = line_col(source, comma_pos);
             diags.push(Diagnostic {
                 rule,
                 message: "Consecutive CTE definitions should be separated by a blank line".to_string(),
@@ -143,11 +143,4 @@ fn has_blank_line(bytes: &[u8]) -> bool {
         }
     }
     false
-}
-
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset.min(source.len())];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

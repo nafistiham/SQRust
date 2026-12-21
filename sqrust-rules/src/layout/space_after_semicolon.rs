@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 
 pub struct SpaceAfterSemicolon;
 
@@ -49,7 +49,7 @@ impl Rule for SpaceAfterSemicolon {
                     let is_comment = j + 1 < len && bytes[j] == b'-' && bytes[j + 1] == b'-';
                     let is_block_comment = j + 1 < len && bytes[j] == b'/' && bytes[j + 1] == b'*';
                     if !is_comment && !is_block_comment {
-                        let (line, col) = offset_to_line_col(&ctx.source, semi_offset);
+                        let (line, col) = line_col(&ctx.source, semi_offset);
                         diags.push(Diagnostic {
                             rule: "Layout/SpaceAfterSemicolon",
                             message: "Semicolon must be followed by a newline or end of file; each statement should be on its own line".to_string(),
@@ -64,11 +64,4 @@ impl Rule for SpaceAfterSemicolon {
 
         diags
     }
-}
-
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

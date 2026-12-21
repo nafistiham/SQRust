@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 
 pub struct SingleSpaceAfterComma;
 
@@ -43,7 +43,7 @@ impl Rule for SingleSpaceAfterComma {
             };
 
             if bad {
-                let (line, col) = byte_offset_to_line_col(&ctx.source, i);
+                let (line, col) = line_col(&ctx.source, i);
                 diags.push(Diagnostic {
                     rule: self.name(),
                     message: "Expected single space after comma".to_string(),
@@ -55,22 +55,4 @@ impl Rule for SingleSpaceAfterComma {
 
         diags
     }
-}
-
-/// Converts a byte offset into a 1-indexed (line, col) pair.
-/// Col counts bytes (ASCII SQL is byte == char for identifiers).
-fn byte_offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let mut line = 1usize;
-    let mut line_start = 0usize;
-    for (i, ch) in source.char_indices() {
-        if i == offset {
-            break;
-        }
-        if ch == '\n' {
-            line += 1;
-            line_start = i + 1;
-        }
-    }
-    let col = offset - line_start + 1;
-    (line, col)
 }
