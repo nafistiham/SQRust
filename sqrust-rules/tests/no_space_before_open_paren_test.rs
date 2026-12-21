@@ -155,3 +155,9 @@ fn violation_line_and_col_are_nonzero() {
     assert!(diags[0].line > 0);
     assert!(diags[0].col > 0);
 }
+
+#[test]
+fn table_with_a_column_list_no_violation() {
+    let sql = "CREATE TABLE users\t(id INT);\nINSERT INTO users\t(id) VALUES\t(1);\n";
+    assert!(NoSpaceBeforeOpenParen.check(&ctx(sql)).is_empty());
+}

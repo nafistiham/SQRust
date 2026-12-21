@@ -127,3 +127,38 @@ fn violation_message_contains_function_name_and_hint() {
         "message should contain the corrected form"
     );
 }
+
+#[test]
+fn table_with_a_column_list_no_violation() {
+    for sql in [
+        "CREATE TABLE users (\n  id INT,\n  name VARCHAR(20)\n);\n\nINSERT INTO users (id, name) VALUES (1, 'a');\n",
+        "CREATE TABLE rank (id INT)",
+        "CREATE TABLE IF NOT EXISTS rank (id INT)",
+        "INSERT INTO sales.rank (id) VALUES (1)",
+        "ALTER TABLE a ADD FOREIGN KEY (b) REFERENCES rank (id)",
+        "WITH rank (id) AS (SELECT 1) SELECT id FROM rank",
+        "CREATE INDEX idx ON users (id)",
+    ] {
+        assert!(FunctionCallSpacing.check(&ctx(sql)).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn syntax_before_a_parenthesis_no_violation() {
+    for sql in [
+        "SELECT COUNT(*) FILTER (WHERE a > 1) FROM t",
+        "SELECT a FROM t GROUP BY ROLLUP (a)",
+        "SELECT a FROM t GROUP BY GROUPING SETS (a, b)",
+        "SELECT * REPLACE (a + 1 AS a) FROM t",
+        "CREATE TABLE t (a DECIMAL (10, 2), PRIMARY KEY (a))",
+    ] {
+        assert!(FunctionCallSpacing.check(&ctx(sql)).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn violation_points_to_the_space() {
+    let diags = FunctionCallSpacing.check(&ctx("SELECT a,\n  dateadd  (day, 1, d)\nFROM t"));
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 10));
+}
