@@ -1,23 +1,30 @@
-use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
+use super::{calls, diagnostics, is_dialect};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct RegexpFunction;
 
-/// Regexp function names that are dialect-specific (matched as function calls with `(`).
-const REGEXP_FUNCTIONS: &[&str] = &[
-    "REGEXP_LIKE",
-    "REGEXP_CONTAINS",
-    "REGEXP_EXTRACT",
-    "REGEXP_MATCH",
-    "REGEXP_MATCHES",
-    "REGEXP_SUBSTR",
-    "REGEXP_INSTR",
-    "REGEXP_COUNT",
-    "REGEXP_REPLACE",
-    "REGEXP_SPLIT_TO_ARRAY",
+/// Each function, with the dialects that have it.
+const FUNCTIONS: &[(&str, &[&str])] = &[
+    ("REGEXP_LIKE", &["mysql", "postgres", "snowflake"]),
+    ("REGEXP_CONTAINS", &["bigquery"]),
+    ("REGEXP_EXTRACT", &["bigquery", "duckdb"]),
+    ("REGEXP_MATCH", &["postgres"]),
+    ("REGEXP_MATCHES", &["duckdb", "postgres"]),
+    (
+        "REGEXP_SUBSTR",
+        &["bigquery", "mysql", "postgres", "snowflake"],
+    ),
+    (
+        "REGEXP_INSTR",
+        &["bigquery", "mysql", "postgres", "snowflake"],
+    ),
+    ("REGEXP_COUNT", &["postgres", "snowflake"]),
+    (
+        "REGEXP_REPLACE",
+        &["bigquery", "duckdb", "mysql", "postgres", "snowflake"],
+    ),
+    ("REGEXP_SPLIT_TO_ARRAY", &["duckdb", "postgres"]),
 ];
-
-/// `RLIKE` is an operator keyword, not a function call — matched as a standalone keyword.
-const RLIKE_KEYWORD: &str = "RLIKE";
 
 impl Rule for RegexpFunction {
     fn name(&self) -> &'static str {
@@ -25,131 +32,27 @@ impl Rule for RegexpFunction {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        find_violations(&ctx.source, ctx.skip_map(), self.name())
-    }
-}
-
-fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec<Diagnostic> {
-    let bytes = source.as_bytes();
-    let len = bytes.len();
-
-    if len == 0 {
-        return Vec::new();
-    }
-
-    let mut diags = Vec::new();
-
-    // Scan for each regexp function name followed by '('
-    for func_name in REGEXP_FUNCTIONS {
-        scan_for_function(source, bytes, len, skip, func_name, rule_name, &mut diags);
-    }
-
-    // Scan for RLIKE as a standalone keyword (operator form)
-    scan_for_keyword(source, bytes, len, skip, RLIKE_KEYWORD, rule_name, &mut diags);
-
-    // Sort diagnostics by line then col for stable output
-    diags.sort_by(|a, b| a.line.cmp(&b.line).then(a.col.cmp(&b.col)));
-
-    diags
-}
-
-/// Scan for `func_name(` (case-insensitive) with word boundaries.
-fn scan_for_function(
-    source: &str,
-    bytes: &[u8],
-    len: usize,
-    skip: &[bool],
-    func_name: &str,
-    rule_name: &'static str,
-    diags: &mut Vec<Diagnostic>,
-) {
-    let kw = func_name.as_bytes();
-    let kw_len = kw.len();
-    let mut i = 0;
-
-    while i + kw_len <= len {
-        if skip[i] {
-            i += 1;
-            continue;
-        }
-
-        // Word boundary before
-        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
-        if before_ok && bytes[i..i + kw_len].eq_ignore_ascii_case(kw) {
-            let after = i + kw_len;
-            // Word boundary after: next char must not be a word char
-            let after_ok = after >= len || !is_word_byte(bytes[after]);
-            if after_ok {
-                // Check that after optional whitespace there is a '('
-                let mut j = after;
-                while j < len && (bytes[j] == b' ' || bytes[j] == b'\t') {
-                    j += 1;
-                }
-                if j < len && bytes[j] == b'(' {
-                    let (line, col) = line_col(source, i);
-                    diags.push(Diagnostic {
-                        rule: rule_name,
-                        message: format!(
-                            "{func} is dialect-specific regexp syntax — different databases use \
-                             different regexp functions with inconsistent behavior; consider \
-                             abstracting via a dbt macro",
-                            func = func_name
-                        ),
-                        line,
-                        col,
-                    });
-                    i += kw_len;
-                    continue;
-                }
+        let mut found = Vec::new();
+        for (name, native_to) in FUNCTIONS {
+            if !is_dialect(ctx, native_to) {
+                found.extend(calls(ctx, name).map(|i| (ctx.tokens()[i].start, message(name))));
             }
         }
-
-        i += 1;
+        if !is_dialect(ctx, &["mysql", "snowflake"]) {
+            let operators = ctx
+                .tokens()
+                .iter()
+                .filter(|token| token.is_word(&ctx.source, "RLIKE"));
+            found.extend(operators.map(|token| (token.start, message("RLIKE"))));
+        }
+        diagnostics(ctx, self.name(), found)
     }
 }
 
-/// Scan for `RLIKE` as a standalone keyword (case-insensitive) with word boundaries.
-fn scan_for_keyword(
-    source: &str,
-    bytes: &[u8],
-    len: usize,
-    skip: &[bool],
-    keyword: &str,
-    rule_name: &'static str,
-    diags: &mut Vec<Diagnostic>,
-) {
-    let kw = keyword.as_bytes();
-    let kw_len = kw.len();
-    let mut i = 0;
-
-    while i + kw_len <= len {
-        if skip[i] {
-            i += 1;
-            continue;
-        }
-
-        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
-        if before_ok && bytes[i..i + kw_len].eq_ignore_ascii_case(kw) {
-            let after = i + kw_len;
-            let after_ok = after >= len || !is_word_byte(bytes[after]);
-            if after_ok {
-                let (line, col) = line_col(source, i);
-                diags.push(Diagnostic {
-                    rule: rule_name,
-                    message: format!(
-                        "{func} is dialect-specific regexp syntax — different databases use \
-                         different regexp functions with inconsistent behavior; consider \
-                         abstracting via a dbt macro",
-                        func = keyword
-                    ),
-                    line,
-                    col,
-                });
-                i += kw_len;
-                continue;
-            }
-        }
-
-        i += 1;
-    }
+fn message(name: &str) -> String {
+    format!(
+        "{name} is dialect-specific regexp syntax — different databases use \
+         different regexp functions with inconsistent behavior; consider \
+         abstracting via a dbt macro"
+    )
 }

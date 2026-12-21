@@ -122,3 +122,43 @@ fn regexp_split_to_array_violation() {
     let diags = check("SELECT REGEXP_SPLIT_TO_ARRAY(col, ',') FROM t");
     assert_eq!(diags.len(), 1);
 }
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    RegexpFunction.check(&ctx)
+}
+
+#[test]
+fn a_function_the_dialect_has_is_fine() {
+    for dialect in ["mysql", "postgres", "snowflake"] {
+        assert!(
+            check_in(dialect, "SELECT a FROM t WHERE REGEXP_LIKE(code, 'x')").is_empty(),
+            "{dialect}"
+        );
+    }
+    assert!(check_in(
+        "bigquery",
+        "SELECT REGEXP_EXTRACT(a, r'x') AS b FROM t WHERE REGEXP_CONTAINS(a, r'x')"
+    )
+    .is_empty());
+    for dialect in ["bigquery", "duckdb", "mysql", "postgres", "snowflake"] {
+        assert!(
+            check_in(dialect, "SELECT REGEXP_REPLACE(a, 'x', 'y') AS b FROM t").is_empty(),
+            "{dialect}"
+        );
+    }
+    for dialect in ["mysql", "snowflake"] {
+        assert!(
+            check_in(dialect, "SELECT a FROM t WHERE a RLIKE 'x'").is_empty(),
+            "{dialect}"
+        );
+    }
+    assert_eq!(
+        check_in("bigquery", "SELECT a FROM t WHERE REGEXP_LIKE(code, 'x')").len(),
+        1
+    );
+    assert_eq!(
+        check_in("postgres", "SELECT a FROM t WHERE a RLIKE 'x'").len(),
+        1
+    );
+}
