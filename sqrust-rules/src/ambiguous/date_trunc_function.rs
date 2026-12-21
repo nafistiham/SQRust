@@ -1,6 +1,23 @@
-use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
+use super::{calls, diagnostics, foreign_calls, is_dialect, ForeignFunction};
+use crate::tree::closing_bracket;
+use sqrust_core::{Diagnostic, FileContext, Rule, TokenKind};
 
 pub struct DateTruncFunction;
+
+const FUNCTIONS: &[ForeignFunction] = &[
+    ForeignFunction {
+        name: "DATE_TRUNC",
+        native_to: &["bigquery", "duckdb", "postgres", "snowflake"],
+        message: "DATE_TRUNC() is missing from some databases, such as MySQL, SQL Server and Oracle; where it exists (PostgreSQL, DuckDB, Snowflake, BigQuery) argument order and supported units vary",
+    },
+    ForeignFunction {
+        name: "DATE_FORMAT",
+        native_to: &["mysql"],
+        message: "DATE_FORMAT() is MySQL-specific; use TO_CHAR() (Oracle/PostgreSQL) or FORMAT() (SQL Server) for formatting dates",
+    },
+];
+
+const TRUNC_MESSAGE: &str = "TRUNC() for date truncation is Oracle/Snowflake-specific; use DATE_TRUNC() or DATETRUNC() depending on dialect";
 
 impl Rule for DateTruncFunction {
     fn name(&self) -> &'static str {
@@ -8,90 +25,26 @@ impl Rule for DateTruncFunction {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        find_violations(&ctx.source, ctx.skip_map(), self.name())
+        let mut found = foreign_calls(ctx, self.name(), FUNCTIONS);
+        if !is_dialect(ctx, &["snowflake"]) {
+            let truncs = calls(ctx, "TRUNC").filter(|&i| has_unit(ctx, i + 1));
+            let truncs = truncs.map(|i| (ctx.tokens()[i].start, TRUNC_MESSAGE.to_string()));
+            found.extend(diagnostics(ctx, self.name(), truncs.collect()));
+            found.sort_by_key(|diagnostic| (diagnostic.line, diagnostic.col));
+        }
+        found
     }
 }
 
-/// Function specs: (uppercase name, message).
-const FUNCTIONS: &[(&str, &str)] = &[
-    (
-        "DATE_TRUNC",
-        "DATE_TRUNC() is PostgreSQL/DuckDB-specific; syntax and supported units vary across databases",
-    ),
-    (
-        "DATE_FORMAT",
-        "DATE_FORMAT() is MySQL-specific; use TO_CHAR() (Oracle/PostgreSQL) or FORMAT() (SQL Server) for formatting dates",
-    ),
-    (
-        "TRUNC",
-        "TRUNC() for date truncation is Oracle/PostgreSQL-specific; use DATE_TRUNC() or DATETRUNC() depending on dialect",
-    ),
-];
-
-fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec<Diagnostic> {
-    let bytes = source.as_bytes();
-    let len = bytes.len();
-
-    if len == 0 {
-        return Vec::new();
-    }
-
-    let mut diags = Vec::new();
-
-    for (func_name, message) in FUNCTIONS {
-        scan_for_function(source, bytes, len, skip, func_name, message, rule_name, &mut diags);
-    }
-
-    diags.sort_by(|a, b| a.line.cmp(&b.line).then(a.col.cmp(&b.col)));
-    diags
-}
-
-/// Scan for `func_name(` (case-insensitive) with word boundaries.
-fn scan_for_function(
-    source: &str,
-    bytes: &[u8],
-    len: usize,
-    skip: &[bool],
-    func_name: &str,
-    message: &str,
-    rule_name: &'static str,
-    diags: &mut Vec<Diagnostic>,
-) {
-    let kw = func_name.as_bytes();
-    let kw_len = kw.len();
-    let mut i = 0;
-
-    while i + kw_len <= len {
-        if skip[i] {
-            i += 1;
-            continue;
-        }
-
-        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
-        if before_ok && bytes[i..i + kw_len].eq_ignore_ascii_case(kw) {
-            let after = i + kw_len;
-            // Word boundary after: next char must not be a word char
-            let after_ok = after >= len || !is_word_byte(bytes[after]);
-            if after_ok {
-                // Skip optional whitespace then check for '('
-                let mut j = after;
-                while j < len && (bytes[j] == b' ' || bytes[j] == b'\t') {
-                    j += 1;
-                }
-                if j < len && bytes[j] == b'(' {
-                    let (line, col) = line_col(source, i);
-                    diags.push(Diagnostic {
-                        rule: rule_name,
-                        message: message.to_string(),
-                        line,
-                        col,
-                    });
-                    i += kw_len;
-                    continue;
-                }
-            }
-        }
-
-        i += 1;
-    }
+/// True if the last argument is a string, such as the `'MONTH'` that makes
+/// `TRUNC` work on a date. For a number it is a count of digits.
+fn has_unit(ctx: &FileContext, open: usize) -> bool {
+    let tokens = ctx.tokens();
+    let Some(close) = closing_bracket(&ctx.source, tokens, open) else {
+        return false;
+    };
+    matches!(
+        &tokens[open..close],
+        [.., comma, unit] if comma.is_symbol(&ctx.source, ',') && unit.kind == TokenKind::String
+    )
 }

@@ -138,3 +138,48 @@ fn two_date_trunc_calls() {
     let diags = check("SELECT DATE_TRUNC('month', a), DATE_TRUNC('year', b) FROM t");
     assert_eq!(diags.len(), 2);
 }
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    DateTruncFunction.check(&ctx)
+}
+
+#[test]
+fn a_function_the_dialect_has_is_fine() {
+    for dialect in ["bigquery", "duckdb", "postgres", "snowflake"] {
+        assert!(
+            check_in(dialect, "SELECT DATE_TRUNC('month', d) AS m FROM t").is_empty(),
+            "{dialect}"
+        );
+    }
+    assert!(check_in("mysql", "SELECT DATE_FORMAT(d, '%Y') AS m FROM t").is_empty());
+    assert!(check_in("snowflake", "SELECT TRUNC(d, 'MONTH') AS m FROM t").is_empty());
+    assert_eq!(
+        check_in("mysql", "SELECT DATE_TRUNC('month', d) AS m FROM t").len(),
+        1
+    );
+    assert_eq!(
+        check_in("postgres", "SELECT DATE_FORMAT(d, '%Y') AS m FROM t").len(),
+        1
+    );
+}
+
+#[test]
+fn trunc_of_a_number_is_fine() {
+    let queries = [
+        "SELECT TRUNC(price, 2) AS price FROM items",
+        "SELECT TRUNC(price) AS price FROM items",
+        "SELECT TRUNC(a, LENGTH('x')) AS b FROM t",
+    ];
+    for sql in queries {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn position_is_that_of_the_function() {
+    let diags =
+        check("SELECT TRUNC(COALESCE(a, b), 'MONTH') AS x,\n DATE_TRUNC('month', a) AS y FROM t");
+    let places: Vec<_> = diags.iter().map(|d| (d.line, d.col)).collect();
+    assert_eq!(places, [(1, 8), (2, 2)]);
+}
