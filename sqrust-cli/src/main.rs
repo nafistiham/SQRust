@@ -143,7 +143,7 @@ fn dir_is_pruned(dir: &Path, exclude: &[String]) -> bool {
     false
 }
 
-fn collect_sql_files(paths: &[PathBuf], exclude: &[String]) -> Result<Vec<PathBuf>, String> {
+fn collect_sql_files(paths: &[PathBuf], config: &Config) -> Result<Vec<PathBuf>, String> {
     let mut files = Vec::new();
     let mut seen = std::collections::HashSet::new();
 
@@ -161,7 +161,9 @@ fn collect_sql_files(paths: &[PathBuf], exclude: &[String]) -> Result<Vec<PathBu
             if is_hidden(e) {
                 return false;
             }
-            !(e.file_type().is_dir() && e.depth() > 0 && dir_is_pruned(e.path(), exclude))
+            !(e.file_type().is_dir()
+                && e.depth() > 0
+                && dir_is_pruned(&config.path_in_project(e.path()), &config.sqrust.exclude))
         });
         for entry in walker {
             let entry = entry.map_err(|e| format!("Cannot discover SQL files: {}", e))?;
@@ -204,6 +206,24 @@ fn matches_any_glob(path: &Path, patterns: &[String]) -> bool {
         }
     }
     false
+}
+
+/// Patterns that cannot be read, which would otherwise match nothing.
+fn pattern_warnings(config: &Config) -> Vec<String> {
+    let settings = &config.sqrust;
+    [
+        ("include", &settings.include),
+        ("exclude", &settings.exclude),
+    ]
+    .into_iter()
+    .flat_map(|(key, patterns)| patterns.iter().map(move |pattern| (key, pattern)))
+    .filter_map(|(key, pattern)| {
+        let error = glob::Pattern::new(pattern).err()?;
+        Some(format!(
+            "`{key}` lists '{pattern}', which is not a valid pattern: {error}"
+        ))
+    })
+    .collect()
 }
 
 /// Returns true if the path matches any of the exclude glob patterns.
@@ -317,7 +337,11 @@ fn main() {
             let effective_dialect: Option<&str> = cli_dialect.or(config.sqrust.dialect.as_deref());
 
             let all_rules = rules();
-            for warning in config.warnings(&all_rules) {
+            for warning in config
+                .warnings(&all_rules)
+                .into_iter()
+                .chain(pattern_warnings(&config))
+            {
                 eprintln!("sqrust: warning: {}", warning);
             }
             let active_rules: Vec<Box<dyn Rule>> = all_rules
@@ -325,14 +349,17 @@ fn main() {
                 .filter(|r| config.is_enabled(r.as_ref()))
                 .collect();
 
-            let all_files = collect_sql_files(paths, &config.sqrust.exclude).unwrap_or_else(|e| {
+            let all_files = collect_sql_files(paths, &config).unwrap_or_else(|e| {
                 eprintln!("sqrust: {}", e);
                 process::exit(2);
             });
             let files: Vec<PathBuf> = all_files
                 .into_iter()
-                .filter(|p| is_included(p, &config.sqrust.include))
-                .filter(|p| !is_excluded(p, &config.sqrust.exclude))
+                .filter(|p| {
+                    let path = config.path_in_project(p);
+                    is_included(&path, &config.sqrust.include)
+                        && !is_excluded(&path, &config.sqrust.exclude)
+                })
                 .collect();
 
             match cli.command {

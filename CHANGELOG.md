@@ -20,7 +20,8 @@ All notable changes to SQRust are documented here.
 - Strings and comments are recognised the way the selected dialect defines them. Rules had about 100 private versions of this, which disagreed.
 - Columns count characters, so a position after an accented letter is right.
 - Parse errors are reported at their line.
-- `exclude` patterns work on Windows.
+- `exclude` patterns work on Windows. They no longer match folders above the one that holds `sqrust.toml`, and a pattern that can't be read prints a warning.
+- `sqrust check ../other` no longer picks up the `sqrust.toml` of the current folder.
 - Output piped into a program that stops reading, such as `head`, no longer panics.
 - `sqrust rules` reports a broken `sqrust.toml` instead of ignoring it.
 - `install.sh` works on a Mac without `/usr/local/bin`, verifies the checksum of releases that have one, and can install a given version with `SQRUST_VERSION`.

@@ -6,7 +6,8 @@
 # Valid values: ansi | bigquery | snowflake | duckdb | postgres | postgresql | mysql
 # dialect = "ansi"
 
-# Glob patterns for paths to exclude from linting.
+# Glob patterns for paths to exclude from linting. They are relative to the
+# folder of this file, or to any folder in it.
 # Example: skip dbt package installs and build output.
 # Directories named by a plain `dir/**` pattern are skipped during the
 # directory walk, so excluding large build dirs also makes linting faster.

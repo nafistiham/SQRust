@@ -1,7 +1,7 @@
 use crate::Rule;
 use serde::Deserialize;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 /// Top-level `sqrust.toml` structure.
 ///
@@ -21,6 +21,9 @@ pub struct Config {
     pub sqrust: SqrustConfig,
     #[serde(default)]
     pub rules: RulesConfig,
+    /// The folder that holds the file, if there is one.
+    #[serde(skip)]
+    root: Option<PathBuf>,
 }
 
 /// `[sqrust]` section — global linter settings.
@@ -32,12 +35,13 @@ pub struct SqrustConfig {
     /// The --dialect CLI flag overrides this value.
     pub dialect: Option<String>,
 
-    /// Glob patterns for files to include. Default: all `.sql` files found
-    /// by walking the given path.
+    /// Glob patterns for files to include, relative to the folder of
+    /// `sqrust.toml` or any folder in it. Default: all `.sql` files found by
+    /// walking the given path.
     #[serde(default)]
     pub include: Vec<String>,
 
-    /// Glob patterns for paths to exclude.
+    /// Glob patterns for paths to exclude, relative in the same way.
     /// Example: `["dbt_packages/**", "target/**"]`
     #[serde(default)]
     pub exclude: Vec<String>,
@@ -86,10 +90,30 @@ impl Config {
         if let Some(path) = find_config(start) {
             let content = fs::read_to_string(&path)
                 .map_err(|e| format!("Cannot read {}: {}", path.display(), e))?;
-            toml::from_str(&content).map_err(|e| format!("Invalid sqrust.toml: {}", e))
+            let config: Config =
+                toml::from_str(&content).map_err(|e| format!("Invalid sqrust.toml: {}", e))?;
+            Ok(Config {
+                root: path.parent().map(Path::to_path_buf),
+                ..config
+            })
         } else {
             Ok(Config::default())
         }
+    }
+
+    /// `path` as the patterns in `[sqrust]` see it: from the folder of
+    /// `sqrust.toml` on. The folders above are not part of the project, so
+    /// `target/**` must not match a project that is itself in a `target`.
+    pub fn path_in_project(&self, path: &Path) -> PathBuf {
+        let strip = |path: &Path, root: &Path| path.strip_prefix(root).ok().map(Path::to_path_buf);
+        let Some(root) = &self.root else {
+            return path.to_path_buf();
+        };
+        absolute(path)
+            .and_then(|path| strip(&path, root))
+            // One of them may be written through a link, as `/tmp` is on a Mac.
+            .or_else(|| strip(&path.canonicalize().ok()?, &root.canonicalize().ok()?))
+            .unwrap_or_else(|| path.to_path_buf())
     }
 
     /// Returns true if this rule should run.
@@ -99,8 +123,8 @@ impl Config {
             && (rule.enabled_by_default() || is_listed(&self.rules.enable))
     }
 
-    /// Problems with the names in `[rules]` and the patterns in `[sqrust]`.
-    /// Each would otherwise be ignored, and the setting would do nothing.
+    /// Problems with the names in `[rules]`. Each would otherwise be ignored,
+    /// and the setting would do nothing.
     pub fn warnings(&self, rules: &[Box<dyn Rule>]) -> Vec<String> {
         let mut warnings = Vec::new();
         for (key, names) in [
@@ -130,6 +154,27 @@ fn is_name_of(name: &str, rule: &dyn Rule) -> bool {
     rule.name() == name || rule.name().split_once('/').is_some_and(|(_, n)| n == name)
 }
 
+/// The full path. `..` is resolved on disk, since walking up from `/a/b/../c`
+/// would pass through `/a/b`. Otherwise links stay as they are, so a linked
+/// folder belongs to the project it is linked from.
+fn absolute(path: &Path) -> Option<PathBuf> {
+    let goes_up = path.components().any(|part| part == Component::ParentDir);
+    let resolved = if goes_up {
+        path.canonicalize().ok()
+    } else {
+        None
+    };
+    resolved.or_else(|| {
+        Some(
+            std::env::current_dir()
+                .ok()?
+                .join(path)
+                .components()
+                .collect(),
+        )
+    })
+}
+
 /// Walk up from `start` looking for `sqrust.toml`.
 ///
 /// `start` is made absolute first. A relative path such as `.` or `q.sql`
@@ -137,12 +182,7 @@ fn is_name_of(name: &str, rule: &dyn Rule) -> bool {
 /// and `Path::new("").parent()` is `None` — so a `sqrust.toml` in any parent
 /// directory would never be found when the tool is run from a subdirectory.
 fn find_config(start: &Path) -> Option<PathBuf> {
-    let absolute = if start.is_absolute() {
-        start.to_path_buf()
-    } else {
-        std::env::current_dir().ok()?.join(start)
-    };
-
+    let absolute = absolute(start)?;
     let mut dir = if absolute.is_file() {
         absolute.parent()?.to_path_buf()
     } else {

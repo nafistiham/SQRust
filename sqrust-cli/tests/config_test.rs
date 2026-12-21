@@ -83,3 +83,58 @@ fn a_parse_error_points_at_its_line() {
     let line = stdout.lines().find(|l| l.contains("Parse/Error")).unwrap();
     assert!(line.starts_with("q.sql:2:"), "{line}");
 }
+
+#[test]
+fn patterns_do_not_match_folders_above_the_project() {
+    let dir = TempDir::new().unwrap();
+    let project = dir.path().join("target/analytics");
+    fs::create_dir_all(project.join("models")).unwrap();
+    fs::create_dir_all(project.join("sub/target")).unwrap();
+    fs::write(
+        project.join("sqrust.toml"),
+        "[sqrust]\nexclude = ['target/**']\n",
+    )
+    .unwrap();
+    for file in ["models/kept.sql", "sub/target/gone.sql"] {
+        fs::write(project.join(file), "SELECT * FROM t;\n").unwrap();
+    }
+
+    let full_path = project.to_string_lossy().into_owned();
+    for path in ["target/analytics", "./target/analytics/models", &full_path] {
+        let (_, stdout, _) = sqrust(&dir, &["check", path]);
+        assert!(stdout.contains("kept.sql"), "{path}: {stdout}");
+        assert!(!stdout.contains("gone.sql"), "{path}: {stdout}");
+    }
+}
+
+#[test]
+fn a_sibling_folder_does_not_lend_its_config() {
+    let dir = TempDir::new().unwrap();
+    for folder in ["a", "b"] {
+        fs::create_dir(dir.path().join(folder)).unwrap();
+        fs::write(dir.path().join(folder).join("q.sql"), "SELECT * FROM t;\n").unwrap();
+    }
+    fs::write(
+        dir.path().join("a/sqrust.toml"),
+        "[rules]\ndisable = ['Convention/SelectStar']\n",
+    )
+    .unwrap();
+
+    let output = Command::cargo_bin("sqrust")
+        .unwrap()
+        .current_dir(dir.path().join("a"))
+        .args(["check", "../b"])
+        .output()
+        .unwrap();
+    assert!(String::from_utf8_lossy(&output.stdout).contains("[Convention/SelectStar]"));
+}
+
+#[test]
+fn a_broken_pattern_is_reported() {
+    let dir = project("[sqrust]\nexclude = ['target/***']\n");
+    let (_, _, stderr) = sqrust(&dir, &["check", "."]);
+    assert!(
+        stderr.contains("'target/***', which is not a valid pattern"),
+        "{stderr}"
+    );
+}
