@@ -34,10 +34,10 @@ fn double_quoted_my_column_produces_one_violation() {
 }
 
 #[test]
-fn double_quoted_upper_name_produces_one_violation() {
-    // All-caps but simple identifier — still unnecessary
+fn double_quoted_upper_name_produces_no_violations() {
+    // Most databases would turn it into lower case without the quotes
     let diags = UnnecessaryAliasQuoting.check(&ctx(r#"SELECT col AS "UPPER_NAME" FROM t"#));
-    assert_eq!(diags.len(), 1);
+    assert!(diags.is_empty());
 }
 
 #[test]
@@ -119,4 +119,42 @@ fn message_mentions_alias_name() {
         msg.contains("simple_name"),
         "message was: {msg}"
     );
+}
+
+fn count(sql: &str, dialect: &str) -> usize {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    UnnecessaryAliasQuoting.check(&ctx).len()
+}
+
+#[test]
+fn quotes_that_keep_the_case_are_needed() {
+    let mixed = "SELECT user_id AS \"userId\"\nFROM users;\n";
+    assert_eq!(count(mixed, "snowflake"), 0);
+    assert_eq!(count(mixed, "postgres"), 0);
+    assert!(UnnecessaryAliasQuoting.check(&ctx(mixed)).is_empty());
+}
+
+#[test]
+fn snowflake_folds_names_to_upper_case() {
+    assert_eq!(count("SELECT a AS \"USER_ID\" FROM t", "snowflake"), 1);
+    assert_eq!(count("SELECT a AS \"user_id\" FROM t", "snowflake"), 0);
+}
+
+#[test]
+fn postgres_folds_names_to_lower_case() {
+    assert_eq!(count("SELECT a AS \"USER_ID\" FROM t", "postgres"), 0);
+    assert_eq!(count("SELECT a AS \"user_id\" FROM t", "postgres"), 1);
+}
+
+#[test]
+fn dialects_that_keep_the_case_need_no_quotes() {
+    assert_eq!(count("SELECT a AS `userId` FROM t", "bigquery"), 1);
+    assert_eq!(count("SELECT a AS `userId` FROM t", "mysql"), 1);
+}
+
+#[test]
+fn alias_in_a_comment_or_string_no_violation() {
+    for sql in ["SELECT 1 -- not AS \"x\"\n", "SELECT 'a AS \"x\"' AS b"] {
+        assert!(UnnecessaryAliasQuoting.check(&ctx(sql)).is_empty(), "{sql}");
+    }
 }

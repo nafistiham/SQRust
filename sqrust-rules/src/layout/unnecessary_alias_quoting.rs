@@ -26,111 +26,54 @@ impl Rule for UnnecessaryAliasQuoting {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        // Bail out if the file had parse errors — source-level scan could
+        // Bail out if the file had parse errors — a scan of the tokens could
         // produce false positives for broken SQL.
         if !ctx.parse_errors.is_empty() {
             return Vec::new();
         }
 
-        find_violations(&ctx.source, self.name())
+        ctx.tokens()
+            .windows(2)
+            .filter(|pair| pair[0].is_word(&ctx.source, "AS"))
+            .filter_map(|pair| {
+                let name = quoted_name(pair[1].text(&ctx.source))?;
+                let is_unnecessary =
+                    is_simple_identifier(name) && keeps_its_case(name, ctx.dialect.as_deref());
+                let (line, col) = line_col(&ctx.source, pair[1].start);
+                is_unnecessary.then(|| Diagnostic {
+                    rule: self.name(),
+                    message: format!(
+                        "Alias '{name}' is unnecessarily quoted — simple identifiers don't need quoting"
+                    ),
+                    line,
+                    col,
+                })
+            })
+            .collect()
+    }
+}
+
+fn quoted_name(text: &str) -> Option<&str> {
+    ['"', '`']
+        .iter()
+        .find_map(|&quote| text.strip_prefix(quote)?.strip_suffix(quote))
+}
+
+/// True if the name stays the same without quotes. Snowflake turns an unquoted
+/// name into upper case, and most other databases into lower case.
+fn keeps_its_case(name: &str, dialect: Option<&str>) -> bool {
+    match dialect {
+        Some("bigquery" | "mysql" | "duckdb") => true,
+        Some("snowflake") => !name.contains(|c: char| c.is_ascii_lowercase()),
+        _ => !name.contains(|c: char| c.is_ascii_uppercase()),
     }
 }
 
 /// Returns `true` if the name is a "simple" identifier that does not need
 /// quoting: matches `^[a-zA-Z_][a-zA-Z0-9_]*$` and is not a reserved keyword.
 fn is_simple_identifier(name: &str) -> bool {
-    if name.is_empty() {
-        return false;
-    }
-    let mut chars = name.chars();
-    let first = chars.next().unwrap();
-    if !first.is_ascii_alphabetic() && first != '_' {
-        return false;
-    }
-    if !chars.all(|c| c.is_ascii_alphanumeric() || c == '_') {
-        return false;
-    }
-    let lower = name.to_ascii_lowercase();
-    !RESERVED_KEYWORDS.contains(&lower.as_str())
-}
-
-fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
-    let bytes = source.as_bytes();
-    let len = bytes.len();
-    let mut diags = Vec::new();
-
-    // Scan for `AS` keyword (case-insensitive) followed by optional whitespace
-    // followed by `"` or `` ` ``.
-    let mut i = 0;
-    while i < len {
-        // Match `AS` case-insensitively.
-        if i + 1 < len
-            && (bytes[i] == b'A' || bytes[i] == b'a')
-            && (bytes[i + 1] == b'S' || bytes[i + 1] == b's')
-        {
-            // Ensure `AS` is preceded by a word boundary (space, comma,
-            // opening paren, or start of source).
-            let preceded_by_boundary = if i == 0 {
-                true
-            } else {
-                let prev = bytes[i - 1];
-                prev == b' ' || prev == b'\t' || prev == b'\n' || prev == b',' || prev == b'('
-            };
-
-            // Ensure `AS` is followed by whitespace.
-            let after_as = i + 2;
-            let followed_by_space = after_as < len
-                && (bytes[after_as] == b' ' || bytes[after_as] == b'\t' || bytes[after_as] == b'\n');
-
-            if preceded_by_boundary && followed_by_space {
-                // Skip whitespace after AS.
-                let mut j = after_as;
-                while j < len && (bytes[j] == b' ' || bytes[j] == b'\t' || bytes[j] == b'\n') {
-                    j += 1;
-                }
-
-                // Check for double-quote or backtick.
-                if j < len && (bytes[j] == b'"' || bytes[j] == b'`') {
-                    let quote_char = bytes[j];
-                    let close_quote = if quote_char == b'"' { b'"' } else { b'`' };
-                    let alias_start = j + 1;
-                    // Find closing quote.
-                    let mut k = alias_start;
-                    while k < len && bytes[k] != close_quote {
-                        k += 1;
-                    }
-                    if k < len {
-                        // Extract alias name.
-                        let alias = match std::str::from_utf8(&bytes[alias_start..k]) {
-                            Ok(s) => s,
-                            Err(_) => {
-                                i += 2;
-                                continue;
-                            }
-                        };
-
-                        if is_simple_identifier(alias) {
-                            let (line, col) = line_col(source, j);
-                            diags.push(Diagnostic {
-                                rule: rule_name,
-                                message: format!(
-                                    "Alias '{}' is unnecessarily quoted — simple identifiers don't need quoting",
-                                    alias
-                                ),
-                                line,
-                                col,
-                            });
-                        }
-
-                        i = k + 1;
-                        continue;
-                    }
-                }
-            }
-        }
-
-        i += 1;
-    }
-
-    diags
+    let is_word = name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+    let starts_with_digit = name.starts_with(|c: char| c.is_ascii_digit());
+    let is_reserved = RESERVED_KEYWORDS.contains(&name.to_ascii_lowercase().as_str());
+    !name.is_empty() && is_word && !starts_with_digit && !is_reserved
 }
