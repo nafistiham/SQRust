@@ -98,3 +98,21 @@ fn last_line_without_newline_still_flagged() {
     assert_eq!(diags.len(), 1);
     assert_eq!(diags[0].line, 2);
 }
+
+#[test]
+fn whitespace_inside_a_multi_line_string_is_part_of_the_value() {
+    let sql = "SELECT 'line one  \nline two' AS msg\n";
+    assert!(check(sql).is_empty());
+    let ctx = FileContext::from_source(sql, "test.sql");
+    assert_eq!(TrailingWhitespace.fix(&ctx), None);
+}
+
+#[test]
+fn whitespace_after_a_string_is_still_trimmed() {
+    let ctx = FileContext::from_source("SELECT 'a'  \r\nFROM t\r\n", "test.sql");
+    assert_eq!(TrailingWhitespace.check(&ctx).len(), 1);
+    assert_eq!(
+        TrailingWhitespace.fix(&ctx).as_deref(),
+        Some("SELECT 'a'\r\nFROM t\r\n")
+    );
+}
