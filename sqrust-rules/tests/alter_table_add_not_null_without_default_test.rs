@@ -107,3 +107,58 @@ fn col_nonzero() {
     assert_eq!(diags.len(), 1);
     assert!(diags[0].col >= 1);
 }
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    AlterTableAddNotNullWithoutDefault.check(&FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect)))
+}
+
+/// The line and column of each violation.
+fn places(diags: &[sqrust_core::Diagnostic]) -> Vec<(usize, usize)> {
+    diags.iter().map(|d| (d.line, d.col)).collect()
+}
+
+#[test]
+fn a_default_counts_only_for_its_own_column() {
+    let sql = "ALTER TABLE users ADD COLUMN active BOOLEAN DEFAULT FALSE, ADD COLUMN email TEXT NOT NULL;";
+    assert_eq!(places(&check_in("postgres", sql)), [(1, 82)]);
+    let sql = "ALTER TABLE t ADD COLUMN a INT NOT NULL, ADD COLUMN b INT NOT NULL DEFAULT 0";
+    assert_eq!(places(&check(sql)), [(1, 32)]);
+}
+
+#[test]
+fn one_add_with_several_columns() {
+    let sql = "ALTER TABLE t ADD a INT DEFAULT 0, b INT NOT NULL";
+    assert_eq!(places(&check_in("snowflake", sql)), [(1, 42)]);
+    let sql = "ALTER TABLE t ADD (a INT NOT NULL, b DECIMAL(10, 2) NOT NULL DEFAULT 0)";
+    assert_eq!(places(&check(sql)), [(1, 26)]);
+}
+
+#[test]
+fn a_column_that_exists_is_not_added() {
+    for action in [
+        "ALTER COLUMN email DROP NOT NULL",
+        "ALTER COLUMN email SET NOT NULL",
+        "MODIFY COLUMN email TEXT NOT NULL",
+        "ADD COLUMN a INT, MODIFY email TEXT NOT NULL",
+        "ADD CONSTRAINT c CHECK (email IS NOT NULL)",
+    ] {
+        let sql = format!("ALTER TABLE users {action};");
+        assert!(check_in("postgres", &sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn generated_values_fill_existing_rows() {
+    for column in [
+        "id INT NOT NULL GENERATED ALWAYS AS IDENTITY",
+        "id INT NOT NULL AUTO_INCREMENT",
+    ] {
+        let sql = format!("ALTER TABLE t ADD COLUMN {column}");
+        assert!(check(&sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn a_nested_not_null_belongs_to_a_check() {
+    assert!(check("ALTER TABLE t ADD COLUMN c INT CHECK (c IS NOT NULL OR d = 1)").is_empty());
+}

@@ -1,4 +1,5 @@
-use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
+use crate::layout::phrase_at;
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, Token};
 
 pub struct AlterTableAddNotNullWithoutDefault;
 
@@ -8,152 +9,104 @@ impl Rule for AlterTableAddNotNullWithoutDefault {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        let source = &ctx.source;
-        let bytes = source.as_bytes();
-        let len = bytes.len();
-        let skip = ctx.skip_map();
-
-        let mut diags = Vec::new();
-        let upper = source.to_ascii_uppercase();
-        let upper_bytes = upper.as_bytes();
-
-        let mut i = 0;
-        while i < len {
-            // Skip positions inside strings or comments.
-            if skip[i] {
-                i += 1;
-                continue;
-            }
-
-            // Look for "ALTER" keyword (word-boundary, case-insensitive via upper).
-            if !upper.as_bytes()[i..].starts_with(b"ALTER") {
-                i += 1;
-                continue;
-            }
-
-            let alter_start = i;
-            let alter_end = i + 5; // "ALTER".len()
-
-            // Word-boundary check before ALTER.
-            let before_ok = alter_start == 0 || {
-                let b = upper_bytes[alter_start - 1];
-                !b.is_ascii_alphanumeric() && b != b'_'
-            };
-
-            // Word-boundary check after ALTER.
-            let after_ok = alter_end >= len || {
-                let b = upper_bytes[alter_end];
-                !b.is_ascii_alphanumeric() && b != b'_'
-            };
-
-            if !before_ok || !after_ok {
-                i += 1;
-                continue;
-            }
-
-            // Skip whitespace and check for TABLE keyword.
-            let mut j = alter_end;
-            while j < len && bytes[j].is_ascii_whitespace() && !skip[j] {
-                j += 1;
-            }
-
-            if j >= len || skip[j] || !upper.as_bytes()[j..].starts_with(b"TABLE") {
-                i += 1;
-                continue;
-            }
-
-            let table_end = j + 5; // "TABLE".len()
-            let table_after_ok = table_end >= len || {
-                let b = upper_bytes[table_end];
-                !b.is_ascii_alphanumeric() && b != b'_'
-            };
-
-            if !table_after_ok {
-                i += 1;
-                continue;
-            }
-
-            // We have ALTER TABLE. Now find the end of this statement (semicolon or end-of-input),
-            // staying outside skip regions for the semicolon check but extracting the full
-            // statement text for analysis.
-            let stmt_start = alter_start;
-            let mut stmt_end = len;
-            let mut k = table_end;
-            while k < len {
-                if !skip[k] && bytes[k] == b';' {
-                    stmt_end = k;
-                    break;
+        find_unfilled_columns(ctx)
+            .into_iter()
+            .map(|column| {
+                let (line, col) = line_col(&ctx.source, column.not_null);
+                Diagnostic {
+                    rule: self.name(),
+                    message:
+                        "Adding a NOT NULL column without DEFAULT will fail on non-empty tables"
+                            .to_string(),
+                    line,
+                    col,
                 }
-                k += 1;
-            }
-
-            // Extract the statement slice (upper-cased for keyword search).
-            let stmt_upper = &upper[stmt_start..stmt_end];
-
-            // Check if NOT NULL appears in this statement (word-boundary).
-            let not_null_offset = find_word_boundary_keyword(stmt_upper, "NOT NULL");
-
-            if let Some(rel_offset) = not_null_offset {
-                // Check if DEFAULT also appears in this statement (word-boundary).
-                // If DEFAULT is present, do not flag — the column has a fallback value.
-                if !contains_word_boundary_keyword(stmt_upper, "DEFAULT") {
-                    // Report position of NOT NULL within the original source.
-                    let abs_offset = stmt_start + rel_offset;
-                    let (line, col) = line_col(source, abs_offset);
-                    diags.push(Diagnostic {
-                        rule: self.name(),
-                        message:
-                            "Adding a NOT NULL column without DEFAULT will fail on non-empty tables"
-                                .to_string(),
-                        line,
-                        col,
-                    });
-                }
-            }
-
-            // Advance past this statement.
-            i = stmt_end + 1;
-        }
-
-        diags
+            })
+            .collect()
     }
 }
 
-/// Searches for `keyword` (already uppercased, may contain a space like "NOT NULL")
-/// with word-boundary checks on both ends. Returns the byte offset of the first match
-/// relative to `text`, or `None`.
-fn find_word_boundary_keyword(text: &str, keyword: &str) -> Option<usize> {
-    let kw_len = keyword.len();
-    let bytes = text.as_bytes();
-    let text_len = bytes.len();
-    let mut search_from = 0;
-
-    while search_from < text_len {
-        let Some(rel) = text[search_from..].find(keyword) else {
-            break;
-        };
-        let abs = search_from + rel;
-
-        let before_ok = abs == 0 || {
-            let b = bytes[abs - 1];
-            !b.is_ascii_alphanumeric() && b != b'_'
-        };
-        let after = abs + kw_len;
-        let after_ok = after >= text_len || {
-            let b = bytes[after];
-            !b.is_ascii_alphanumeric() && b != b'_'
-        };
-
-        if before_ok && after_ok {
-            return Some(abs);
-        }
-        search_from = next_char(text, abs);
-    }
-
-    None
+/// A column that is added as `NOT NULL` with nothing to put in existing rows.
+pub(super) struct UnfilledColumn {
+    /// The offset of `ADD`, or of the name if the column shares an earlier `ADD`.
+    pub start: usize,
+    /// The offset of `NOT NULL`.
+    pub not_null: usize,
 }
 
-/// Returns `true` if `keyword` (already uppercased) appears with word boundaries in `text`.
-fn contains_word_boundary_keyword(text: &str, keyword: &str) -> bool {
-    find_word_boundary_keyword(text, keyword).is_some()
+/// Words that give existing rows a value.
+const FILLS_ROWS: &[&str] = &["DEFAULT", "GENERATED", "IDENTITY", "AUTO_INCREMENT"];
+
+/// Words that start an action other than `ADD`.
+const OTHER_ACTIONS: &[&str] = &["ALTER", "MODIFY", "CHANGE", "DROP", "RENAME", "SET"];
+
+pub(super) fn find_unfilled_columns(ctx: &FileContext) -> Vec<UnfilledColumn> {
+    let tokens = ctx.tokens();
+    let starts: Vec<usize> = (0..tokens.len())
+        .filter(|&i| phrase_at(ctx, i, &["ALTER", "TABLE"]))
+        .collect();
+    let mut found = Vec::new();
+    for (n, &start) in starts.iter().enumerate() {
+        let statement = &tokens[start..starts.get(n + 1).copied().unwrap_or(tokens.len())];
+        let end = statement.iter().position(|t| t.is_symbol(&ctx.source, ';'));
+        let statement = &statement[..end.unwrap_or(statement.len())];
+        find_in_statement(&ctx.source, statement, &mut found);
+    }
+    found
+}
+
+/// Checks each column by itself, so the `DEFAULT` of one doesn't count for
+/// another. One `ADD` can be followed by several columns.
+fn find_in_statement(source: &str, statement: &[Token], found: &mut Vec<UnfilledColumn>) {
+    let depth = statement[0].depth;
+    let mut is_adding = false;
+    for action in statement.split(|t| t.depth == depth && t.is_symbol(source, ',')) {
+        let add = action
+            .iter()
+            .position(|t| t.depth == depth && t.is_word(source, "ADD"));
+        let is_other = action
+            .first()
+            .is_some_and(|first| OTHER_ACTIONS.iter().any(|w| first.is_word(source, w)));
+        is_adding = add.is_some() || (is_adding && !is_other);
+        if !is_adding {
+            continue;
+        }
+
+        let columns = &action[add.map_or(0, |i| i + 1)..];
+        let mut columns_depth = depth;
+        // `ADD (a INT, b INT)`, with or without `COLUMN`.
+        if columns.iter().take(2).any(|t| t.is_symbol(source, '(')) {
+            columns_depth += 1;
+        }
+        let columns = columns.split(|t| t.depth == columns_depth && t.is_symbol(source, ','));
+        for (n, column) in columns.enumerate() {
+            let Some(not_null) = unfilled_not_null(source, column, columns_depth) else {
+                continue;
+            };
+            let start = match add {
+                Some(add) if n == 0 => action[add].start,
+                _ => column[0].start,
+            };
+            found.push(UnfilledColumn { start, not_null });
+        }
+    }
+}
+
+/// Where the column says `NOT NULL`, unless existing rows get a value for it.
+fn unfilled_not_null(source: &str, column: &[Token], depth: usize) -> Option<usize> {
+    // `ADD CONSTRAINT c NOT NULL x` changes a column that exists.
+    if column.first()?.is_word(source, "CONSTRAINT") {
+        return None;
+    }
+    let is_word = |token: &Token, word| token.depth == depth && token.is_word(source, word);
+    if FILLS_ROWS
+        .iter()
+        .any(|word| column.iter().any(|token| is_word(token, word)))
+    {
+        return None;
+    }
+    column
+        .windows(2)
+        .find(|pair| is_word(&pair[0], "NOT") && is_word(&pair[1], "NULL"))
+        .map(|pair| pair[0].start)
 }
