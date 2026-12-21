@@ -102,7 +102,9 @@ fn is_used(name: &str, join: &Join, sel: &Select, sort_keys: &[OrderByExpr]) -> 
 
     sel.projection.iter().any(|item| is_wildcard_of(item, name))
         || exprs.iter().any(|expr| expr_uses(expr, &names))
-        || exprs.iter().any(|expr| any_expr(expr, &|e| is_whole_row(e, name)))
+        || exprs
+            .iter()
+            .any(|expr| any_expr(expr, &|e| may_come_from(e, name, sel)))
         || sel.from.iter().any(|twj| {
             let mut others = twj.joins.iter().filter(|other| !std::ptr::eq(*other, join));
             relation_uses(&twj.relation, &names)
@@ -123,10 +125,14 @@ fn is_wildcard_of(item: &SelectItem, name: &str) -> bool {
     }
 }
 
-/// True for the table itself used as a value, as in `TO_JSON(c)` or `COUNT(c.*)`.
-fn is_whole_row(expr: &Expr, name: &str) -> bool {
+/// True for a name without a table, which may be a column of the joined one or,
+/// as in `TO_JSON(c)`, the table itself. Only an alias of the query's own is
+/// certain not to be. Also true for `COUNT(c.*)`.
+fn may_come_from(expr: &Expr, name: &str, sel: &Select) -> bool {
     match expr {
-        Expr::Identifier(table) => is_named(Some(table), name),
+        Expr::Identifier(column) => !sel.projection.iter().any(|item| {
+            matches!(item, SelectItem::ExprWithAlias { alias, .. } if alias.value == column.value)
+        }),
         Expr::Function(Function { args: FunctionArguments::List(list), .. }) => {
             list.args.iter().any(|arg| {
                 matches!(arg, FunctionArg::Unnamed(FunctionArgExpr::QualifiedWildcard(table))

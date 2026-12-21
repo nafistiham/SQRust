@@ -129,3 +129,13 @@ fn position_is_the_joined_table() {
     // The parser gives no position for a file name, so there it is the SELECT.
     assert_eq!(positions, [(3, 6), (1, 1)]);
 }
+
+#[test]
+fn a_column_without_a_table_may_come_from_the_join() {
+    assert!(check("SELECT o.id, name FROM o JOIN c ON c.id = o.cid").is_empty());
+    // An alias of the query itself says nothing about the join.
+    assert_eq!(
+        check("SELECT o.id AS x FROM o JOIN c ON c.id = o.cid ORDER BY x").len(),
+        1
+    );
+}
