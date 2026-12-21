@@ -115,3 +115,13 @@ fn fix_multiple_statements() {
     let fixed = WhitespaceBeforeSemicolon.fix(&c).expect("fix should be available");
     assert_eq!(fixed, "SELECT 1;\nSELECT 2;");
 }
+
+#[test]
+fn semicolon_in_a_dollar_quoted_body_is_left_alone() {
+    let sql = "CREATE FUNCTION f() RETURNS int AS $$ SELECT 1 ; $$ LANGUAGE sql ;";
+    let c = FileContext::from_source_with_dialect(sql, "test.sql", Some("postgres"));
+    assert_eq!(
+        WhitespaceBeforeSemicolon.fix(&c).as_deref(),
+        Some("CREATE FUNCTION f() RETURNS int AS $$ SELECT 1 ; $$ LANGUAGE sql;")
+    );
+}
