@@ -133,3 +133,30 @@ fn block_comment_multiline_keyword_skipped() {
     let sql = "SELECT id\n/* from\n   where */\nFROM users";
     assert!(check(sql).is_empty());
 }
+
+#[test]
+fn the_name_of_a_column_or_key_is_fine() {
+    let queries = [
+        "SELECT e.end AS end_ts, e.index FROM raw_events AS e",
+        "SELECT payload:end, payload:a.order FROM t",
+    ];
+    for sql in queries {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn null_belongs_to_the_literals_rule() {
+    assert!(check("SELECT null AS x FROM t").is_empty());
+}
+
+#[test]
+fn a_keyword_after_a_cast_is_reported() {
+    let queries = [
+        "SELECT x::INT from t",
+        "SELECT {'a': case WHEN b THEN 1 END} FROM t",
+    ];
+    for sql in queries {
+        assert_eq!(check(sql).len(), 1, "{sql}");
+    }
+}

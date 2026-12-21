@@ -156,3 +156,17 @@ fn column_named_like_a_literal_is_left_alone() {
     assert!(check("SELECT t.null FROM t").is_empty());
     assert_eq!(fix("SELECT t.null FROM t"), None);
 }
+
+#[test]
+fn a_json_key_is_left_alone() {
+    assert!(check("SELECT payload:null, payload:a.true FROM t").is_empty());
+}
+
+#[test]
+fn fix_leaves_a_json_key_alone() {
+    let fixed = fix("SELECT payload:null, null AS x FROM t");
+    assert_eq!(
+        fixed,
+        Some("SELECT payload:null, NULL AS x FROM t".to_string())
+    );
+}

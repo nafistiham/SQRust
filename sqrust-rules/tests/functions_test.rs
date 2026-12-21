@@ -126,3 +126,30 @@ fn lowercase_row_number_flagged() {
 fn uppercase_row_number_no_violation() {
     assert!(check("SELECT ROW_NUMBER() OVER (PARTITION BY id)").is_empty());
 }
+
+#[test]
+fn a_function_without_brackets_is_reported() {
+    let queries = [
+        "SELECT current_timestamp AS ts FROM t",
+        "SELECT current_timestamp() AS ts FROM t",
+        "SELECT a > current_date AS b FROM t",
+    ];
+    for sql in queries {
+        assert_eq!(check(sql).len(), 1, "{sql}");
+    }
+}
+
+#[test]
+fn a_column_with_the_name_of_a_function_is_fine() {
+    assert!(check("SELECT t.current_date, t.count FROM t").is_empty());
+}
+
+#[test]
+fn many_reports_do_not_take_quadratic_time() {
+    let sql = "SELECT count(a), max(b), min(c), sum(d) FROM t;\n".repeat(20_000);
+    let start = std::time::Instant::now();
+    let diags = check(&sql);
+    assert_eq!(diags.len(), 80_000);
+    assert_eq!((diags[79_999].line, diags[79_999].col), (20_000, 34));
+    assert!(start.elapsed().as_secs() < 5);
+}

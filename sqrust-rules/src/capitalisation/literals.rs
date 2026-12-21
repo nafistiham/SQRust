@@ -1,4 +1,6 @@
-use sqrust_core::{apply_edits, is_word_byte, line_col, Diagnostic, FileContext, Rule};
+use super::lowercase_words;
+use crate::ambiguous::diagnostics;
+use sqrust_core::{apply_edits, Diagnostic, FileContext, Rule};
 use std::ops::Range;
 
 /// SQL boolean/null literals that must be written in UPPERCASE (SQLFluff CP04).
@@ -18,50 +20,25 @@ impl Rule for Literals {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        find_literals(ctx)
-            .into_iter()
-            .map(|(range, literal)| {
-                let (line, col) = line_col(&ctx.source, range.start);
-                Diagnostic {
-                    rule: self.name(),
-                    message: format!("Literal '{}' should be '{}'", &ctx.source[range], literal),
-                    line,
-                    col,
-                }
-            })
-            .collect()
+        let found = find_literals(ctx).map(|(range, literal)| {
+            let word = &ctx.source[range.clone()];
+            (
+                range.start,
+                format!("Literal '{word}' should be '{literal}'"),
+            )
+        });
+        diagnostics(ctx, self.name(), found.collect())
     }
 
     fn fix(&self, ctx: &FileContext) -> Option<String> {
-        apply_edits(&ctx.source, &find_literals(ctx))
+        apply_edits(&ctx.source, &find_literals(ctx).collect::<Vec<_>>())
     }
 }
 
 /// Every literal that isn't uppercase, with its uppercase form.
-fn find_literals(ctx: &FileContext) -> Vec<(Range<usize>, &'static str)> {
-    let bytes = ctx.source.as_bytes();
-    let skip = ctx.skip_map();
-    let is_word = |i: usize| skip.is_code(i) && is_word_byte(bytes[i]);
-
-    let mut found = Vec::new();
-    let mut i = 0;
-    while i < bytes.len() {
-        if !is_word(i) {
-            i += 1;
-            continue;
-        }
-        let start = i;
-        while i < bytes.len() && is_word(i) {
-            i += 1;
-        }
-        let word = &ctx.source[start..i];
-        let is_column = start > 0 && bytes[start - 1] == b'.';
-        let literal = LITERALS.iter().find(|l| l.eq_ignore_ascii_case(word));
-        if let Some(&literal) = literal {
-            if !is_column && word != literal {
-                found.push((start..i, literal));
-            }
-        }
-    }
-    found
+fn find_literals(ctx: &FileContext) -> impl Iterator<Item = (Range<usize>, &'static str)> + '_ {
+    lowercase_words(ctx, LITERALS).map(|(i, literal)| {
+        let token = &ctx.tokens()[i];
+        (token.start..token.end, literal)
+    })
 }
