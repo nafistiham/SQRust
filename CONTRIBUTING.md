@@ -17,13 +17,13 @@ cd SQRust
 cargo test --workspace   # should be 0 failures
 ```
 
-Requires Rust stable (1.70+). No other dependencies.
+Requires a current stable Rust. No other dependencies.
 
 ## Adding a Rule
 
 Each rule lives in one file. The pattern is always the same:
 
-**1. Pick a category:** `convention` / `lint` / `structure` / `ambiguous` / `layout`
+**1. Pick a category:** `convention` / `lint` / `structure` / `ambiguous` / `layout` / `capitalisation`
 
 **2. Create the rule file:**
 ```
@@ -35,6 +35,8 @@ sqrust-rules/src/<category>/<rule_name>.rs
 sqrust-rules/tests/<rule_name>_test.rs
 ```
 
+Add `mod <rule_name>_test;` to `sqrust-rules/tests/main.rs`; all rule tests link into one binary, and a test fails if a file is not listed.
+
 Write ≥ 13 tests. Run them — they should fail (RED). Then implement until they pass (GREEN).
 
 **4. Register the rule:**
@@ -44,17 +46,35 @@ In `sqrust-rules/src/<category>/mod.rs`:
 pub mod rule_name;
 ```
 
-In `sqrust-cli/src/main.rs`, add a `use` import and a `Box::new(RuleName)` entry in the `rules()` vec.
+In `sqrust-rules/src/registry.rs`, add `Box::new(category::rule_name::RuleName)` to `rules()`. A test fails if a rule file is missing there.
+
+Describe the rule in `docs/rules.md`, which a test compares with the list.
 
 **5. Open a PR.** The title should follow the pattern:
 ```
 feat(RuleName): add <short description>
 ```
 
+## What a Rule Can Use
+
+A rule should not scan strings, comments or Jinja tags by itself. `FileContext` has done it, for the selected dialect:
+
+| Call | Gives |
+|------|-------|
+| `ctx.tokens()` | Words, symbols, strings and `{{ }}` tags with their bracket depth, without whitespace or comments |
+| `ctx.skip_map()` | Whether a byte is code, a string, a comment or Jinja |
+| `ctx.statements` | The syntax tree; empty if the file doesn't parse |
+| `ctx.sql()` | The text the tree was parsed from. In a dbt model each tag has a stand-in there, at the same offset |
+| `ctx.dialect` | The selected dialect, or `None` |
+
+`line_col` turns an offset into a position. A `fix()` should list its changes and pass them to `apply_edits`, which can't damage the text around them.
+
+If the rule contradicts another one, or asks for a style that most projects don't follow, return `false` from `enabled_by_default()`.
+
 ## Rule Template
 
 ```rust
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 
 pub struct MyRule;
 
@@ -64,9 +84,19 @@ impl Rule for MyRule {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        // AST-based rules: return vec![] on parse errors
-        // if !ctx.parse_errors.is_empty() { return vec![]; }
-        vec![]
+        ctx.tokens()
+            .iter()
+            .filter(|token| token.is_word(&ctx.source, "BAD"))
+            .map(|token| {
+                let (line, col) = line_col(&ctx.source, token.start);
+                Diagnostic {
+                    rule: self.name(),
+                    message: "Say what to write instead".to_string(),
+                    line,
+                    col,
+                }
+            })
+            .collect()
     }
 }
 ```
