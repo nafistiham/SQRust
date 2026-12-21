@@ -1,5 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
-use crate::capitalisation::is_word_char;
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct ExplicitJoinType;
 
@@ -37,11 +36,11 @@ impl Rule for ExplicitJoinType {
             }
 
             // Require a word boundary start.
-            if is_word_char(bytes[i]) && (i == 0 || !is_word_char(bytes[i - 1])) {
+            if is_word_byte(bytes[i]) && (i == 0 || !is_word_byte(bytes[i - 1])) {
                 // Read the word.
                 let word_start = i;
                 let mut word_end = i;
-                while word_end < len && is_word_char(bytes[word_end]) {
+                while word_end < len && is_word_byte(bytes[word_end]) {
                     word_end += 1;
                 }
                 let word = &bytes[word_start..word_end];
@@ -103,14 +102,14 @@ fn preceding_word<'a>(bytes: &'a [u8], pos: usize, skip: &SkipMap) -> Option<&'a
     }
 
     // We are at the last character of the preceding word; verify it is a word char.
-    if !is_word_char(bytes[j]) {
+    if !is_word_byte(bytes[j]) {
         return None;
     }
 
     let word_end = j + 1;
 
     // Walk backward to find the start of the word.
-    while j > 0 && is_word_char(bytes[j - 1]) && skip.is_code(j - 1) {
+    while j > 0 && is_word_byte(bytes[j - 1]) && skip.is_code(j - 1) {
         j -= 1;
     }
     let word_start = j;

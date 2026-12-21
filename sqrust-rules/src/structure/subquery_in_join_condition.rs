@@ -1,6 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
-
-use crate::capitalisation::is_word_char;
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct SubqueryInJoinCondition;
 
@@ -85,7 +83,7 @@ fn find_subqueries_in_join_on(source: &str, skip_map: &SkipMap, rule: &'static s
             // Ensure the S-E-L-E-C-T is followed by a non-word char (i.e. it's
             // really the SELECT keyword, not something like `(SELECTX`).
             let after_select = scan + 7;
-            let select_ends = after_select >= len || !is_word_char(bytes[after_select]);
+            let select_ends = after_select >= len || !is_word_byte(bytes[after_select]);
             if select_ends {
                 let (line, col) = line_col(source, on_pos);
                 diags.push(Diagnostic {
@@ -123,7 +121,7 @@ fn collect_keyword_offsets(
         }
 
         // Word boundary before.
-        let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
+        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
         if !before_ok {
             i += 1;
             continue;
@@ -137,7 +135,7 @@ fn collect_keyword_offsets(
 
         if matches {
             let after = i + kw_len;
-            let after_ok = after >= len || !is_word_char(bytes[after]);
+            let after_ok = after >= len || !is_word_byte(bytes[after]);
             let all_code = (i..i + kw_len).all(|k| skip_map.is_code(k));
 
             if after_ok && all_code {

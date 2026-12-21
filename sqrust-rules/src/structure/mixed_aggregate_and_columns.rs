@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Expr, Function, GroupByExpr, Query, Select, SelectItem, SetExpr, Statement, TableFactor};
 
 pub struct MixedAggregateAndColumns;
@@ -203,7 +203,7 @@ fn find_select_pos(source: &str) -> (usize, usize) {
     let mut i = 0;
     while i + kw_len <= len {
         // Word boundary before.
-        let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
+        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
         if !before_ok {
             i += 1;
             continue;
@@ -218,7 +218,7 @@ fn find_select_pos(source: &str) -> (usize, usize) {
         if matches {
             // Word boundary after.
             let after = i + kw_len;
-            let after_ok = after >= len || !is_word_char(bytes[after]);
+            let after_ok = after >= len || !is_word_byte(bytes[after]);
             if after_ok {
                 return line_col(source, i);
             }
@@ -228,10 +228,4 @@ fn find_select_pos(source: &str) -> (usize, usize) {
     }
 
     (1, 1)
-}
-
-/// Returns `true` if `ch` is a word character (`[a-zA-Z0-9_]`).
-#[inline]
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
 }

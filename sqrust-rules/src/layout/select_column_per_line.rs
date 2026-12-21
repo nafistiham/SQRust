@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, Diagnostic, FileContext, Rule, SkipMap};
 
 use crate::capitalisation::build_depth;
 
@@ -110,8 +110,8 @@ fn contains_keyword_on_line(
     while i + kw_len <= len {
         if bytes[i..i + kw_len].eq_ignore_ascii_case(kw) {
             let abs = line_offset + i;
-            let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
-            let after_ok = i + kw_len >= len || !is_word_char(bytes[i + kw_len]);
+            let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
+            let after_ok = i + kw_len >= len || !is_word_byte(bytes[i + kw_len]);
             if before_ok && after_ok && (abs >= skip.len() || !skip[abs]) {
                 return true;
             }
@@ -141,7 +141,7 @@ fn line_starts_clause(
         let kw_len = kw_bytes.len();
         let tb = trimmed.as_bytes();
         if tb.len() >= kw_len && tb[..kw_len].eq_ignore_ascii_case(kw_bytes) {
-            let after_ok = tb.len() == kw_len || !is_word_char(tb[kw_len]);
+            let after_ok = tb.len() == kw_len || !is_word_byte(tb[kw_len]);
             if after_ok && (trimmed_offset >= skip.len() || !skip[trimmed_offset]) {
                 return true;
             }
@@ -202,9 +202,4 @@ fn find_inline_comma_col(line: &str, line_offset: usize, skip: &[bool], depth: &
     }
 
     0
-}
-
-#[inline]
-fn is_word_char(b: u8) -> bool {
-    b.is_ascii_alphanumeric() || b == b'_'
 }

@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 /// Flag window function frame clauses that span the entire partition
 /// unnecessarily: `ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING`
@@ -75,7 +75,7 @@ fn match_keyword(bytes: &[u8], len: usize, skip: &[bool], start: usize, keyword:
     }
 
     // Word boundary before.
-    let before_ok = start == 0 || !is_word_char(bytes[start - 1]);
+    let before_ok = start == 0 || !is_word_byte(bytes[start - 1]);
     if !before_ok {
         return None;
     }
@@ -97,7 +97,7 @@ fn match_keyword(bytes: &[u8], len: usize, skip: &[bool], start: usize, keyword:
 
     // Word boundary after.
     let after = start + kw_len;
-    if after < len && is_word_char(bytes[after]) {
+    if after < len && is_word_byte(bytes[after]) {
         return None;
     }
 
@@ -119,14 +119,14 @@ fn find_rows_or_range_before(bytes: &[u8], skip: &[bool], before_pos: usize) -> 
 
     // j is now at the last char of the preceding token.
     // Check if [j-3..=j] == "ROWS" or [j-4..=j] == "RANGE".
-    if !is_word_char(bytes[j]) {
+    if !is_word_byte(bytes[j]) {
         return false;
     }
 
     // Find start of the word.
     let word_end = j + 1; // exclusive
     let mut word_start = j;
-    while word_start > 0 && is_word_char(bytes[word_start - 1]) {
+    while word_start > 0 && is_word_byte(bytes[word_start - 1]) {
         word_start -= 1;
     }
 
@@ -137,7 +137,7 @@ fn find_rows_or_range_before(bytes: &[u8], skip: &[bool], before_pos: usize) -> 
     }
 
     // Word boundary before the word.
-    let before_word_ok = word_start == 0 || !is_word_char(bytes[word_start - 1]);
+    let before_word_ok = word_start == 0 || !is_word_byte(bytes[word_start - 1]);
     if !before_word_ok {
         return false;
     }
@@ -188,11 +188,6 @@ fn skip_whitespace(bytes: &[u8], len: usize, mut pos: usize) -> usize {
         pos += 1;
     }
     pos
-}
-
-#[inline]
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
 }
 
 #[inline]

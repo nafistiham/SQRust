@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct CaseEndNewLine;
 
@@ -34,9 +34,9 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
     while i + 3 <= len {
         // Look for END as a whole word in the uppercased source.
         if &upper_bytes[i..i + 3] == b"END" {
-            let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
+            let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
             let after = i + 3;
-            let after_ok = after >= len || !is_word_char(bytes[after]);
+            let after_ok = after >= len || !is_word_byte(bytes[after]);
 
             if before_ok && after_ok && skip.is_code(i) {
                 // Find the start of the line containing this END.
@@ -101,9 +101,9 @@ fn find_word_in(haystack: &[u8], needle: &[u8], from: usize) -> Option<usize> {
     let mut i = from;
     while i + n_len <= h_len {
         if &haystack[i..i + n_len] == needle {
-            let before_ok = i == 0 || !is_word_char(haystack[i - 1]);
+            let before_ok = i == 0 || !is_word_byte(haystack[i - 1]);
             let after = i + n_len;
-            let after_ok = after >= h_len || !is_word_char(haystack[after]);
+            let after_ok = after >= h_len || !is_word_byte(haystack[after]);
             if before_ok && after_ok {
                 return Some(i);
             }
@@ -111,9 +111,4 @@ fn find_word_in(haystack: &[u8], needle: &[u8], from: usize) -> Option<usize> {
         i += 1;
     }
     None
-}
-
-#[inline]
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
 }

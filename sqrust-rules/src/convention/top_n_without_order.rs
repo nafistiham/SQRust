@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct TopNWithoutOrder;
 
@@ -10,11 +10,6 @@ impl Rule for TopNWithoutOrder {
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
         find_violations(&ctx.source, ctx.skip_map(), self.name())
     }
-}
-
-#[inline]
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
 }
 
 /// Find position of `keyword` (case-insensitive, word-bounded) starting from `start`,
@@ -34,14 +29,14 @@ fn find_keyword(
             continue;
         }
         // Word boundary before
-        let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
+        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
         if before_ok && bytes[i..i + kw_len].eq_ignore_ascii_case(keyword) {
             // Check no bytes in keyword are in skip (inside string/comment)
             let all_code = (0..kw_len).all(|k| !skip.is_skipped(i + k));
             if all_code {
                 // Word boundary after
                 let after = i + kw_len;
-                let after_ok = after >= bytes.len() || !is_word_char(bytes[after]);
+                let after_ok = after >= bytes.len() || !is_word_byte(bytes[after]);
                 if after_ok {
                     return Some(i);
                 }
@@ -75,7 +70,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
         }
 
         // Try to match SELECT at position i with word boundaries.
-        let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
+        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
         if !before_ok {
             i += 1;
             continue;
@@ -99,7 +94,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
 
         let select_end = i + select_len;
         // Word boundary after SELECT
-        if select_end < len && is_word_char(bytes[select_end]) {
+        if select_end < len && is_word_byte(bytes[select_end]) {
             i += 1;
             continue;
         }
@@ -134,7 +129,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
         }
 
         let top_end = j + top_len;
-        let top_after_ok = top_end >= len || !is_word_char(bytes[top_end]);
+        let top_after_ok = top_end >= len || !is_word_byte(bytes[top_end]);
         if !top_after_ok {
             i += 1;
             continue;
@@ -166,7 +161,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
             if k + 2 <= stmt_end && bytes[k..k + 2].eq_ignore_ascii_case(b"BY") {
                 let all_by_code = !skip.is_skipped(k) && !skip.is_skipped(k + 1);
                 let by_after = k + 2;
-                let by_after_ok = by_after >= stmt_end || !is_word_char(bytes[by_after]);
+                let by_after_ok = by_after >= stmt_end || !is_word_byte(bytes[by_after]);
                 all_by_code && by_after_ok
             } else {
                 false

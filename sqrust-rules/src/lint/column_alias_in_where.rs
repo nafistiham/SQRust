@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Expr, Query, Select, SelectItem, SetExpr, Statement, With};
 use std::collections::HashSet;
 
@@ -74,8 +74,8 @@ fn find_where_offset(src: &str) -> usize {
     let mut i = 0;
     while i + 5 <= bytes.len() {
         if bytes[i..i + 5].eq_ignore_ascii_case(kw) {
-            let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
-            let after_ok = i + 5 >= bytes.len() || !is_word_char(bytes[i + 5]);
+            let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
+            let after_ok = i + 5 >= bytes.len() || !is_word_byte(bytes[i + 5]);
             if before_ok && after_ok {
                 return i;
             }
@@ -150,8 +150,8 @@ fn find_word_in_source(src: &str, word: &str, start: usize) -> Option<usize> {
     let mut i = start;
     while i + wlen <= bytes.len() {
         if bytes[i..i + wlen].eq_ignore_ascii_case(wbytes) {
-            let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
-            let after_ok = i + wlen >= bytes.len() || !is_word_char(bytes[i + wlen]);
+            let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
+            let after_ok = i + wlen >= bytes.len() || !is_word_byte(bytes[i + wlen]);
             if before_ok && after_ok {
                 return Some(i);
             }
@@ -159,8 +159,4 @@ fn find_word_in_source(src: &str, word: &str, start: usize) -> Option<usize> {
         i += 1;
     }
     None
-}
-
-fn is_word_char(b: u8) -> bool {
-    b.is_ascii_alphanumeric() || b == b'_'
 }

@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct SpaceAfterAs;
 
@@ -48,7 +48,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
         }
 
         // Word-boundary check before AS: char before A must NOT be alphanumeric or '_'.
-        let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
+        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
         if before_ok && bytes[i..i + kw_len].eq_ignore_ascii_case(kw) {
             // Word-boundary check after AS: char right after S must not be alphanumeric/underscore
             // for a standalone AS keyword (no word boundary after → part of longer word like CASE, CAST).
@@ -58,7 +58,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
             // But we also need to confirm AS is not part of a longer word at the end,
             // e.g. "ALIAS" — the 'A' at pos i: before char is 'L' (word char) → before_ok fails.
             // We only reach here when before_ok is true.
-            if after < len && is_word_char(bytes[after]) && !skip[after] {
+            if after < len && is_word_byte(bytes[after]) && !skip[after] {
                 // AS immediately followed by word char with no space — violation.
                 let col = i - line_start + 1;
                 diags.push(Diagnostic {
@@ -76,9 +76,4 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
     }
 
     diags
-}
-
-#[inline]
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
 }

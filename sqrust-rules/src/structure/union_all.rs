@@ -1,6 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
-
-use crate::capitalisation::is_word_char;
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule};
 
 pub struct UnionAll;
 
@@ -26,7 +24,7 @@ impl Rule for UnionAll {
             }
 
             // Look for a word boundary start.
-            if !is_word_char(bytes[i]) || (i > 0 && is_word_char(bytes[i - 1])) {
+            if !is_word_byte(bytes[i]) || (i > 0 && is_word_byte(bytes[i - 1])) {
                 i += 1;
                 continue;
             }
@@ -34,7 +32,7 @@ impl Rule for UnionAll {
             // Identify the end of this word token.
             let word_start = i;
             let mut j = i;
-            while j < len && is_word_char(bytes[j]) {
+            while j < len && is_word_byte(bytes[j]) {
                 j += 1;
             }
             let word_end = j;
@@ -61,7 +59,7 @@ impl Rule for UnionAll {
 
                     // Read the next word.
                     let next_word_start = k;
-                    while k < len && is_word_char(bytes[k]) {
+                    while k < len && is_word_byte(bytes[k]) {
                         k += 1;
                     }
                     let next_word_end = k;

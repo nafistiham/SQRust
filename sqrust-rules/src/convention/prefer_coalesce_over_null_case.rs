@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct PreferCoalesceOverNullCase;
 
@@ -13,11 +13,6 @@ impl Rule for PreferCoalesceOverNullCase {
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
         find_violations(&ctx.source, ctx.skip_map(), self.name())
     }
-}
-
-#[inline]
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
 }
 
 /// Find the next occurrence of `keyword` (ASCII, case-insensitive) in `lower_bytes` starting at
@@ -38,9 +33,9 @@ fn find_keyword_from(
             continue;
         }
         if &lower_bytes[i..i + kw_len] == keyword {
-            let before_ok = i == 0 || !is_word_char(lower_bytes[i - 1]);
+            let before_ok = i == 0 || !is_word_byte(lower_bytes[i - 1]);
             let after_pos = i + kw_len;
-            let after_ok = after_pos >= len || !is_word_char(lower_bytes[after_pos]);
+            let after_ok = after_pos >= len || !is_word_byte(lower_bytes[after_pos]);
             if before_ok && after_ok {
                 return Some(i);
             }
@@ -74,7 +69,7 @@ fn find_case_when_from(
         // WHEN must follow immediately (possibly after whitespace)
         if j + when_len <= len && &lower_bytes[j..j + when_len] == when_kw {
             let after_when = j + when_len;
-            let after_ok = after_when >= len || !is_word_char(lower_bytes[after_when]);
+            let after_ok = after_when >= len || !is_word_byte(lower_bytes[after_when]);
             if after_ok {
                 return Some((case_pos, after_when));
             }

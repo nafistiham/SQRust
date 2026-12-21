@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct IntervalExpression;
 
@@ -33,12 +33,12 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
         }
 
         // Word boundary before INTERVAL
-        let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
+        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
         if before_ok && bytes[i..i + INTERVAL_KEYWORD_LEN].eq_ignore_ascii_case(INTERVAL_KEYWORD) {
             let after = i + INTERVAL_KEYWORD_LEN;
             // Word boundary after: the character immediately after must not be a word char
             // This ensures `INTERVAL_DAYS` (identifier containing INTERVAL) is not flagged.
-            let after_ok = after >= len || !is_word_char(bytes[after]);
+            let after_ok = after >= len || !is_word_byte(bytes[after]);
             if after_ok {
                 let (line, col) = line_col(source, i);
                 diags.push(Diagnostic {
@@ -60,9 +60,4 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
     }
 
     diags
-}
-
-#[inline]
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
 }

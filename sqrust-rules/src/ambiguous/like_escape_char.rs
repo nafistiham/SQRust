@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct LikeEscapeChar;
 
@@ -104,9 +104,9 @@ fn find_like_keyword(bytes: &[u8], pos: usize, len: usize, skip: &SkipMap) -> (b
             continue;
         }
         // Left boundary: pos == 0 or previous byte is not a word char.
-        let left_ok = pos == 0 || !is_word_char(bytes[pos - 1]);
+        let left_ok = pos == 0 || !is_word_byte(bytes[pos - 1]);
         // Right boundary: next byte after keyword is not a word char (or end).
-        let right_ok = pos + klen >= len || !is_word_char(bytes[pos + klen]);
+        let right_ok = pos + klen >= len || !is_word_byte(bytes[pos + klen]);
         if left_ok && right_ok {
             return (true, klen);
         }
@@ -133,9 +133,4 @@ fn has_escape_clause(s: &str) -> bool {
     let trimmed = s.trim_start();
     let upper: String = trimmed.chars().take(6).collect::<String>().to_uppercase();
     upper.starts_with("ESCAPE")
-}
-
-#[inline]
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
 }

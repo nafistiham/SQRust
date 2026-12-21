@@ -1,7 +1,5 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{Distinct, Expr, Query, Select, SelectItem, SetExpr, Statement, TableFactor};
-
-use crate::capitalisation::is_word_char;
 
 pub struct SelectDistinctStar;
 
@@ -198,7 +196,7 @@ fn collect_distinct_offsets(source: &str, skip_map: &SkipMap) -> Vec<usize> {
         }
 
         // Word boundary before.
-        let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
+        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
         if !before_ok {
             i += 1;
             continue;
@@ -212,7 +210,7 @@ fn collect_distinct_offsets(source: &str, skip_map: &SkipMap) -> Vec<usize> {
 
         if matches {
             let after = i + kw_len;
-            let after_ok = after >= len || !is_word_char(bytes[after]);
+            let after_ok = after >= len || !is_word_byte(bytes[after]);
             let all_code = (i..i + kw_len).all(|k| skip_map.is_code(k));
 
             if after_ok && all_code {

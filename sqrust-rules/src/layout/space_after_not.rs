@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct SpaceAfterNot;
 
@@ -48,11 +48,11 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
         }
 
         // Word-boundary check before NOT.
-        let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
+        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
         if before_ok && bytes[i..i + kw_len].eq_ignore_ascii_case(kw) {
             let after = i + kw_len;
             // Word-boundary check: char right after NOT must not be alphanumeric/underscore.
-            let after_ok = after >= len || !is_word_char(bytes[after]);
+            let after_ok = after >= len || !is_word_byte(bytes[after]);
             if after_ok && after < len && bytes[after] == b'(' && !skip[after] {
                 // NOT immediately followed by '(' with no space — flag it.
                 let col = i - line_start + 1;
@@ -73,9 +73,4 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
     }
 
     diags
-}
-
-#[inline]
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
 }

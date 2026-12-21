@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct SpaceAfterKeyword;
 
@@ -92,7 +92,7 @@ fn match_keyword_at<'a>(
     pos: usize,
 ) -> Option<&'a [u8]> {
     // Word boundary before: pos must not be preceded by an alphanumeric/underscore.
-    let before_ok = pos == 0 || !is_word_char(bytes[pos - 1]);
+    let before_ok = pos == 0 || !is_word_byte(bytes[pos - 1]);
     if !before_ok {
         return None;
     }
@@ -107,7 +107,7 @@ fn match_keyword_at<'a>(
         }
         // Word boundary after: char right after keyword must not be alphanumeric/underscore.
         let after = pos + kw_len;
-        let after_ok = after >= len || !is_word_char(bytes[after]);
+        let after_ok = after >= len || !is_word_byte(bytes[after]);
         if after_ok && (after >= len || !skip[after]) {
             // Return the static slice from KEYWORDS so lifetime is 'a = 'static.
             return Some(kw);
@@ -115,9 +115,4 @@ fn match_keyword_at<'a>(
     }
 
     None
-}
-
-#[inline]
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
 }

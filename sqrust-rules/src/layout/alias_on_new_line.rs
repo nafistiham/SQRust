@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct AliasOnNewLine;
 
@@ -41,8 +41,8 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
         // Try to match `AS` keyword (case-insensitive, word-bounded).
         if i + 2 <= len && bytes[i..i + 2].eq_ignore_ascii_case(b"AS") {
             let after = i + 2;
-            let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
-            let after_ok = after >= len || !is_word_char(bytes[after]);
+            let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
+            let after_ok = after >= len || !is_word_byte(bytes[after]);
 
             if before_ok && after_ok {
                 // Check whether AS is the first non-whitespace token on this line.
@@ -121,9 +121,4 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
     }
 
     diags
-}
-
-#[inline]
-fn is_word_char(b: u8) -> bool {
-    b.is_ascii_alphanumeric() || b == b'_'
 }

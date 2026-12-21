@@ -1,12 +1,6 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule};
 
 pub struct NoCharType;
-
-/// Returns `true` if `ch` is a SQL word character (`[a-zA-Z0-9_]`).
-#[inline]
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
-}
 
 /// Scans `source` for bare `CHAR` keyword occurrences (case-insensitive) that
 /// are outside strings/comments and are not part of a longer word (e.g.
@@ -39,10 +33,10 @@ fn find_char_offsets(source: &str, skip: &[bool]) -> Vec<usize> {
 
             if all_code {
                 // Word boundary before: preceding char must not be a word char
-                let boundary_before = i == 0 || !is_word_char(bytes[i - 1]);
+                let boundary_before = i == 0 || !is_word_byte(bytes[i - 1]);
                 // Word boundary after: following char must not be a word char
                 let end = i + pat_len;
-                let boundary_after = end >= len || !is_word_char(bytes[end]);
+                let boundary_after = end >= len || !is_word_byte(bytes[end]);
 
                 if boundary_before && boundary_after {
                     results.push(i);

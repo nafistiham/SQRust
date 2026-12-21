@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 /// Flag `LATERAL` keyword in FROM clauses. LATERAL joins/subqueries are not
 /// universally supported — they work in PostgreSQL and MySQL 8.0+ but are not
@@ -35,7 +35,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
         }
 
         // Word boundary before.
-        let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
+        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
         if !before_ok {
             i += 1;
             continue;
@@ -60,7 +60,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
 
         // Word boundary after.
         let after = i + kw_len;
-        let after_ok = after >= len || !is_word_char(bytes[after]);
+        let after_ok = after >= len || !is_word_byte(bytes[after]);
 
         if after_ok {
             let (line, col) = line_col(source, i);
@@ -77,9 +77,4 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
     }
 
     diags
-}
-
-#[inline]
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
 }

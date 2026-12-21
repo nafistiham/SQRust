@@ -1,5 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
-
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct NoSelectAll;
 
@@ -35,7 +34,7 @@ impl Rule for NoSelectAll {
             }
 
             // Verify word boundary before SELECT.
-            if i > 0 && is_word_char(bytes[i - 1]) {
+            if i > 0 && is_word_byte(bytes[i - 1]) {
                 i += 1;
                 continue;
             }
@@ -44,7 +43,7 @@ impl Rule for NoSelectAll {
             let select_end = i + 6; // length of "SELECT"
 
             // Verify word boundary after SELECT.
-            if select_end < len && is_word_char(bytes[select_end]) {
+            if select_end < len && is_word_byte(bytes[select_end]) {
                 i += 1;
                 continue;
             }
@@ -68,7 +67,7 @@ impl Rule for NoSelectAll {
             }
 
             // Verify word boundary before ALL.
-            if j > 0 && is_word_char(bytes[j - 1]) {
+            if j > 0 && is_word_byte(bytes[j - 1]) {
                 i += 1;
                 continue;
             }
@@ -76,7 +75,7 @@ impl Rule for NoSelectAll {
             let all_end = j + 3; // length of "ALL"
 
             // Verify word boundary after ALL — this guards against SELECT ALLCOLS.
-            let after_all_ok = all_end >= len || !is_word_char(bytes[all_end]);
+            let after_all_ok = all_end >= len || !is_word_byte(bytes[all_end]);
             if !after_all_ok {
                 i += 1;
                 continue;
@@ -115,11 +114,6 @@ fn matches_keyword_at(
     (0..kw_len).all(|k| {
         skip_map.is_code(pos + k) && bytes[pos + k].eq_ignore_ascii_case(&keyword[k])
     })
-}
-
-#[inline]
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
 }
 
 #[inline]

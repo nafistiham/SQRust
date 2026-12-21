@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Expr, GroupByExpr, Query, SetExpr, Statement, TableFactor};
 
 pub struct SubqueryInGroupBy;
@@ -126,8 +126,8 @@ fn find_keyword_position(source: &str, _keyword: &str) -> Option<(usize, usize)>
         // Try to match GROUP at a word boundary.
         if i + group.len() <= len
             && bytes[i..i + group.len()].eq_ignore_ascii_case(group)
-            && (i == 0 || !is_word_char(bytes[i - 1]))
-            && (i + group.len() >= len || !is_word_char(bytes[i + group.len()]))
+            && (i == 0 || !is_word_byte(bytes[i - 1]))
+            && (i + group.len() >= len || !is_word_byte(bytes[i + group.len()]))
         {
             // Skip whitespace after GROUP.
             let mut j = i + group.len();
@@ -137,7 +137,7 @@ fn find_keyword_position(source: &str, _keyword: &str) -> Option<(usize, usize)>
             // Try to match BY at a word boundary.
             if j + by.len() <= len
                 && bytes[j..j + by.len()].eq_ignore_ascii_case(by)
-                && (j + by.len() >= len || !is_word_char(bytes[j + by.len()]))
+                && (j + by.len() >= len || !is_word_byte(bytes[j + by.len()]))
             {
                 return Some(line_col(source, i));
             }
@@ -145,9 +145,4 @@ fn find_keyword_position(source: &str, _keyword: &str) -> Option<(usize, usize)>
         i += 1;
     }
     None
-}
-
-#[inline]
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
 }

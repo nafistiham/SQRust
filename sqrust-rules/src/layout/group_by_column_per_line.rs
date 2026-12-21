@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, Diagnostic, FileContext, Rule, SkipMap};
 
 use crate::capitalisation::build_depth;
 
@@ -116,7 +116,7 @@ fn find_after_two_word_keyword(upper: &str, keyword_start: usize) -> usize {
 
     let mut i = keyword_start;
     // Skip first word
-    while i < len && is_word_char(bytes[i]) {
+    while i < len && is_word_byte(bytes[i]) {
         i += 1;
     }
     // Skip whitespace between words
@@ -124,7 +124,7 @@ fn find_after_two_word_keyword(upper: &str, keyword_start: usize) -> usize {
         i += 1;
     }
     // Skip second word (BY)
-    while i < len && is_word_char(bytes[i]) {
+    while i < len && is_word_byte(bytes[i]) {
         i += 1;
     }
 
@@ -142,8 +142,8 @@ fn find_clause_start(upper: &str, skip: &[bool], word1: &[u8], word2: &[u8]) -> 
     while i + w1_len <= len {
         if &bytes[i..i + w1_len] == word1 {
             let abs = i;
-            let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
-            let after_ok = i + w1_len >= len || !is_word_char(bytes[i + w1_len]);
+            let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
+            let after_ok = i + w1_len >= len || !is_word_byte(bytes[i + w1_len]);
 
             if before_ok && after_ok && (abs >= skip.len() || !skip[abs]) {
                 let mut j = i + w1_len;
@@ -151,7 +151,7 @@ fn find_clause_start(upper: &str, skip: &[bool], word1: &[u8], word2: &[u8]) -> 
                     j += 1;
                 }
                 if j + w2_len <= len && &bytes[j..j + w2_len] == word2 {
-                    let by_after_ok = j + w2_len >= len || !is_word_char(bytes[j + w2_len]);
+                    let by_after_ok = j + w2_len >= len || !is_word_byte(bytes[j + w2_len]);
                     let abs_by = j;
                     if by_after_ok && (abs_by >= skip.len() || !skip[abs_by]) {
                         return Some(i);
@@ -183,8 +183,8 @@ fn find_clause_end(upper: &str, from: usize) -> usize {
         for term in TERMINATORS {
             let t_len = term.len();
             if i + t_len <= len && &bytes[i..i + t_len] == *term {
-                let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
-                let after_ok = i + t_len >= len || !is_word_char(bytes[i + t_len]);
+                let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
+                let after_ok = i + t_len >= len || !is_word_byte(bytes[i + t_len]);
                 if before_ok && after_ok {
                     return i;
                 }
@@ -204,8 +204,8 @@ fn contains_keyword(upper: &str, keyword: &[u8]) -> bool {
     let mut i = 0;
     while i + kw_len <= len {
         if &bytes[i..i + kw_len] == keyword {
-            let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
-            let after_ok = i + kw_len >= len || !is_word_char(bytes[i + kw_len]);
+            let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
+            let after_ok = i + kw_len >= len || !is_word_byte(bytes[i + kw_len]);
             if before_ok && after_ok {
                 return true;
             }
@@ -213,9 +213,4 @@ fn contains_keyword(upper: &str, keyword: &[u8]) -> bool {
         i += 1;
     }
     false
-}
-
-#[inline]
-fn is_word_char(b: u8) -> bool {
-    b.is_ascii_alphanumeric() || b == b'_'
 }

@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct NvlFunction;
 
@@ -16,11 +16,6 @@ impl Rule for NvlFunction {
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
         find_violations(&ctx.source, ctx.skip_map(), self.name())
     }
-}
-
-#[inline]
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
 }
 
 fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec<Diagnostic> {
@@ -46,7 +41,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
         }
 
         // Word boundary before
-        let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
+        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
         if !before_ok {
             i += 1;
             continue;
@@ -63,7 +58,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
                 // Must be followed by '(' and NOT followed by a word char (avoid NVL2X)
                 let after_ok = kw_end < len
                     && bytes[kw_end] == b'('
-                    && (kw_end + 1 >= len || !is_word_char(bytes[kw_end]));
+                    && (kw_end + 1 >= len || !is_word_byte(bytes[kw_end]));
                 // The '(' itself already ensures it's not a longer word
                 if kw_end < len && bytes[kw_end] == b'(' {
                     let (line, col) = line_col(source, i);

@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct NoSimilarTo;
 
@@ -13,11 +13,6 @@ impl Rule for NoSimilarTo {
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
         find_violations(&ctx.source, ctx.skip_map(), self.name())
     }
-}
-
-#[inline]
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
 }
 
 /// Skip any whitespace at position `i` in `bytes`, returning the new position.
@@ -58,10 +53,10 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
         }
 
         // Word boundary before
-        let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
+        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
         // Word boundary after "similar"
         let after_similar = i + similar_len;
-        let after_similar_ok = after_similar >= len || !is_word_char(bytes[after_similar]);
+        let after_similar_ok = after_similar >= len || !is_word_byte(bytes[after_similar]);
 
         if !before_ok || !after_similar_ok {
             i += 1;
@@ -96,7 +91,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
 
         // Word boundary after "to"
         let after_to = to_start + to_len;
-        let after_to_ok = after_to >= len || !is_word_char(bytes[after_to]);
+        let after_to_ok = after_to >= len || !is_word_byte(bytes[after_to]);
 
         if after_to_ok {
             let (line, col) = line_col(source, i);

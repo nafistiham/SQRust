@@ -1,5 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
-use crate::capitalisation::is_word_char;
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule};
 
 pub struct ExplicitAlias;
 
@@ -32,7 +31,7 @@ impl Rule for ExplicitAlias {
             }
 
             // Look for FROM or JOIN keyword
-            if !is_word_char(bytes[i]) || (i > 0 && is_word_char(bytes[i - 1])) {
+            if !is_word_byte(bytes[i]) || (i > 0 && is_word_byte(bytes[i - 1])) {
                 i += 1;
                 continue;
             }
@@ -40,7 +39,7 @@ impl Rule for ExplicitAlias {
             // Read word
             let ws = i;
             let mut we = i;
-            while we < len && is_word_char(bytes[we]) {
+            while we < len && is_word_byte(bytes[we]) {
                 we += 1;
             }
             let word = &bytes[ws..we];
@@ -82,7 +81,7 @@ impl Rule for ExplicitAlias {
                 } else {
                     // Read table name (possibly schema.name)
                     let mut k = j;
-                    while k < len && (is_word_char(bytes[k]) || bytes[k] == b'.') {
+                    while k < len && (is_word_byte(bytes[k]) || bytes[k] == b'.') {
                         k += 1;
                     }
                     table_end = k;
@@ -106,10 +105,10 @@ impl Rule for ExplicitAlias {
                 }
 
                 // Check for AS keyword
-                if is_word_char(bytes[k]) {
+                if is_word_byte(bytes[k]) {
                     let as_start = k;
                     let mut ae = k;
-                    while ae < len && is_word_char(bytes[ae]) {
+                    while ae < len && is_word_byte(bytes[ae]) {
                         ae += 1;
                     }
                     let next_word = &bytes[as_start..ae];

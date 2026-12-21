@@ -1,6 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
-
-use crate::capitalisation::is_word_char;
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule};
 
 pub struct NestedSubquery {
     /// Maximum number of subquery nesting levels allowed.
@@ -81,7 +79,7 @@ impl Rule for NestedSubquery {
                     // Word boundary after SELECT: next byte must not be alphanumeric/_
                     let boundary_after = j + 6 >= len || {
                         let nb = bytes[j + 6];
-                        !is_word_char(nb)
+                        !is_word_byte(nb)
                     };
 
                     // All bytes of SELECT must be real code (not inside a skip region).

@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct NoSpaceBeforeOpenParen;
 
@@ -49,11 +49,11 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
         // preceded by a word character.
         if b == b'\t' && !skip[i] && i > 0 {
             let prev = bytes[i - 1];
-            if is_word_char(prev) {
+            if is_word_byte(prev) {
                 // Find the start of the word token before this tab.
                 let word_end = i; // exclusive
                 let mut word_start = i;
-                while word_start > 0 && is_word_char(bytes[word_start - 1]) {
+                while word_start > 0 && is_word_byte(bytes[word_start - 1]) {
                     word_start -= 1;
                 }
 
@@ -99,10 +99,6 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
     }
 
     diags
-}
-
-fn is_word_char(b: u8) -> bool {
-    b.is_ascii_alphanumeric() || b == b'_'
 }
 
 fn is_keyword_before_paren(word: &str) -> bool {

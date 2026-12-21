@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{
     Expr, Join, JoinConstraint, JoinOperator, Query, Select, SelectItem, SetExpr, Statement,
     TableFactor,
@@ -310,7 +310,6 @@ fn collect_in_subquery_offsets(source: &str, skip: &SkipMap) -> Vec<usize> {
     let mut offsets = Vec::new();
     let mut i = 0;
 
-
     while i + 2 <= len {
         if skip[i] {
             i += 1;
@@ -318,7 +317,7 @@ fn collect_in_subquery_offsets(source: &str, skip: &SkipMap) -> Vec<usize> {
         }
 
         // Word boundary before `IN`.
-        let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
+        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
         if !before_ok {
             i += 1;
             continue;
@@ -336,7 +335,7 @@ fn collect_in_subquery_offsets(source: &str, skip: &SkipMap) -> Vec<usize> {
 
         // Word boundary after `IN`.
         let after_in = i + 2;
-        let after_ok = after_in >= len || !is_word_char(bytes[after_in]);
+        let after_ok = after_in >= len || !is_word_byte(bytes[after_in]);
         if !after_ok {
             i += 1;
             continue;
@@ -370,7 +369,7 @@ fn collect_in_subquery_offsets(source: &str, skip: &SkipMap) -> Vec<usize> {
                     let candidate = &bytes[k..k + 6];
                     let is_select = candidate.eq_ignore_ascii_case(b"SELECT");
                     let sel_after = k + 6;
-                    let sel_after_ok = sel_after >= len || !is_word_char(bytes[sel_after]);
+                    let sel_after_ok = sel_after >= len || !is_word_byte(bytes[sel_after]);
                     if is_select && sel_after_ok {
                         offsets.push(i);
                         i += 1;
@@ -382,7 +381,7 @@ fn collect_in_subquery_offsets(source: &str, skip: &SkipMap) -> Vec<usize> {
                     let candidate = &bytes[k..k + 4];
                     let is_with = candidate.eq_ignore_ascii_case(b"WITH");
                     let with_after = k + 4;
-                    let with_after_ok = with_after >= len || !is_word_char(bytes[with_after]);
+                    let with_after_ok = with_after >= len || !is_word_byte(bytes[with_after]);
                     if is_with && with_after_ok {
                         offsets.push(i);
                         i += 1;
@@ -396,8 +395,4 @@ fn collect_in_subquery_offsets(source: &str, skip: &SkipMap) -> Vec<usize> {
     }
 
     offsets
-}
-
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
 }

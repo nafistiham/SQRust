@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct CommaAfterLastColumn;
 
@@ -77,7 +77,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
             // Check if the next non-whitespace token is FROM (word-bounded).
             if j + 4 <= len && bytes[j..j + 4].eq_ignore_ascii_case(b"FROM") {
                 let after = j + 4;
-                let after_ok = after >= len || !is_word_char(bytes[after]);
+                let after_ok = after >= len || !is_word_byte(bytes[after]);
                 if after_ok {
                     diags.push(Diagnostic {
                         rule: rule_name,
@@ -96,9 +96,4 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
     }
 
     diags
-}
-
-#[inline]
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
 }

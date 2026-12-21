@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{is_word_byte, Diagnostic, FileContext, Rule};
 
 pub struct StringToNumberComparison;
 
@@ -272,7 +272,7 @@ fn is_numeric_literal(bytes: &[u8], len: usize, i: usize) -> bool {
         }
     }
     // Must be followed by word boundary
-    j >= len || !is_word_char(bytes[j])
+    j >= len || !is_word_byte(bytes[j])
 }
 
 /// Returns position just past the numeric literal at `i`, or `i` if not a number.
@@ -291,13 +291,8 @@ fn skip_numeric_literal(bytes: &[u8], len: usize, i: usize) -> usize {
         }
     }
     // If followed by a word char, it's an identifier — not a numeric literal
-    if j < len && is_word_char(bytes[j]) {
+    if j < len && is_word_byte(bytes[j]) {
         return i;
     }
     j
-}
-
-#[inline]
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
 }

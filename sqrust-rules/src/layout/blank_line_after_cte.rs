@@ -1,5 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
-use crate::capitalisation::is_word_char;
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct BlankLineAfterCte;
 
@@ -24,13 +23,13 @@ impl Rule for BlankLineAfterCte {
             }
 
             // Look for WITH keyword at word boundary
-            if !is_word_char(bytes[i]) || (i > 0 && is_word_char(bytes[i - 1])) {
+            if !is_word_byte(bytes[i]) || (i > 0 && is_word_byte(bytes[i - 1])) {
                 i += 1;
                 continue;
             }
             let ws = i;
             let mut we = i;
-            while we < len && is_word_char(bytes[we]) { we += 1; }
+            while we < len && is_word_byte(bytes[we]) { we += 1; }
             let word = &bytes[ws..we];
 
             if !word.eq_ignore_ascii_case(b"WITH") {

@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Expr, Query, Select, SetExpr, Statement, TableFactor};
 
 pub struct SubqueryInHaving;
@@ -162,10 +162,10 @@ fn find_having_pos(source: &str) -> (usize, usize) {
 
     let mut i = 0;
     while i + kw_len <= len {
-        let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
+        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
         if before_ok && bytes[i..i + kw_len].eq_ignore_ascii_case(kw) {
             let after = i + kw_len;
-            let after_ok = after >= len || !is_word_char(bytes[after]);
+            let after_ok = after >= len || !is_word_byte(bytes[after]);
             if after_ok {
                 return line_col(source, i);
             }
@@ -174,9 +174,4 @@ fn find_having_pos(source: &str) -> (usize, usize) {
     }
 
     (1, 1)
-}
-
-#[inline]
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
 }

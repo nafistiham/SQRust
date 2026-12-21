@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct NoMoneyType;
 
@@ -13,11 +13,6 @@ impl Rule for NoMoneyType {
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
         find_violations(&ctx.source, ctx.skip_map(), self.name())
     }
-}
-
-#[inline]
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
 }
 
 struct Keyword {
@@ -60,10 +55,10 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
             }
 
             // Word boundary before
-            let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
+            let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
             // Word boundary after
             let after_pos = i + kw_len;
-            let after_ok = after_pos >= len || !is_word_char(bytes[after_pos]);
+            let after_ok = after_pos >= len || !is_word_byte(bytes[after_pos]);
 
             if before_ok && after_ok {
                 let (line, col) = line_col(source, i);

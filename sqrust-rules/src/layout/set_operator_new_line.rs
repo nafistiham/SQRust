@@ -1,5 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
-use crate::capitalisation::is_word_char;
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct SetOperatorNewLine;
 
@@ -103,7 +102,7 @@ fn match_kw(bytes: &[u8], skip_map: &SkipMap, i: usize, kw: &[u8]) -> Option<usi
     if !skip_map.is_code(i) {
         return None;
     }
-    let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
+    let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
     if !before_ok {
         return None;
     }
@@ -115,7 +114,7 @@ fn match_kw(bytes: &[u8], skip_map: &SkipMap, i: usize, kw: &[u8]) -> Option<usi
         return None;
     }
     let end = i + kw_len;
-    if end < len && is_word_char(bytes[end]) {
+    if end < len && is_word_byte(bytes[end]) {
         return None;
     }
     Some(end)

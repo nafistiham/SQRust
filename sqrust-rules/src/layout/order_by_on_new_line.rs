@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct OrderByOnNewLine;
 
@@ -61,8 +61,8 @@ fn find_order_by_col(line_upper: &str) -> usize {
 
     while i + 5 <= len {
         if &bytes[i..i + 5] == b"ORDER" {
-            let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
-            let after_ok = i + 5 >= len || !is_word_char(bytes[i + 5]);
+            let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
+            let after_ok = i + 5 >= len || !is_word_byte(bytes[i + 5]);
             if before_ok && after_ok {
                 // Scan forward for BY
                 let mut j = i + 5;
@@ -70,7 +70,7 @@ fn find_order_by_col(line_upper: &str) -> usize {
                     j += 1;
                 }
                 if j + 2 <= len && &bytes[j..j + 2] == b"BY" {
-                    let by_after_ok = j + 2 >= len || !is_word_char(bytes[j + 2]);
+                    let by_after_ok = j + 2 >= len || !is_word_byte(bytes[j + 2]);
                     if by_after_ok {
                         return i;
                     }
@@ -92,8 +92,8 @@ fn line_contains_order_by(line_upper: &str, line_offset: usize, skip: &[bool]) -
     while i + 5 <= len {
         if &bytes[i..i + 5] == b"ORDER" {
             let abs_order = line_offset + i;
-            let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
-            let after_ok = i + 5 >= len || !is_word_char(bytes[i + 5]);
+            let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
+            let after_ok = i + 5 >= len || !is_word_byte(bytes[i + 5]);
             if before_ok && after_ok && (abs_order >= skip.len() || !skip[abs_order]) {
                 // Scan forward for BY
                 let mut j = i + 5;
@@ -102,7 +102,7 @@ fn line_contains_order_by(line_upper: &str, line_offset: usize, skip: &[bool]) -
                 }
                 if j + 2 <= len && &bytes[j..j + 2] == b"BY" {
                     let abs_by = line_offset + j;
-                    let by_after_ok = j + 2 >= len || !is_word_char(bytes[j + 2]);
+                    let by_after_ok = j + 2 >= len || !is_word_byte(bytes[j + 2]);
                     if by_after_ok && (abs_by >= skip.len() || !skip[abs_by]) {
                         return true;
                     }
@@ -124,8 +124,8 @@ fn line_contains_group_by(line_upper: &str, line_offset: usize, skip: &[bool]) -
     while i + 5 <= len {
         if &bytes[i..i + 5] == b"GROUP" {
             let abs_group = line_offset + i;
-            let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
-            let after_ok = i + 5 >= len || !is_word_char(bytes[i + 5]);
+            let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
+            let after_ok = i + 5 >= len || !is_word_byte(bytes[i + 5]);
             if before_ok && after_ok && (abs_group >= skip.len() || !skip[abs_group]) {
                 let mut j = i + 5;
                 while j < len && (bytes[j] == b' ' || bytes[j] == b'\t') {
@@ -133,7 +133,7 @@ fn line_contains_group_by(line_upper: &str, line_offset: usize, skip: &[bool]) -
                 }
                 if j + 2 <= len && &bytes[j..j + 2] == b"BY" {
                     let abs_by = line_offset + j;
-                    let by_after_ok = j + 2 >= len || !is_word_char(bytes[j + 2]);
+                    let by_after_ok = j + 2 >= len || !is_word_byte(bytes[j + 2]);
                     if by_after_ok && (abs_by >= skip.len() || !skip[abs_by]) {
                         return true;
                     }
@@ -161,8 +161,8 @@ fn line_contains_keyword(
     while i + kw_len <= len {
         if &bytes[i..i + kw_len] == keyword {
             let abs = line_offset + i;
-            let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
-            let after_ok = i + kw_len >= len || !is_word_char(bytes[i + kw_len]);
+            let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
+            let after_ok = i + kw_len >= len || !is_word_byte(bytes[i + kw_len]);
             if before_ok && after_ok && (abs >= skip.len() || !skip[abs]) {
                 return true;
             }
@@ -186,9 +186,4 @@ fn line_offset_in_source(source: &str, line_idx: usize) -> usize {
         offset += line.len() + 1; // +1 for the '\n'
     }
     offset
-}
-
-#[inline]
-fn is_word_char(b: u8) -> bool {
-    b.is_ascii_alphanumeric() || b == b'_'
 }

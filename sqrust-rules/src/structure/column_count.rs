@@ -1,7 +1,5 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{Expr, Query, Select, SelectItem, SetExpr, Statement, TableFactor};
-
-use crate::capitalisation::is_word_char;
 
 pub struct ColumnCount {
     /// Maximum number of columns allowed in a single SELECT list.
@@ -204,7 +202,7 @@ fn collect_select_offsets(source: &str, skip_map: &SkipMap) -> Vec<usize> {
         // Word boundary check before.
         let before_ok = i == 0 || {
             let b = bytes[i - 1];
-            !is_word_char(b)
+            !is_word_byte(b)
         };
         if !before_ok {
             i += 1;
@@ -220,7 +218,7 @@ fn collect_select_offsets(source: &str, skip_map: &SkipMap) -> Vec<usize> {
         if matches {
             // Word boundary check after.
             let after = i + kw_len;
-            let after_ok = after >= len || !is_word_char(bytes[after]);
+            let after_ok = after >= len || !is_word_byte(bytes[after]);
 
             // All bytes of SELECT must be real code.
             let all_code = (i..i + kw_len).all(|k| skip_map.is_code(k));

@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct WhereOnNewLine;
 
@@ -77,8 +77,8 @@ fn line_contains_keyword(
     while i + kw_len <= len {
         if &bytes[i..i + kw_len] == keyword {
             let abs = line_offset + i;
-            let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
-            let after_ok = i + kw_len >= len || !is_word_char(bytes[i + kw_len]);
+            let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
+            let after_ok = i + kw_len >= len || !is_word_byte(bytes[i + kw_len]);
             if before_ok && after_ok && (abs >= skip.len() || !skip[abs]) {
                 return true;
             }
@@ -87,9 +87,4 @@ fn line_contains_keyword(
     }
 
     false
-}
-
-#[inline]
-fn is_word_char(b: u8) -> bool {
-    b.is_ascii_alphanumeric() || b == b'_'
 }

@@ -1,6 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
-
-use crate::capitalisation::is_word_char;
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule};
 
 pub struct AntiJoinPattern;
 
@@ -28,7 +26,7 @@ impl Rule for AntiJoinPattern {
             }
 
             // Try to match `NOT` at position i.
-            let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
+            let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
             if !before_ok || i + 3 > len {
                 i += 1;
                 continue;
@@ -42,7 +40,7 @@ impl Rule for AntiJoinPattern {
 
             let after_not = i + 3;
             // Word boundary after NOT
-            let not_boundary = after_not >= len || !is_word_char(bytes[after_not]);
+            let not_boundary = after_not >= len || !is_word_byte(bytes[after_not]);
             if !not_boundary {
                 i += 1;
                 continue;
@@ -68,7 +66,7 @@ impl Rule for AntiJoinPattern {
             }
 
             let is_in = bytes[j..j + 2].eq_ignore_ascii_case(b"IN");
-            let in_boundary_after = j + 2 >= len || !is_word_char(bytes[j + 2]);
+            let in_boundary_after = j + 2 >= len || !is_word_byte(bytes[j + 2]);
             let in_all_code = (j..j + 2).all(|k| skip_map.is_code(k));
 
             if !is_in || !in_boundary_after || !in_all_code {
@@ -101,7 +99,7 @@ impl Rule for AntiJoinPattern {
             }
 
             let is_select = bytes[m..m + 6].eq_ignore_ascii_case(b"SELECT");
-            let select_boundary = m + 6 >= len || !is_word_char(bytes[m + 6]);
+            let select_boundary = m + 6 >= len || !is_word_byte(bytes[m + 6]);
             let select_all_code = (m..m + 6).all(|k| skip_map.is_code(k));
 
             if is_select && select_boundary && select_all_code {

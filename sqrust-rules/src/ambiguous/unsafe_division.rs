@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct UnsafeDivision;
 
@@ -78,7 +78,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
             if j + nullif.len() <= len && bytes[j..j + nullif.len()].eq_ignore_ascii_case(nullif) {
                 // Confirm word boundary after NULLIF
                 let after_nullif = j + nullif.len();
-                let boundary_ok = after_nullif >= len || !is_word_char(bytes[after_nullif]);
+                let boundary_ok = after_nullif >= len || !is_word_byte(bytes[after_nullif]);
                 if boundary_ok {
                     i += 1;
                     continue;
@@ -99,9 +99,4 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
     }
 
     diags
-}
-
-#[inline]
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
 }

@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{is_word_byte, Diagnostic, FileContext, Rule};
 
 pub struct NoCurrentTimestampInWhere;
 
@@ -165,9 +165,9 @@ fn contains_word(haystack: &str, word: &str) -> bool {
     let mut i = 0;
     while i + w_len <= h_len {
         if h[i..i + w_len] == *w {
-            let before_ok = i == 0 || !is_word_char(h[i - 1]);
+            let before_ok = i == 0 || !is_word_byte(h[i - 1]);
             let after = i + w_len;
-            let after_ok = after >= h_len || !is_word_char(h[after]);
+            let after_ok = after >= h_len || !is_word_byte(h[after]);
             if before_ok && after_ok {
                 return true;
             }
@@ -194,9 +194,9 @@ fn find_word_col(line: &str, word: &str) -> usize {
     let mut i = 0;
     while i + w_len <= h_len {
         if h[i..i + w_len] == *w {
-            let before_ok = i == 0 || !is_word_char(h[i - 1]);
+            let before_ok = i == 0 || !is_word_byte(h[i - 1]);
             let after = i + w_len;
-            let after_ok = after >= h_len || !is_word_char(h[after]);
+            let after_ok = after >= h_len || !is_word_byte(h[after]);
             if before_ok && after_ok {
                 return i + 1; // 1-indexed
             }
@@ -205,8 +205,4 @@ fn find_word_col(line: &str, word: &str) -> usize {
     }
 
     1
-}
-
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
 }

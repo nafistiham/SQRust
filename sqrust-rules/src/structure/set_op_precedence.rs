@@ -1,6 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
-
-use crate::capitalisation::is_word_char;
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct SetOpPrecedence;
 
@@ -57,7 +55,7 @@ fn check_source(rule: &'static str, skip_map: &SkipMap, source: &str) -> Vec<Dia
         }
 
         // Look for a word-boundary start.
-        if !is_word_char(b) || (i > 0 && is_word_char(bytes[i - 1])) {
+        if !is_word_byte(b) || (i > 0 && is_word_byte(bytes[i - 1])) {
             i += 1;
             continue;
         }
@@ -65,7 +63,7 @@ fn check_source(rule: &'static str, skip_map: &SkipMap, source: &str) -> Vec<Dia
         // Read the full word.
         let word_start = i;
         let mut j = i;
-        while j < len && is_word_char(bytes[j]) {
+        while j < len && is_word_byte(bytes[j]) {
             j += 1;
         }
         let word_end = j;

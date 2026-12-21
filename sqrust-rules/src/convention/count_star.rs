@@ -1,6 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
-
-use crate::capitalisation::is_word_char;
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule};
 
 pub struct CountStar;
 
@@ -28,7 +26,7 @@ impl Rule for CountStar {
             }
 
             // Word boundary before: preceding byte must not be a word char
-            if i > 0 && is_word_char(bytes[i - 1]) {
+            if i > 0 && is_word_byte(bytes[i - 1]) {
                 i += 1;
                 continue;
             }
@@ -52,7 +50,7 @@ impl Rule for CountStar {
 
             // Next char after COUNT must be '(' with no word char after COUNT
             // (i.e. COUNT must end the word — not COUNTx)
-            if is_word_char(bytes[i + 5]) {
+            if is_word_byte(bytes[i + 5]) {
                 // e.g. COUNTER — skip
                 i += 1;
                 continue;

@@ -1,7 +1,5 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{Expr, FunctionArg, FunctionArgExpr, FunctionArguments, GroupByExpr, Query, Select, SelectItem, SetExpr, Statement, TableFactor};
-
-use crate::capitalisation::is_word_char;
 
 pub struct UnusedJoin;
 
@@ -237,7 +235,7 @@ fn find_word_position(source: &str, skip: &SkipMap, word: &str) -> Option<usize>
             i += 1;
             continue;
         }
-        let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
+        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
         if !before_ok {
             i += 1;
             continue;
@@ -248,7 +246,7 @@ fn find_word_position(source: &str, skip: &SkipMap, word: &str) -> Option<usize>
             .all(|(&a, &b)| a.to_ascii_uppercase() == b);
         if matches {
             let end = i + wlen;
-            let after_ok = end >= len || !is_word_char(bytes[end]);
+            let after_ok = end >= len || !is_word_byte(bytes[end]);
             if after_ok {
                 return Some(i);
             }

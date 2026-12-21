@@ -1,6 +1,5 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{Query, SelectItem, SetExpr, Statement, With};
-use crate::capitalisation::is_word_char;
 
 pub struct WildcardInUnion;
 
@@ -103,7 +102,7 @@ fn find_star_in_select(src: &str, skip: &SkipMap, search_from: usize) -> Option<
     let mut i = search_from;
     while i + kw_len <= len {
         if skip.is_code(i) {
-            let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
+            let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
             if before_ok {
                 let matches = bytes[i..i + kw_len]
                     .iter()
@@ -111,7 +110,7 @@ fn find_star_in_select(src: &str, skip: &SkipMap, search_from: usize) -> Option<
                     .all(|(&a, &b)| a.to_ascii_uppercase() == b);
                 if matches {
                     let end = i + kw_len;
-                    let after_ok = end >= len || !is_word_char(bytes[end]);
+                    let after_ok = end >= len || !is_word_byte(bytes[end]);
                     if after_ok {
                         select_pos = Some(i);
                         break;
@@ -131,7 +130,7 @@ fn find_star_in_select(src: &str, skip: &SkipMap, search_from: usize) -> Option<
     let mut j = start;
     while j + from_len <= len {
         if skip.is_code(j) {
-            let before_ok = j == 0 || !is_word_char(bytes[j - 1]);
+            let before_ok = j == 0 || !is_word_byte(bytes[j - 1]);
             if before_ok {
                 let matches = bytes[j..j + from_len]
                     .iter()
@@ -139,7 +138,7 @@ fn find_star_in_select(src: &str, skip: &SkipMap, search_from: usize) -> Option<
                     .all(|(&a, &b)| a.to_ascii_uppercase() == b);
                 if matches {
                     let end = j + from_len;
-                    let after_ok = end >= len || !is_word_char(bytes[end]);
+                    let after_ok = end >= len || !is_word_byte(bytes[end]);
                     if after_ok {
                         from_pos = Some(j);
                         break;
@@ -182,7 +181,7 @@ fn find_right_branch_start(src: &str, skip: &SkipMap, left: &SetExpr, search_fro
             continue;
         }
         // Check for each set op keyword
-        let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
+        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
         if !before_ok {
             i += 1;
             continue;
@@ -197,7 +196,7 @@ fn find_right_branch_start(src: &str, skip: &SkipMap, left: &SetExpr, search_fro
                     .all(|(&a, &b)| a.to_ascii_uppercase() == b);
                 if matches {
                     let end = i + kw_len;
-                    let after_ok = end >= len || !is_word_char(bytes[end]);
+                    let after_ok = end >= len || !is_word_byte(bytes[end]);
                     if after_ok {
                         found_op_end = Some(end);
                         break;
@@ -216,12 +215,12 @@ fn find_right_branch_start(src: &str, skip: &SkipMap, left: &SetExpr, search_fro
             let dist_kw = b"DISTINCT";
             if j + 3 <= len && bytes[j..j + 3].eq_ignore_ascii_case(all_kw) {
                 let after = j + 3;
-                if after >= len || !is_word_char(bytes[after]) {
+                if after >= len || !is_word_byte(bytes[after]) {
                     j = after;
                 }
             } else if j + 8 <= len && bytes[j..j + 8].eq_ignore_ascii_case(dist_kw) {
                 let after = j + 8;
-                if after >= len || !is_word_char(bytes[after]) {
+                if after >= len || !is_word_byte(bytes[after]) {
                     j = after;
                 }
             }

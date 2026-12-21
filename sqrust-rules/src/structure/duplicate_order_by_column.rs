@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Query, SetExpr, Statement};
 
 pub struct DuplicateOrderByColumn;
@@ -88,7 +88,7 @@ fn find_order_by_pos(source: &str) -> (usize, usize) {
     let mut i = 0;
 
     while i < len {
-        let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
+        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
         if !before_ok {
             i += 1;
             continue;
@@ -103,7 +103,7 @@ fn find_order_by_pos(source: &str) -> (usize, usize) {
             && bytes[i + 4].eq_ignore_ascii_case(&b'R')
         {
             let after_order = i + 5;
-            if after_order < len && is_word_char(bytes[after_order]) {
+            if after_order < len && is_word_byte(bytes[after_order]) {
                 i += 1;
                 continue;
             }
@@ -125,7 +125,7 @@ fn find_order_by_pos(source: &str) -> (usize, usize) {
                 && bytes[j + 1].eq_ignore_ascii_case(&b'Y')
             {
                 let after_by = j + 2;
-                if after_by >= len || !is_word_char(bytes[after_by]) {
+                if after_by >= len || !is_word_byte(bytes[after_by]) {
                     return line_col(source, i);
                 }
             }
@@ -135,9 +135,4 @@ fn find_order_by_pos(source: &str) -> (usize, usize) {
     }
 
     (1, 1)
-}
-
-#[inline]
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
 }

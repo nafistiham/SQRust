@@ -1,10 +1,8 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{
     Expr, Function, FunctionArg, FunctionArgExpr, FunctionArguments, Query, Select, SelectItem,
     SetExpr, Statement, TableFactor,
 };
-
-use crate::capitalisation::is_word_char;
 
 pub struct NestedAggregate;
 
@@ -295,7 +293,7 @@ fn find_nth_occurrence(source: &str, skip_map: &SkipMap, name: &str, nth: usize)
             continue;
         }
 
-        let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
+        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
         if !before_ok {
             i += 1;
             continue;
@@ -308,7 +306,7 @@ fn find_nth_occurrence(source: &str, skip_map: &SkipMap, name: &str, nth: usize)
 
         if matches {
             let after = i + name_len;
-            let after_ok = after >= src_len || !is_word_char(bytes[after]);
+            let after_ok = after >= src_len || !is_word_byte(bytes[after]);
             let all_code = (i..i + name_len).all(|k| skip_map.is_code(k));
 
             if after_ok && all_code {

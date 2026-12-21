@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Expr, Query, Select, SelectItem, SetExpr, Statement, TableFactor};
 
 pub struct TooManyOrderByColumns {
@@ -160,7 +160,7 @@ fn find_order_by_pos(source: &str) -> (usize, usize) {
         // We use a lightweight inline approach consistent with other rules.
 
         // Word boundary before "ORDER".
-        let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
+        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
         if !before_ok {
             i += 1;
             continue;
@@ -176,7 +176,7 @@ fn find_order_by_pos(source: &str) -> (usize, usize) {
         {
             // Word boundary after "ORDER".
             let after_order = i + 5;
-            if after_order < len && is_word_char(bytes[after_order]) {
+            if after_order < len && is_word_byte(bytes[after_order]) {
                 i += 1;
                 continue;
             }
@@ -194,7 +194,7 @@ fn find_order_by_pos(source: &str) -> (usize, usize) {
             {
                 // Word boundary after "BY".
                 let after_by = j + 2;
-                let by_end_ok = after_by >= len || !is_word_char(bytes[after_by]);
+                let by_end_ok = after_by >= len || !is_word_byte(bytes[after_by]);
                 if by_end_ok {
                     return line_col(source, i);
                 }
@@ -205,10 +205,4 @@ fn find_order_by_pos(source: &str) -> (usize, usize) {
     }
 
     (1, 1)
-}
-
-/// Returns `true` if `ch` is a word character (`[a-zA-Z0-9_]`).
-#[inline]
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
 }

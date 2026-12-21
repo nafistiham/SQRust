@@ -1,5 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
-
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct GroupByPosition;
 
@@ -90,7 +89,7 @@ pub(super) fn match_keyword(
     }
 
     // Word boundary before: not preceded by a word character.
-    if i > 0 && is_word_char(bytes[i - 1]) {
+    if i > 0 && is_word_byte(bytes[i - 1]) {
         return None;
     }
 
@@ -106,7 +105,7 @@ pub(super) fn match_keyword(
 
     // Word boundary after: not followed by a word character.
     let end = i + klen;
-    if end < len && is_word_char(bytes[end]) {
+    if end < len && is_word_byte(bytes[end]) {
         return None;
     }
 
@@ -124,12 +123,6 @@ pub(super) fn skip_whitespace(bytes: &[u8], mut i: usize) -> usize {
         i += 1;
     }
     i
-}
-
-/// Returns true if `ch` is a word character (letter, digit, underscore).
-#[inline]
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
 }
 
 /// Returns `true` if the slice is a bare integer literal (all ASCII digits, non-empty).
@@ -166,7 +159,7 @@ fn strip_trailing_direction(bytes: &[u8]) -> &[u8] {
     }
     // Walk backwards over word characters.
     let mut word_start = word_end;
-    while word_start > 0 && is_word_char(trimmed[word_start - 1]) {
+    while word_start > 0 && is_word_byte(trimmed[word_start - 1]) {
         word_start -= 1;
     }
     let last_word = &trimmed[word_start..word_end];

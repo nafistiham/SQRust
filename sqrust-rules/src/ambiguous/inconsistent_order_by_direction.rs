@@ -1,6 +1,5 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 
-use crate::capitalisation::is_word_char;
 use super::group_by_position::{match_keyword, skip_whitespace};
 
 pub struct InconsistentOrderByDirection;
@@ -72,7 +71,7 @@ fn last_word(bytes: &[u8], start: usize, end: usize) -> &[u8] {
     // Walk backward over word characters.
     let word_end = e;
     let mut word_start = e;
-    while word_start > start && is_word_char(bytes[word_start - 1]) {
+    while word_start > start && is_word_byte(bytes[word_start - 1]) {
         word_start -= 1;
     }
     &bytes[word_start..word_end]

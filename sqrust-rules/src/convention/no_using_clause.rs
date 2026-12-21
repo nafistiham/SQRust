@@ -1,14 +1,8 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Join, JoinConstraint, JoinOperator, Query, Select, SetExpr, Statement,
     TableFactor, TableWithJoins};
 
 pub struct NoUsingClause;
-
-/// Returns `true` if `ch` is a SQL word character (`[a-zA-Z0-9_]`).
-#[inline]
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
-}
 
 /// Finds the Nth occurrence (0-indexed) of the `USING` keyword (case-insensitive,
 /// word-boundary) in `source` outside strings/comments.
@@ -37,9 +31,9 @@ fn find_nth_using(source: &str, skip: &[bool], occurrence: usize) -> Option<usiz
         if matches {
             let all_code = (i..i + pat_len).all(|k| !skip[k]);
             if all_code {
-                let boundary_before = i == 0 || !is_word_char(bytes[i - 1]);
+                let boundary_before = i == 0 || !is_word_byte(bytes[i - 1]);
                 let end = i + pat_len;
-                let boundary_after = end >= len || !is_word_char(bytes[end]);
+                let boundary_after = end >= len || !is_word_byte(bytes[end]);
                 if boundary_before && boundary_after {
                     if count == occurrence {
                         return Some(i);

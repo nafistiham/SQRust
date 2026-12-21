@@ -1,12 +1,6 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule};
 
 pub struct DistinctParenthesis;
-
-/// Returns `true` if `ch` is a word character (`[a-zA-Z0-9_]`).
-#[inline]
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
-}
 
 impl Rule for DistinctParenthesis {
     fn name(&self) -> &'static str {
@@ -33,9 +27,9 @@ impl Rule for DistinctParenthesis {
             }
 
             // Look for the start of a word token matching DISTINCT (case-insensitive)
-            if is_word_char(bytes[i]) {
+            if is_word_byte(bytes[i]) {
                 // Word boundary: not preceded by a word character
-                let preceded_by_word = i > 0 && is_word_char(bytes[i - 1]);
+                let preceded_by_word = i > 0 && is_word_byte(bytes[i - 1]);
                 if preceded_by_word {
                     i += 1;
                     continue;
@@ -44,7 +38,7 @@ impl Rule for DistinctParenthesis {
                 // Find the end of this word
                 let word_start = i;
                 let mut word_end = i;
-                while word_end < len && is_word_char(bytes[word_end]) {
+                while word_end < len && is_word_byte(bytes[word_end]) {
                     word_end += 1;
                 }
 

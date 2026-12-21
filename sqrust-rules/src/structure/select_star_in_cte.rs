@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Query, SelectItem, SetExpr, Statement, TableFactor};
 
 pub struct SelectStarInCTE;
@@ -196,9 +196,9 @@ fn find_star_after_select(source: &str, cte_name: &str) -> (usize, usize) {
         };
         let abs = search + rel;
 
-        let before_ok = abs == 0 || !is_word_char(bytes[abs - 1]);
+        let before_ok = abs == 0 || !is_word_byte(bytes[abs - 1]);
         let after = abs + name_len;
-        let after_ok = after >= len || !is_word_char(bytes[after]);
+        let after_ok = after >= len || !is_word_byte(bytes[after]);
 
         if before_ok && after_ok {
             // Found the CTE name occurrence. Now search for SELECT * after it.
@@ -224,12 +224,12 @@ fn find_select_star_after(source: &str, upper: &str, start: usize) -> Option<usi
     let mut i = start;
     let mut select_end = None;
     while i + kw_len <= len {
-        let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
+        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
         if before_ok {
             let matches = upper[i..].starts_with("SELECT");
             if matches {
                 let after = i + kw_len;
-                let after_ok = after >= len || !is_word_char(bytes[after]);
+                let after_ok = after >= len || !is_word_byte(bytes[after]);
                 if after_ok {
                     select_end = Some(after);
                     break;
@@ -247,12 +247,12 @@ fn find_select_star_after(source: &str, upper: &str, start: usize) -> Option<usi
     let mut from_pos = None;
     let mut j = sel_end;
     while j + from_len <= len {
-        let before_ok = j == 0 || !is_word_char(bytes[j - 1]);
+        let before_ok = j == 0 || !is_word_byte(bytes[j - 1]);
         if before_ok {
             let upper_slice = &upper[j..];
             if upper_slice.starts_with("FROM") {
                 let after = j + from_len;
-                let after_ok = after >= len || !is_word_char(bytes[after]);
+                let after_ok = after >= len || !is_word_byte(bytes[after]);
                 if after_ok {
                     from_pos = Some(j);
                     break;
@@ -272,9 +272,4 @@ fn find_select_star_after(source: &str, upper: &str, start: usize) -> Option<usi
     }
 
     None
-}
-
-#[inline]
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
 }

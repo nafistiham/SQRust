@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct CastWithoutLength;
 
@@ -41,7 +41,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
         }
 
         // Check word boundary before `AS`.
-        let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
+        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
         if !before_ok {
             i += 1;
             continue;
@@ -63,7 +63,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
         let as_end = i + as_len;
 
         // Word boundary after `AS`.
-        let after_as_ok = as_end >= len || !is_word_char(bytes[as_end]);
+        let after_as_ok = as_end >= len || !is_word_byte(bytes[as_end]);
         if !after_as_ok {
             i += 1;
             continue;
@@ -141,7 +141,7 @@ fn match_type_keyword(
         }
         // Word boundary after the type keyword.
         let after = pos + kw_len;
-        let after_ok = after >= len || !is_word_char(bytes[after]);
+        let after_ok = after >= len || !is_word_byte(bytes[after]);
         if !after_ok {
             continue;
         }
@@ -153,8 +153,3 @@ fn match_type_keyword(
 // ── skip set (string literals and line comments) ──────────────────────────────
 
 // ── helpers ───────────────────────────────────────────────────────────────────
-
-#[inline]
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
-}

@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct BlankLineBetweenCTEs;
 
@@ -31,7 +31,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
         }
 
         // Find standalone WITH keyword.
-        if !is_word_char(bytes[i]) || (i > 0 && is_word_char(bytes[i - 1])) {
+        if !is_word_byte(bytes[i]) || (i > 0 && is_word_byte(bytes[i - 1])) {
             i += 1;
             continue;
         }
@@ -39,7 +39,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
         // Read the word starting at i.
         let ws = i;
         let mut we = i;
-        while we < len && is_word_char(bytes[we]) {
+        while we < len && is_word_byte(bytes[we]) {
             we += 1;
         }
         let word = &bytes[ws..we];
@@ -149,11 +149,6 @@ fn skip_to_open_paren(bytes: &[u8], len: usize, skip: &[bool], pos: &mut usize) 
 #[inline]
 fn is_whitespace(b: u8) -> bool {
     b == b' ' || b == b'\t' || b == b'\n' || b == b'\r'
-}
-
-#[inline]
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
 }
 
 /// Returns true if `bytes` contains at least one blank line.

@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct NoValuesFunction;
 
@@ -12,11 +12,6 @@ impl Rule for NoValuesFunction {
     }
 }
 
-#[inline]
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
-}
-
 /// Check if the byte slice starting at `pos` (within `bytes`) contains `keyword`
 /// (case-insensitive) as a complete word. Returns true if found.
 fn contains_word_ci(bytes: &[u8], pos: usize, end: usize, keyword: &[u8]) -> bool {
@@ -26,10 +21,10 @@ fn contains_word_ci(bytes: &[u8], pos: usize, end: usize, keyword: &[u8]) -> boo
     }
     let mut i = pos;
     while i + kw_len <= end {
-        let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
+        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
         if before_ok && bytes[i..i + kw_len].eq_ignore_ascii_case(keyword) {
             let after = i + kw_len;
-            let after_ok = after >= end || !is_word_char(bytes[after]);
+            let after_ok = after >= end || !is_word_byte(bytes[after]);
             if after_ok {
                 return true;
             }
@@ -65,7 +60,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
             break;
         }
 
-        let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
+        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
         if !before_ok {
             i += 1;
             continue;

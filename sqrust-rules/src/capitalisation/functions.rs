@@ -1,6 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
-
-use super::is_word_char;
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule};
 
 /// SQL built-in function names that must be written in UPPERCASE when used
 /// as function calls (i.e. immediately followed by `(`).
@@ -77,13 +75,13 @@ impl Rule for Functions {
         while i < len {
             // Enter token detection on a word-start in code that is not
             // preceded by a word character.
-            if skip_map.is_code(i) && is_word_char(bytes[i]) {
-                let preceded_by_word = i > 0 && is_word_char(bytes[i - 1]);
+            if skip_map.is_code(i) && is_word_byte(bytes[i]) {
+                let preceded_by_word = i > 0 && is_word_byte(bytes[i - 1]);
                 if !preceded_by_word {
                     // Find end of this word token
                     let word_start = i;
                     let mut j = i;
-                    while j < len && is_word_char(bytes[j]) {
+                    while j < len && is_word_byte(bytes[j]) {
                         j += 1;
                     }
                     let word_end = j; // exclusive
@@ -143,12 +141,4 @@ impl Rule for Functions {
 
         diags
     }
-}
-
-/// Converts a byte offset in `source` to a 1-indexed (line, col) pair.
-fn line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, Diagnostic, FileContext, Rule, SkipMap};
 
 /// Flag aggregate functions other than COUNT that use `*` as their argument
 /// (e.g., `SUM(*)`, `AVG(*)`, `MIN(*)`, `MAX(*)`). Only `COUNT(*)` is valid
@@ -58,7 +58,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
             }
 
             // Word-boundary before the function name.
-            let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
+            let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
             if !before_ok {
                 continue;
             }
@@ -124,9 +124,4 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
     }
 
     diags
-}
-
-#[inline]
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
 }

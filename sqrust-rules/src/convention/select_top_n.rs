@@ -1,5 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
-
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct SelectTopN;
 
@@ -31,7 +30,7 @@ impl Rule for SelectTopN {
             }
 
             // Word boundary before SELECT.
-            if i > 0 && is_word_char(bytes[i - 1]) {
+            if i > 0 && is_word_byte(bytes[i - 1]) {
                 i += 1;
                 continue;
             }
@@ -39,7 +38,7 @@ impl Rule for SelectTopN {
             let select_end = i + 6; // len("SELECT")
 
             // Word boundary after SELECT.
-            if select_end < len && is_word_char(bytes[select_end]) {
+            if select_end < len && is_word_byte(bytes[select_end]) {
                 i += 1;
                 continue;
             }
@@ -65,11 +64,11 @@ impl Rule for SelectTopN {
             // In T-SQL: SELECT TOP N [DISTINCT] …
             // Check for TOP at position j with word boundaries.
             if matches_keyword_ci(bytes, len, skip_map, j, b"TOP")
-                && (j == 0 || !is_word_char(bytes[j - 1]))
+                && (j == 0 || !is_word_byte(bytes[j - 1]))
             {
                 let top_end = j + 3; // len("TOP")
                 let word_boundary_after =
-                    top_end >= len || !is_word_char(bytes[top_end]);
+                    top_end >= len || !is_word_byte(bytes[top_end]);
 
                 if word_boundary_after {
                     // Verify that TOP is followed by a numeric literal or '?'.
@@ -117,11 +116,6 @@ fn matches_keyword_ci(
     }
     (0..kw_len)
         .all(|k| skip_map.is_code(pos + k) && bytes[pos + k].eq_ignore_ascii_case(&kw[k]))
-}
-
-#[inline]
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
 }
 
 #[inline]

@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Expr, Query, Select, SelectItem, SetExpr, Statement, TableFactor, With};
 
 pub struct SelectStar;
@@ -167,8 +167,8 @@ fn find_keyword_from(src: &str, keyword: &str, from: usize) -> Option<usize> {
             .zip(kw_lower.iter())
             .all(|(a, b)| a.to_ascii_lowercase() == *b)
         {
-            let before_ok = i == 0 || !is_word_char(src_bytes[i - 1]);
-            let after_ok = i + kw_len >= len || !is_word_char(src_bytes[i + kw_len]);
+            let before_ok = i == 0 || !is_word_byte(src_bytes[i - 1]);
+            let after_ok = i + kw_len >= len || !is_word_byte(src_bytes[i + kw_len]);
             if before_ok && after_ok {
                 return Some(i);
             }
@@ -176,8 +176,4 @@ fn find_keyword_from(src: &str, keyword: &str, from: usize) -> Option<usize> {
         i += 1;
     }
     None
-}
-
-fn is_word_char(b: u8) -> bool {
-    b.is_ascii_alphanumeric() || b == b'_'
 }

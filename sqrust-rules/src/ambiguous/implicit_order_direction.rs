@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 use super::group_by_position::{match_keyword, skip_whitespace};
 
@@ -44,11 +44,6 @@ const ORDER_BY_STOP: &[&[u8]] = &[
     b"LIMIT", b"UNION", b"INTERSECT", b"EXCEPT", b"FETCH", b"OFFSET", b"FOR",
 ];
 
-#[inline]
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
-}
-
 /// Returns the last word token in `bytes[start..end]`, scanning backwards,
 /// ignoring trailing whitespace.
 fn last_word(bytes: &[u8], start: usize, end: usize) -> &[u8] {
@@ -66,7 +61,7 @@ fn last_word(bytes: &[u8], start: usize, end: usize) -> &[u8] {
     }
     let word_end = e;
     let mut word_start = e;
-    while word_start > start && is_word_char(bytes[word_start - 1]) {
+    while word_start > start && is_word_byte(bytes[word_start - 1]) {
         word_start -= 1;
     }
     &bytes[word_start..word_end]

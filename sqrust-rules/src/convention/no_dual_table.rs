@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct NoDualTable;
 
@@ -13,11 +13,6 @@ impl Rule for NoDualTable {
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
         find_violations(&ctx.source, ctx.skip_map(), self.name())
     }
-}
-
-#[inline]
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
 }
 
 fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec<Diagnostic> {
@@ -45,7 +40,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
         }
 
         // Check word boundary before FROM
-        let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
+        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
         if !before_ok {
             i += 1;
             continue;
@@ -66,7 +61,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
 
         // FROM must be followed by a word boundary (not inside a word like "FROMAGE")
         let from_end = i + from_len;
-        if from_end < len && is_word_char(bytes[from_end]) {
+        if from_end < len && is_word_byte(bytes[from_end]) {
             i += 1;
             continue;
         }
@@ -90,7 +85,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
 
         // DUAL must be a standalone word (word boundary after)
         let dual_end = j + dual_len;
-        let after_dual_ok = dual_end >= len || !is_word_char(bytes[dual_end]);
+        let after_dual_ok = dual_end >= len || !is_word_byte(bytes[dual_end]);
         if !after_dual_ok {
             i += 1;
             continue;

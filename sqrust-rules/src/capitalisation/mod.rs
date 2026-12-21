@@ -3,12 +3,6 @@ pub mod keywords;
 pub mod literals;
 pub mod types;
 
-/// Returns `true` if `ch` is a word character (`[a-zA-Z0-9_]`).
-#[inline]
-pub(crate) fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
-}
-
 /// Parenthesis nesting depth immediately before each byte, counting only real
 /// code (`skip[i] == false`).
 ///

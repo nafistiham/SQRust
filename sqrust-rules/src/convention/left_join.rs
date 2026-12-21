@@ -1,6 +1,5 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{JoinOperator, Query, Select, SetExpr, Statement, TableFactor};
-use crate::capitalisation::is_word_char;
 
 pub struct LeftJoin;
 
@@ -91,7 +90,7 @@ fn find_nth_keyword(source: &str, skip: &SkipMap, keyword: &[u8], nth: usize) ->
             i += 1;
             continue;
         }
-        let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
+        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
         if !before_ok {
             i += 1;
             continue;
@@ -102,7 +101,7 @@ fn find_nth_keyword(source: &str, skip: &SkipMap, keyword: &[u8], nth: usize) ->
             .all(|(&a, &b)| a.to_ascii_uppercase() == b.to_ascii_uppercase());
         if matches {
             let end = i + kw_len;
-            let after_ok = end >= len || !is_word_char(bytes[end]);
+            let after_ok = end >= len || !is_word_byte(bytes[end]);
             let all_code = (i..end).all(|k| skip.is_code(k));
             if after_ok && all_code {
                 if count == nth {

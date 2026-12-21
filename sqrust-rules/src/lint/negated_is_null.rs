@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule};
 
 pub struct NegatedIsNull;
 
@@ -238,23 +238,17 @@ impl Rule for NegatedIsNull {
     }
 }
 
-/// Returns `true` if `ch` is a word character (`[a-zA-Z0-9_]`).
-#[inline]
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
-}
-
 /// Returns `true` if `bytes[pos]` is a word character (returns false if out of bounds).
 #[inline]
 fn is_word_char_at(bytes: &[u8], pos: usize) -> bool {
-    pos < bytes.len() && is_word_char(bytes[pos])
+    pos < bytes.len() && is_word_byte(bytes[pos])
 }
 
 /// Returns `true` if position `i` is a word boundary start — i.e. the byte
 /// before `i` is NOT a word character (or `i` is 0).
 #[inline]
 fn is_word_boundary_before(bytes: &[u8], i: usize) -> bool {
-    i == 0 || !is_word_char(bytes[i - 1])
+    i == 0 || !is_word_byte(bytes[i - 1])
 }
 
 /// Returns `true` if `bytes[offset..]` starts with `pattern`, case-insensitively (ASCII).

@@ -1,6 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
-
-use crate::capitalisation::is_word_char;
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 /// Threshold: flag when the total number of set operators (UNION, UNION ALL,
 /// INTERSECT, EXCEPT) in a file reaches or exceeds this value.
@@ -69,7 +67,7 @@ fn count_set_operators(source: &str, skip_map: &SkipMap) -> (usize, Option<usize
         }
 
         // Word boundary before.
-        if i > 0 && is_word_char(bytes[i - 1]) {
+        if i > 0 && is_word_byte(bytes[i - 1]) {
             i += 1;
             continue;
         }
@@ -88,7 +86,7 @@ fn count_set_operators(source: &str, skip_map: &SkipMap) -> (usize, Option<usize
 
             // Word boundary after.
             let after = i + kw_len;
-            if after < len && is_word_char(bytes[after]) {
+            if after < len && is_word_byte(bytes[after]) {
                 continue;
             }
 

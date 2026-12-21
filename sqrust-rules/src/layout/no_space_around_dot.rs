@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct NoSpaceAroundDot;
 
@@ -10,10 +10,6 @@ impl Rule for NoSpaceAroundDot {
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
         find_violations(&ctx.source, ctx.skip_map(), self.name())
     }
-}
-
-fn is_word_char(b: u8) -> bool {
-    b.is_ascii_alphanumeric() || b == b'_'
 }
 
 fn is_digit(b: u8) -> bool {
@@ -84,8 +80,8 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
 
         // Only flag if at least one adjacent side has a word char (or the
         // other side is a word char), so we don't flag lone dots in prose.
-        let before_is_word = before_char.map(is_word_char).unwrap_or(false);
-        let after_is_word = after_char.map(is_word_char).unwrap_or(false);
+        let before_is_word = before_char.map(is_word_byte).unwrap_or(false);
+        let after_is_word = after_char.map(is_word_byte).unwrap_or(false);
 
         if (space_before || space_after) && (before_is_word || after_is_word) {
             let (line, col) = line_col(source, pos);

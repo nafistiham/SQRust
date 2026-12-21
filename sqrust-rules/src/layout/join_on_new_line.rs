@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct JoinOnNewLine;
 
@@ -82,8 +82,8 @@ fn line_contains_join_keyword(
     while i + 4 <= len {
         if &bytes[i..i + 4] == b"JOIN" {
             let abs = line_offset + i;
-            let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
-            let after_ok = i + 4 >= len || !is_word_char(bytes[i + 4]);
+            let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
+            let after_ok = i + 4 >= len || !is_word_byte(bytes[i + 4]);
             if before_ok && after_ok && (abs >= skip.len() || !skip[abs]) {
                 return true;
             }
@@ -112,8 +112,8 @@ fn line_contains_on_keyword(
     while i + 2 <= len {
         if &bytes[i..i + 2] == b"ON" {
             let abs = line_offset + i;
-            let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
-            let after_ok = i + 2 >= len || !is_word_char(bytes[i + 2]);
+            let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
+            let after_ok = i + 2 >= len || !is_word_byte(bytes[i + 2]);
             if before_ok && after_ok && (abs >= skip.len() || !skip[abs]) {
                 return true;
             }
@@ -130,8 +130,8 @@ fn find_join_pos(bytes: &[u8], len: usize, line_offset: usize, skip: &[bool]) ->
     while i + 4 <= len {
         if &bytes[i..i + 4] == b"JOIN" {
             let abs = line_offset + i;
-            let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
-            let after_ok = i + 4 >= len || !is_word_char(bytes[i + 4]);
+            let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
+            let after_ok = i + 4 >= len || !is_word_byte(bytes[i + 4]);
             if before_ok && after_ok && (abs >= skip.len() || !skip[abs]) {
                 return Some(i);
             }
@@ -139,9 +139,4 @@ fn find_join_pos(bytes: &[u8], len: usize, line_offset: usize, skip: &[bool]) ->
         i += 1;
     }
     None
-}
-
-#[inline]
-fn is_word_char(b: u8) -> bool {
-    b.is_ascii_alphanumeric() || b == b'_'
 }

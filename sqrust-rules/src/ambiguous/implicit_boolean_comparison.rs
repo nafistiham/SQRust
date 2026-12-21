@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{is_word_byte, Diagnostic, FileContext, Rule};
 
 pub struct ImplicitBooleanComparison;
 
@@ -112,7 +112,7 @@ fn match_bool_keyword(bytes: &[u8], skip: &[bool], i: usize) -> Option<usize> {
         if matches {
             let end = i + klen;
             // Word boundary: next char must not be alphanumeric or underscore
-            if end < len && is_word_char(bytes[end]) {
+            if end < len && is_word_byte(bytes[end]) {
                 continue;
             }
             return Some(end);
@@ -120,9 +120,4 @@ fn match_bool_keyword(bytes: &[u8], skip: &[bool], i: usize) -> Option<usize> {
     }
 
     None
-}
-
-#[inline]
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
 }

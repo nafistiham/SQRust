@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 /// Flag SELECT statements that contain 3 or more scalar subqueries in the
 /// SELECT list. Each scalar subquery executes once per row, so many of them
@@ -43,7 +43,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
             continue;
         }
 
-        let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
+        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
         if !before_ok {
             i += 1;
             continue;
@@ -60,7 +60,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
         }
 
         let after = i + kw_len;
-        let after_ok = after >= len || !is_word_char(bytes[after]);
+        let after_ok = after >= len || !is_word_byte(bytes[after]);
         if !after_ok {
             i += 1;
             continue;
@@ -138,13 +138,13 @@ fn find_select_list_end(bytes: &[u8], len: usize, skip: &[bool], start: usize) -
             let kw = b"FROM";
             let kw_len = kw.len();
             if i + kw_len <= len {
-                let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
+                let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
                 let matches = bytes[i..i + kw_len]
                     .iter()
                     .zip(kw.iter())
                     .all(|(a, b)| a.eq_ignore_ascii_case(b));
                 let after = i + kw_len;
-                let after_ok = after >= len || !is_word_char(bytes[after]);
+                let after_ok = after >= len || !is_word_byte(bytes[after]);
 
                 if before_ok && matches && after_ok {
                     return i;
@@ -197,7 +197,7 @@ fn count_scalar_subqueries(
                     .zip(kw.iter())
                     .all(|(a, b)| a.eq_ignore_ascii_case(b));
                 let after = j + kw_len;
-                let after_ok = after >= end || !is_word_char(bytes[after]);
+                let after_ok = after >= end || !is_word_byte(bytes[after]);
 
                 if matches && after_ok {
                     // Verify none of the keyword bytes are in skip.
@@ -213,9 +213,4 @@ fn count_scalar_subqueries(
     }
 
     count
-}
-
-#[inline]
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
 }

@@ -1,6 +1,5 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{Query, Select, SetExpr, Statement, TableFactor};
-use crate::capitalisation::is_word_char;
 
 pub struct UnusedTableAlias;
 
@@ -121,9 +120,9 @@ fn find_alias_definition(source: &str, skip: &SkipMap, alias: &str) -> Option<us
             && bytes[i].to_ascii_uppercase() == b'A'
             && bytes[i + 1].to_ascii_uppercase() == b'S'
         {
-            let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
+            let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
             let after_as = i + 2;
-            let after_ok = after_as >= len || !is_word_char(bytes[after_as]);
+            let after_ok = after_as >= len || !is_word_byte(bytes[after_as]);
             if before_ok && after_ok && skip.is_code(i + 1) {
                 // Skip whitespace after AS.
                 let mut j = after_as;
@@ -132,13 +131,13 @@ fn find_alias_definition(source: &str, skip: &SkipMap, alias: &str) -> Option<us
                 }
                 // Try to match alias at j.
                 if j + alias_len <= len {
-                    let alias_before_ok = j == 0 || !is_word_char(bytes[j - 1]);
+                    let alias_before_ok = j == 0 || !is_word_byte(bytes[j - 1]);
                     let matches = bytes[j..j + alias_len]
                         .iter()
                         .zip(alias_upper.iter())
                         .all(|(&a, &b)| a.to_ascii_uppercase() == b);
                     let alias_end = j + alias_len;
-                    let alias_after_ok = alias_end >= len || !is_word_char(bytes[alias_end]);
+                    let alias_after_ok = alias_end >= len || !is_word_byte(bytes[alias_end]);
                     if alias_before_ok && matches && alias_after_ok && skip.is_code(j) {
                         return Some(j);
                     }
@@ -163,7 +162,7 @@ fn find_word_position(source: &str, skip: &SkipMap, word: &str) -> Option<usize>
             i += 1;
             continue;
         }
-        let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
+        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
         if !before_ok {
             i += 1;
             continue;
@@ -174,7 +173,7 @@ fn find_word_position(source: &str, skip: &SkipMap, word: &str) -> Option<usize>
             .all(|(&a, &b)| a.to_ascii_uppercase() == b);
         if matches {
             let end = i + wlen;
-            let after_ok = end >= len || !is_word_char(bytes[end]);
+            let after_ok = end >= len || !is_word_byte(bytes[end]);
             if after_ok {
                 return Some(i);
             }

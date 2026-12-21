@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 /// Flag `CROSS APPLY` and `OUTER APPLY` which are SQL Server / PostgreSQL-specific
 /// table-valued function join syntax not supported in standard SQL or most
@@ -33,7 +33,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
         }
 
         // Word boundary before current position.
-        let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
+        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
         if !before_ok {
             i += 1;
             continue;
@@ -106,7 +106,7 @@ fn match_two_word_keyword(
 
     // After word1 must be a word boundary (not a word char).
     let after_w1 = start + w1_len;
-    if after_w1 < len && is_word_char(bytes[after_w1]) {
+    if after_w1 < len && is_word_byte(bytes[after_w1]) {
         return None;
     }
 
@@ -137,16 +137,11 @@ fn match_two_word_keyword(
 
     // After word2 must be a word boundary.
     let after_w2 = j + w2_len;
-    if after_w2 < len && is_word_char(bytes[after_w2]) {
+    if after_w2 < len && is_word_byte(bytes[after_w2]) {
         return None;
     }
 
     Some(after_w2)
-}
-
-#[inline]
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
 }
 
 #[inline]

@@ -1,12 +1,6 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule};
 
 pub struct NoNullDefault;
-
-/// Returns `true` if `ch` is a SQL word character (`[a-zA-Z0-9_]`).
-#[inline]
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
-}
 
 #[inline]
 fn is_whitespace(ch: u8) -> bool {
@@ -44,7 +38,7 @@ fn find_default_null_offsets(source: &str, skip: &[bool]) -> Vec<usize> {
         }
 
         // Word boundary before DEFAULT.
-        if i > 0 && is_word_char(bytes[i - 1]) {
+        if i > 0 && is_word_byte(bytes[i - 1]) {
             i += 1;
             continue;
         }
@@ -53,7 +47,7 @@ fn find_default_null_offsets(source: &str, skip: &[bool]) -> Vec<usize> {
         let default_end = i + 7; // len("DEFAULT") == 7
 
         // Word boundary after DEFAULT.
-        if default_end < len && is_word_char(bytes[default_end]) {
+        if default_end < len && is_word_byte(bytes[default_end]) {
             i += 1;
             continue;
         }
@@ -77,7 +71,7 @@ fn find_default_null_offsets(source: &str, skip: &[bool]) -> Vec<usize> {
         }
 
         // Word boundary before NULL.
-        if j > 0 && is_word_char(bytes[j - 1]) {
+        if j > 0 && is_word_byte(bytes[j - 1]) {
             i += 1;
             continue;
         }
@@ -85,7 +79,7 @@ fn find_default_null_offsets(source: &str, skip: &[bool]) -> Vec<usize> {
         let null_end = j + 4; // len("NULL") == 4
 
         // Word boundary after NULL.
-        if null_end < len && is_word_char(bytes[null_end]) {
+        if null_end < len && is_word_byte(bytes[null_end]) {
             i += 1;
             continue;
         }

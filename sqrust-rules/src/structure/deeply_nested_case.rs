@@ -1,6 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
-
-use crate::capitalisation::is_word_char;
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule};
 
 pub struct DeeplyNestedCase {
     pub max_depth: usize,
@@ -54,9 +52,9 @@ impl Rule for DeeplyNestedCase {
 
                 if matches_case {
                     let before_ok =
-                        i == 0 || !is_word_char(bytes[i - 1]);
+                        i == 0 || !is_word_byte(bytes[i - 1]);
                     let after = i + 4;
-                    let after_ok = after >= len || !is_word_char(bytes[after]);
+                    let after_ok = after >= len || !is_word_byte(bytes[after]);
 
                     if before_ok && after_ok {
                         depth += 1;
@@ -81,9 +79,9 @@ impl Rule for DeeplyNestedCase {
 
                 if matches_end {
                     let before_ok =
-                        i == 0 || !is_word_char(bytes[i - 1]);
+                        i == 0 || !is_word_byte(bytes[i - 1]);
                     let after = i + 3;
-                    let after_ok = after >= len || !is_word_char(bytes[after]);
+                    let after_ok = after >= len || !is_word_byte(bytes[after]);
 
                     if before_ok && after_ok && depth > 0 {
                         depth -= 1;

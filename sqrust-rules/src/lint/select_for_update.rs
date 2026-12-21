@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct SelectForUpdate;
 
@@ -151,13 +151,13 @@ fn keyword_matches(bytes: &[u8], pos: usize, keyword: &[u8], len: usize) -> bool
         return false;
     }
     // Word boundary before
-    let before_ok = pos == 0 || !is_word_char(bytes[pos - 1]);
+    let before_ok = pos == 0 || !is_word_byte(bytes[pos - 1]);
     if !before_ok {
         return false;
     }
     // Word boundary after
     let after = pos + kw_len;
-    after >= len || !is_word_char(bytes[after])
+    after >= len || !is_word_byte(bytes[after])
 }
 
 /// Advances `i` over ASCII whitespace bytes.
@@ -166,9 +166,4 @@ fn skip_whitespace(bytes: &[u8], mut i: usize, len: usize) -> usize {
         i += 1;
     }
     i
-}
-
-#[inline]
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
 }

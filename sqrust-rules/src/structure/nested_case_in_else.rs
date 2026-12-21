@@ -1,7 +1,5 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{Expr, Query, Select, SelectItem, SetExpr, Statement, TableFactor};
-
-use crate::capitalisation::is_word_char;
 
 pub struct NestedCaseInElse;
 
@@ -236,7 +234,7 @@ fn find_nth_keyword(source: &str, skip: &SkipMap, keyword: &str, nth: usize) -> 
             continue;
         }
 
-        let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
+        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
         if !before_ok {
             i += 1;
             continue;
@@ -249,7 +247,7 @@ fn find_nth_keyword(source: &str, skip: &SkipMap, keyword: &str, nth: usize) -> 
 
         if matches {
             let end = i + kw_len;
-            let after_ok = end >= src_len || !is_word_char(bytes[end]);
+            let after_ok = end >= src_len || !is_word_byte(bytes[end]);
             let all_code = (i..end).all(|k| skip.is_code(k));
 
             if after_ok && all_code {

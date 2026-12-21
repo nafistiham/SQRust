@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct NullSafeEquality;
 
@@ -92,7 +92,7 @@ fn match_is_not_distinct_from(bytes: &[u8], skip: &[bool], i: usize) -> Option<u
     let len = bytes.len();
 
     // Word boundary before IS
-    if i > 0 && is_word_char(bytes[i - 1]) {
+    if i > 0 && is_word_byte(bytes[i - 1]) {
         return None;
     }
 
@@ -123,7 +123,7 @@ fn match_is_not_distinct_from(bytes: &[u8], skip: &[bool], i: usize) -> Option<u
 /// Returns the offset just past the match if matched, or None.
 fn match_is_distinct_from(bytes: &[u8], skip: &[bool], i: usize) -> Option<usize> {
     // Word boundary before IS
-    if i > 0 && is_word_char(bytes[i - 1]) {
+    if i > 0 && is_word_byte(bytes[i - 1]) {
         return None;
     }
 
@@ -177,16 +177,11 @@ fn match_keyword_at(bytes: &[u8], skip: &[bool], i: usize, keyword: &[u8]) -> Op
 
     // Word boundary after keyword.
     let end = i + klen;
-    if end < len && is_word_char(bytes[end]) {
+    if end < len && is_word_byte(bytes[end]) {
         return None;
     }
 
     Some(end)
-}
-
-#[inline]
-fn is_word_char(ch: u8) -> bool {
-    ch.is_ascii_alphanumeric() || ch == b'_'
 }
 
 /// Skip ASCII whitespace at position i.

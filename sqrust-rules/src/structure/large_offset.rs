@@ -1,7 +1,5 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{Expr, Offset, Query, Select, SetExpr, Statement, TableFactor, Value};
-
-use crate::capitalisation::is_word_char;
 
 /// Threshold above which an OFFSET is considered large (exclusive).
 const LARGE_OFFSET_THRESHOLD: i64 = 1000;
@@ -145,7 +143,7 @@ fn find_nth_keyword_pos(source: &str, skip_map: &SkipMap, keyword: &str, nth: us
             continue;
         }
 
-        let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
+        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
         if !before_ok {
             i += 1;
             continue;
@@ -158,7 +156,7 @@ fn find_nth_keyword_pos(source: &str, skip_map: &SkipMap, keyword: &str, nth: us
 
         if matches {
             let after = i + kw_len;
-            let after_ok = after >= len || !is_word_char(bytes[after]);
+            let after_ok = after >= len || !is_word_byte(bytes[after]);
             let all_code = (i..i + kw_len).all(|k| skip_map.is_code(k));
 
             if after_ok && all_code {

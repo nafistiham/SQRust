@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct GroupByOnNewLine;
 
@@ -59,8 +59,8 @@ fn find_group_by_pos(line_upper: &str, line_offset: usize, skip: &[bool]) -> Opt
     while i + 5 <= len {
         if &bytes[i..i + 5] == b"GROUP" {
             let abs_group = line_offset + i;
-            let before_ok = i == 0 || !is_word_char(bytes[i - 1]);
-            let after_ok = i + 5 >= len || !is_word_char(bytes[i + 5]);
+            let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
+            let after_ok = i + 5 >= len || !is_word_byte(bytes[i + 5]);
             if before_ok && after_ok && (abs_group >= skip.len() || !skip[abs_group]) {
                 // Scan forward for BY (skipping whitespace)
                 let mut j = i + 5;
@@ -69,7 +69,7 @@ fn find_group_by_pos(line_upper: &str, line_offset: usize, skip: &[bool]) -> Opt
                 }
                 if j + 2 <= len && &bytes[j..j + 2] == b"BY" {
                     let abs_by = line_offset + j;
-                    let by_after_ok = j + 2 >= len || !is_word_char(bytes[j + 2]);
+                    let by_after_ok = j + 2 >= len || !is_word_byte(bytes[j + 2]);
                     if by_after_ok && (abs_by >= skip.len() || !skip[abs_by]) {
                         return Some(i);
                     }
@@ -95,9 +95,4 @@ fn line_offset_in_source(source: &str, line_idx: usize) -> usize {
         offset += line.len() + 1; // +1 for the '\n'
     }
     offset
-}
-
-#[inline]
-fn is_word_char(b: u8) -> bool {
-    b.is_ascii_alphanumeric() || b == b'_'
 }

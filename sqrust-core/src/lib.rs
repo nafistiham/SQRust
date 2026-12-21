@@ -1,7 +1,7 @@
 pub mod config;
 pub mod scan;
 pub use config::Config;
-pub use scan::{line_col, Region, SkipMap};
+pub use scan::{is_word_byte, line_col, Region, SkipMap};
 
 use sqlparser::ast::Statement;
 use sqlparser::dialect::{BigQueryDialect, GenericDialect, SnowflakeDialect, DuckDbDialect, PostgreSqlDialect, MySqlDialect, AnsiDialect};
