@@ -1,224 +1,6 @@
 use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
-use sqlparser::ast::{
-    CastKind, Expr, FunctionArg, FunctionArgExpr, FunctionArguments, Query, Select, SelectItem,
-    SetExpr, Statement, TableFactor,
-};
 
 pub struct TryCast;
-
-/// Find the Nth occurrence (0-indexed) of `name` as a function call (case-insensitive)
-/// in `source`. Returns byte offset or 0 if not found.
-fn find_occurrence(source: &str, name: &str, occurrence: usize) -> usize {
-    let bytes = source.as_bytes();
-    let name_upper: Vec<u8> = name.bytes().map(|b| b.to_ascii_uppercase()).collect();
-    let name_len = name_upper.len();
-    let len = bytes.len();
-    let mut count = 0usize;
-    let mut i = 0;
-
-    while i + name_len <= len {
-        let before_ok = i == 0
-            || {
-                let b = bytes[i - 1];
-                !b.is_ascii_alphanumeric() && b != b'_'
-            };
-
-        if before_ok {
-            let matches = bytes[i..i + name_len]
-                .iter()
-                .zip(name_upper.iter())
-                .all(|(&a, &b)| a.eq_ignore_ascii_case(&b));
-
-            if matches {
-                let after = i + name_len;
-                let after_ok = after < len && bytes[after] == b'(';
-                if after_ok {
-                    if count == occurrence {
-                        return i;
-                    }
-                    count += 1;
-                }
-            }
-        }
-
-        i += 1;
-    }
-
-    0
-}
-
-fn walk_expr(
-    expr: &Expr,
-    source: &str,
-    counters: &mut [usize; 2],
-    rule: &'static str,
-    diags: &mut Vec<Diagnostic>,
-) {
-    match expr {
-        Expr::Cast {
-            kind: CastKind::TryCast,
-            expr: inner,
-            ..
-        } => {
-            let occ = counters[0];
-            counters[0] += 1;
-            let offset = find_occurrence(source, "TRY_CAST", occ);
-            let (line, col) = line_col(source, offset);
-            diags.push(Diagnostic {
-                rule,
-                message: "TRY_CAST() is SQL Server/Azure-specific — use CASE WHEN with validation or a dialect macro for portable error-tolerant casting".to_string(),
-                line,
-                col,
-            });
-            walk_expr(inner, source, counters, rule, diags);
-        }
-        Expr::Cast {
-            kind: CastKind::SafeCast,
-            expr: inner,
-            ..
-        } => {
-            let occ = counters[1];
-            counters[1] += 1;
-            let offset = find_occurrence(source, "SAFE_CAST", occ);
-            let (line, col) = line_col(source, offset);
-            diags.push(Diagnostic {
-                rule,
-                message: "SAFE_CAST() is BigQuery-specific — use CASE WHEN with validation or a dialect macro for portable error-tolerant casting".to_string(),
-                line,
-                col,
-            });
-            walk_expr(inner, source, counters, rule, diags);
-        }
-        Expr::Cast {
-            expr: inner,
-            ..
-        } => {
-            walk_expr(inner, source, counters, rule, diags);
-        }
-        Expr::Function(func) => {
-            // Recurse into function arguments.
-            if let FunctionArguments::List(list) = &func.args {
-                for arg in &list.args {
-                    let inner_expr = match arg {
-                        FunctionArg::Named { arg, .. }
-                        | FunctionArg::Unnamed(arg)
-                        | FunctionArg::ExprNamed { arg, .. } => match arg {
-                            FunctionArgExpr::Expr(e) => Some(e),
-                            _ => None,
-                        },
-                    };
-                    if let Some(e) = inner_expr {
-                        walk_expr(e, source, counters, rule, diags);
-                    }
-                }
-            }
-        }
-        Expr::BinaryOp { left, right, .. } => {
-            walk_expr(left, source, counters, rule, diags);
-            walk_expr(right, source, counters, rule, diags);
-        }
-        Expr::UnaryOp { expr: inner, .. } => {
-            walk_expr(inner, source, counters, rule, diags);
-        }
-        Expr::Nested(inner) => {
-            walk_expr(inner, source, counters, rule, diags);
-        }
-        Expr::Case {
-            operand,
-            conditions,
-            results,
-            else_result,
-        } => {
-            if let Some(op) = operand {
-                walk_expr(op, source, counters, rule, diags);
-            }
-            for c in conditions {
-                walk_expr(c, source, counters, rule, diags);
-            }
-            for r in results {
-                walk_expr(r, source, counters, rule, diags);
-            }
-            if let Some(e) = else_result {
-                walk_expr(e, source, counters, rule, diags);
-            }
-        }
-        _ => {}
-    }
-}
-
-fn check_select(
-    sel: &Select,
-    source: &str,
-    counters: &mut [usize; 2],
-    rule: &'static str,
-    diags: &mut Vec<Diagnostic>,
-) {
-    for item in &sel.projection {
-        match item {
-            SelectItem::UnnamedExpr(e) | SelectItem::ExprWithAlias { expr: e, .. } => {
-                walk_expr(e, source, counters, rule, diags);
-            }
-            _ => {}
-        }
-    }
-    if let Some(selection) = &sel.selection {
-        walk_expr(selection, source, counters, rule, diags);
-    }
-    if let Some(having) = &sel.having {
-        walk_expr(having, source, counters, rule, diags);
-    }
-    for twj in &sel.from {
-        recurse_table_factor(&twj.relation, source, counters, rule, diags);
-        for join in &twj.joins {
-            recurse_table_factor(&join.relation, source, counters, rule, diags);
-        }
-    }
-}
-
-fn recurse_table_factor(
-    tf: &TableFactor,
-    source: &str,
-    counters: &mut [usize; 2],
-    rule: &'static str,
-    diags: &mut Vec<Diagnostic>,
-) {
-    if let TableFactor::Derived { subquery, .. } = tf {
-        check_query(subquery, source, counters, rule, diags);
-    }
-}
-
-fn check_set_expr(
-    expr: &SetExpr,
-    source: &str,
-    counters: &mut [usize; 2],
-    rule: &'static str,
-    diags: &mut Vec<Diagnostic>,
-) {
-    match expr {
-        SetExpr::Select(sel) => check_select(sel, source, counters, rule, diags),
-        SetExpr::Query(inner) => check_query(inner, source, counters, rule, diags),
-        SetExpr::SetOperation { left, right, .. } => {
-            check_set_expr(left, source, counters, rule, diags);
-            check_set_expr(right, source, counters, rule, diags);
-        }
-        _ => {}
-    }
-}
-
-fn check_query(
-    query: &Query,
-    source: &str,
-    counters: &mut [usize; 2],
-    rule: &'static str,
-    diags: &mut Vec<Diagnostic>,
-) {
-    if let Some(with) = &query.with {
-        for cte in &with.cte_tables {
-            check_query(&cte.query, source, counters, rule, diags);
-        }
-    }
-    check_set_expr(&query.body, source, counters, rule, diags);
-}
 
 impl Rule for TryCast {
     fn name(&self) -> &'static str {
@@ -230,16 +12,27 @@ impl Rule for TryCast {
             return Vec::new();
         }
 
-        let mut diags = Vec::new();
-        // counters[0] = try_cast occurrences, counters[1] = safe_cast occurrences
-        let mut counters = [0usize; 2];
+        super::foreign_calls(ctx, &["TRY_CAST", "SAFE_CAST"])
+            .map(|(name, i)| {
+                let (line, col) = line_col(&ctx.source, ctx.tokens()[i].start);
+                Diagnostic {
+                    rule: self.name(),
+                    message: message_for(name).to_string(),
+                    line,
+                    col,
+                }
+            })
+            .collect()
+    }
+}
 
-        for stmt in &ctx.statements {
-            if let Statement::Query(query) = stmt {
-                check_query(query, ctx.sql(), &mut counters, self.name(), &mut diags);
-            }
+fn message_for(name: &str) -> &'static str {
+    match name {
+        "SAFE_CAST" => {
+            "SAFE_CAST() is BigQuery-specific — use CASE WHEN with validation or a dialect macro for portable error-tolerant casting"
         }
-
-        diags
+        _ => {
+            "TRY_CAST() is SQL Server/Azure-specific — use CASE WHEN with validation or a dialect macro for portable error-tolerant casting"
+        }
     }
 }

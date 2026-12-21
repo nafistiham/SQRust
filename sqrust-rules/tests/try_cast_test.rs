@@ -109,3 +109,32 @@ fn line_col_nonzero() {
     assert!(diags[0].line >= 1);
     assert!(diags[0].col >= 1);
 }
+
+/// Check the way a user of this dialect would.
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    assert_eq!(ctx.parse_errors, Vec::<String>::new(), "{sql}");
+    TryCast.check(&ctx)
+}
+
+#[test]
+fn each_function_is_native_somewhere_else() {
+    let sql = "SELECT TRY_CAST(a AS INT), SAFE_CAST(a AS INT) FROM t";
+    for (dialect, name) in [
+        ("bigquery", "TRY_CAST"),
+        ("duckdb", "SAFE_CAST"),
+        ("snowflake", "SAFE_CAST"),
+    ] {
+        let diags = check_in(dialect, sql);
+        assert_eq!(diags.len(), 1, "{dialect}");
+        assert!(diags[0].message.starts_with(name), "{dialect}");
+    }
+    assert_eq!(check_in("postgres", sql).len(), 2);
+}
+
+#[test]
+fn points_to_the_call() {
+    let diags = check("SELECT 'TRY_CAST(', TRY_CAST(a AS INT) FROM t");
+    assert_eq!(diags.len(), 1);
+    assert_eq!(diags[0].col, 21);
+}
