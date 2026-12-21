@@ -9,9 +9,33 @@ env:
   CARGO_TERM_COLOR: always
   BINARY_NAME: sqrust
 
+permissions:
+  contents: read
+
 jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Check that the tag matches Cargo.toml
+        run: |
+          version="v$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "sqrust-cli") | .version')"
+          if [ "$version" != "$GITHUB_REF_NAME" ]; then
+            echo "The tag is $GITHUB_REF_NAME but Cargo.toml says $version"
+            exit 1
+          fi
+
+      - name: Test
+        run: cargo test --workspace --locked
+
   build:
     name: Build ${{ matrix.target }}
+    needs: test
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
@@ -60,9 +84,17 @@ jobs:
           sudo apt-get install -y gcc-aarch64-linux-gnu
 
       - name: Build release binary
-        run: cargo build -p sqrust-cli --release --target ${{ matrix.target }}
+        run: cargo build -p sqrust-cli --release --locked --target ${{ matrix.target }}
         env:
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: ${{ matrix.target == 'aarch64-unknown-linux-gnu' && 'aarch64-linux-gnu-gcc' || '' }}
+
+      - name: Run the binary
+        if: matrix.target != 'aarch64-unknown-linux-gnu'
+        shell: bash
+        run: |
+          echo 'SELECT 1;' > smoke.sql
+          target/${{ matrix.target }}/release/${{ env.BINARY_NAME }} --version
+          target/${{ matrix.target }}/release/${{ env.BINARY_NAME }} fmt --check smoke.sql
 
       - name: Package (Unix)
         if: matrix.archive == 'tar.gz'
@@ -82,11 +114,22 @@ jobs:
           Compress-Archive -Path $bin -DestinationPath $archive
           echo "ASSET=$archive" >> $env:GITHUB_ENV
 
+      - name: Write checksum
+        shell: bash
+        run: |
+          if command -v sha256sum > /dev/null; then
+            sha256sum "$ASSET" > "$ASSET.sha256"
+          else
+            shasum -a 256 "$ASSET" > "$ASSET.sha256"
+          fi
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: ${{ env.BINARY_NAME }}-${{ matrix.target }}
-          path: ${{ env.ASSET }}
+          path: |
+            ${{ env.ASSET }}
+            ${{ env.ASSET }}.sha256
 
   release:
     name: Create GitHub Release
@@ -105,7 +148,8 @@ jobs:
           merge-multiple: true
 
       - name: Create release
-        uses: softprops/action-gh-release@v2
+        # Pinned: this job can write to the repository, and a tag can move.
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           files: artifacts/*
           generate_release_notes: true
