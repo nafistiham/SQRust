@@ -1,4 +1,4 @@
-use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, Token, TokenKind};
 
 pub struct TopNWithoutOrder;
 
@@ -8,180 +8,59 @@ impl Rule for TopNWithoutOrder {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        find_violations(&ctx.source, ctx.skip_map(), self.name())
+        let tokens = ctx.tokens();
+        (0..tokens.len())
+            .filter_map(|select| {
+                let top = top_of(&tokens[select..], &ctx.source)?;
+                (!has_order_by(&tokens[select..], &ctx.source)).then_some(top)
+            })
+            .map(|top| {
+                let (line, col) = line_col(&ctx.source, top.start);
+                Diagnostic {
+                    rule: self.name(),
+                    message: "SELECT TOP without ORDER BY returns non-deterministic rows — add ORDER BY to get consistent results, and consider using LIMIT/FETCH FIRST for portable top-N queries".to_string(),
+                    line,
+                    col,
+                }
+            })
+            .collect()
     }
 }
 
-/// Find position of `keyword` (case-insensitive, word-bounded) starting from `start`,
-/// skipping bytes in `skip`. Returns None if not found before `limit`.
-fn find_keyword(
-    bytes: &[u8],
-    skip: &SkipMap,
-    start: usize,
-    limit: usize,
-    keyword: &[u8],
-) -> Option<usize> {
-    let kw_len = keyword.len();
-    let mut i = start;
-    while i + kw_len <= limit {
-        if skip.is_skipped(i) {
-            i += 1;
-            continue;
-        }
-        // Word boundary before
-        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
-        if before_ok && bytes[i..i + kw_len].eq_ignore_ascii_case(keyword) {
-            // Check no bytes in keyword are in skip (inside string/comment)
-            let all_code = (0..kw_len).all(|k| !skip.is_skipped(i + k));
-            if all_code {
-                // Word boundary after
-                let after = i + kw_len;
-                let after_ok = after >= bytes.len() || !is_word_byte(bytes[after]);
-                if after_ok {
-                    return Some(i);
-                }
-            }
-        }
-        i += 1;
+/// The `TOP` of a query that starts with `SELECT [DISTINCT | ALL] TOP n`. A
+/// column named `top` has no number after it.
+fn top_of<'a>(query: &'a [Token], source: &str) -> Option<&'a Token> {
+    let (select, rest) = query.split_first()?;
+    if !select.is_word(source, "SELECT") {
+        return None;
     }
-    None
+    let (top, count) = match rest {
+        [all, top, count, ..] if all.is_word(source, "DISTINCT") || all.is_word(source, "ALL") => {
+            (top, count)
+        }
+        [top, count, ..] => (top, count),
+        _ => return None,
+    };
+    let is_count = count.kind == TokenKind::Jinja
+        || count.is_symbol(source, '(')
+        || count.text(source).starts_with(|c: char| c.is_ascii_digit());
+    (top.is_word(source, "TOP") && is_count).then_some(top)
 }
 
-fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec<Diagnostic> {
-    let bytes = source.as_bytes();
-    let len = bytes.len();
-
-    if len == 0 {
-        return Vec::new();
-    }
-
-    let mut diags = Vec::new();
-
-    // Search for SELECT TOP keyword sequence.
-    let select_kw = b"SELECT";
-    let select_len = select_kw.len();
-    let top_kw = b"TOP";
-
-    let mut i = 0;
-    while i < len {
-        if skip.is_skipped(i) {
-            i += 1;
-            continue;
-        }
-
-        // Try to match SELECT at position i with word boundaries.
-        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
-        if !before_ok {
-            i += 1;
-            continue;
-        }
-
-        if i + select_len > len {
-            break;
-        }
-
-        if !bytes[i..i + select_len].eq_ignore_ascii_case(select_kw) {
-            i += 1;
-            continue;
-        }
-
-        // Ensure all SELECT chars are code
-        let all_code = (0..select_len).all(|k| !skip.is_skipped(i + k));
-        if !all_code {
-            i += 1;
-            continue;
-        }
-
-        let select_end = i + select_len;
-        // Word boundary after SELECT
-        if select_end < len && is_word_byte(bytes[select_end]) {
-            i += 1;
-            continue;
-        }
-
-        // Advance past SELECT, skip whitespace to find TOP.
-        let mut j = select_end;
-        while j < len && !skip.is_skipped(j) && (bytes[j] == b' ' || bytes[j] == b'\t') {
-            j += 1;
-        }
-
-        // Check if next word-bounded token is TOP
-        if j >= len || skip.is_skipped(j) {
-            i += 1;
-            continue;
-        }
-
-        let top_len = top_kw.len();
-        if j + top_len > len {
-            i += 1;
-            continue;
-        }
-
-        if !bytes[j..j + top_len].eq_ignore_ascii_case(top_kw) {
-            i += 1;
-            continue;
-        }
-
-        let all_top_code = (0..top_len).all(|k| !skip.is_skipped(j + k));
-        if !all_top_code {
-            i += 1;
-            continue;
-        }
-
-        let top_end = j + top_len;
-        let top_after_ok = top_end >= len || !is_word_byte(bytes[top_end]);
-        if !top_after_ok {
-            i += 1;
-            continue;
-        }
-
-        // Found SELECT TOP. Now determine the end of this statement:
-        // scan forward to the next semicolon, or end of string.
-        // Within this range, look for ORDER BY (but not past a new SELECT not
-        // inside a subquery — for simplicity we stop at semicolons only).
-        let stmt_end = {
-            let mut end = top_end;
-            while end < len {
-                if !skip.is_skipped(end) && bytes[end] == b';' {
-                    break;
-                }
-                end += 1;
-            }
-            end
-        };
-
-        // Look for ORDER BY within stmt_end
-        let order_pos = find_keyword(bytes, skip, top_end, stmt_end, b"ORDER");
-        let has_order_by = if let Some(ord_pos) = order_pos {
-            // Verify it's ORDER BY (skip whitespace then look for BY)
-            let mut k = ord_pos + 5; // len("ORDER")
-            while k < stmt_end && !skip.is_skipped(k) && (bytes[k] == b' ' || bytes[k] == b'\t' || bytes[k] == b'\n' || bytes[k] == b'\r') {
-                k += 1;
-            }
-            if k + 2 <= stmt_end && bytes[k..k + 2].eq_ignore_ascii_case(b"BY") {
-                let all_by_code = !skip.is_skipped(k) && !skip.is_skipped(k + 1);
-                let by_after = k + 2;
-                let by_after_ok = by_after >= stmt_end || !is_word_byte(bytes[by_after]);
-                all_by_code && by_after_ok
-            } else {
-                false
-            }
-        } else {
-            false
-        };
-
-        if !has_order_by {
-            let (line, col) = line_col(source, j);
-            diags.push(Diagnostic {
-                rule: rule_name,
-                message: "SELECT TOP without ORDER BY returns non-deterministic rows — add ORDER BY to get consistent results, and consider using LIMIT/FETCH FIRST for portable top-N queries".to_string(),
-                line,
-                col,
-            });
-        }
-
-        i = stmt_end + 1;
-    }
-
-    diags
+/// True if the query that starts at the first token has its own ORDER BY. One
+/// in a subquery, a window or the other half of a UNION doesn't sort it.
+fn has_order_by(query: &[Token], source: &str) -> bool {
+    let depth = query[0].depth;
+    let ends_query = |token: &&Token| {
+        token.depth < depth
+            || (token.depth == depth
+                && (token.is_symbol(source, ';')
+                    || ["UNION", "EXCEPT", "INTERSECT", "MINUS"]
+                        .iter()
+                        .any(|word| token.is_word(source, word))))
+    };
+    query
+        .iter()
+        .take_while(|token| !ends_query(token))
+        .any(|token| token.depth == depth && token.is_word(source, "ORDER"))
 }

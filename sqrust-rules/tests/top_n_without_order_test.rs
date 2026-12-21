@@ -105,3 +105,35 @@ fn select_top_1_with_order_no_violation() {
     let diags = check("SELECT TOP 1 * FROM t ORDER BY created_at DESC");
     assert!(diags.is_empty());
 }
+
+#[test]
+fn only_the_order_of_the_same_query_counts() {
+    for (sql, col) in [
+        (
+            "SELECT TOP 5 id FROM u WHERE EXISTS (SELECT 1 FROM o ORDER BY id);",
+            8,
+        ),
+        ("SELECT TOP 5 id, ROW_NUMBER() OVER (ORDER BY id) FROM u", 8),
+        (
+            "SELECT TOP 5 id FROM u UNION ALL SELECT id FROM o ORDER BY id",
+            8,
+        ),
+        ("SELECT id FROM (SELECT TOP 5 id FROM u) x ORDER BY id", 24),
+        ("SELECT DISTINCT TOP 5 id FROM u", 17),
+    ] {
+        let found: Vec<_> = check(sql).iter().map(|d| d.col).collect();
+        assert_eq!(found, [col], "{sql}");
+    }
+}
+
+#[test]
+fn order_after_a_subquery_counts() {
+    let sql = "SELECT TOP (5) id FROM (SELECT id FROM u) x WHERE id IN (1, 2) ORDER BY id";
+    assert!(check(sql).is_empty());
+}
+
+#[test]
+fn a_column_named_top() {
+    assert!(check("SELECT top FROM t").is_empty());
+    assert!(check("SELECT top, a FROM t").is_empty());
+}
