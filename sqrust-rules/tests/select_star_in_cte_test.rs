@@ -141,3 +141,27 @@ fn cte_union_branch_star_violation() {
     );
     assert_eq!(diags.len(), 1);
 }
+
+// ── by dialect ───────────────────────────────────────────────────────────────
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    assert!(ctx.parse_errors.is_empty(), "{:?}", ctx.parse_errors);
+    SelectStarInCTE.check(&ctx)
+}
+
+#[test]
+fn wildcard_after_accented_text_violation() {
+    let sql = "WITH report AS (SELECT 'café', o.* FROM orders AS o) SELECT id FROM report;";
+    let diags = check_in("postgres", sql);
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (1, 34));
+}
+
+#[test]
+fn position_is_the_wildcard() {
+    let sql = "WITH \"c t\" AS (SELECT '*' AS text, 2 * 3 AS n, t.* FROM t),\n\
+               b AS (SELECT id FROM t UNION ALL SELECT * FROM u) SELECT * FROM b;";
+    let positions: Vec<_> = check(sql).iter().map(|d| (d.line, d.col)).collect();
+    assert_eq!(positions, [(1, 50), (2, 41)]);
+}
