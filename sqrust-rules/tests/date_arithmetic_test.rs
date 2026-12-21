@@ -38,9 +38,10 @@ fn updated_at_minus_integer_one_violation() {
 }
 
 #[test]
-fn date_col_plus_integer_one_violation() {
+fn date_col_plus_integer_no_violation() {
+    // The start of a name says little: `date_id` is a key.
     let diags = check("SELECT * FROM t WHERE date_col + 1 = '2023-01-02'");
-    assert_eq!(diags.len(), 1);
+    assert!(diags.is_empty());
 }
 
 #[test]
@@ -65,9 +66,9 @@ fn parse_error_returns_no_violations() {
 }
 
 #[test]
-fn ts_start_minus_integer_one_violation() {
+fn ts_start_minus_integer_no_violation() {
     let diags = check("SELECT * FROM t WHERE ts_start - 30 < NOW()");
-    assert_eq!(diags.len(), 1);
+    assert!(diags.is_empty());
 }
 
 #[test]
@@ -105,4 +106,28 @@ fn message_contains_interval_hint() {
         "Expected message to contain 'INTERVAL', got: {}",
         diags[0].message
     );
+}
+
+#[test]
+fn counts_durations_and_keys_are_not_dates() {
+    let queries = [
+        "SELECT created_orders - 1 AS a, time_spent + 5 AS b, updated_rows - 1 AS c, date_id + 1 AS d FROM t",
+        "SELECT 'order_date' - 1 AS a, created + 1 AS b FROM t",
+    ];
+    for sql in queries {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn a_name_that_says_date_is_reported() {
+    let queries = [
+        "SELECT date + 1 AS a FROM t",
+        "SELECT o.order_date /* x */ - 7 AS a FROM t",
+        "SELECT 7 + shipped_on AS a FROM t",
+        "SELECT EVENT_TS - 1 AS a FROM t",
+    ];
+    for sql in queries {
+        assert_eq!(check(sql).len(), 1, "{sql}");
+    }
 }
