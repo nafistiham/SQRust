@@ -35,7 +35,8 @@ impl Rule for ConcatOperator {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        if !ctx.parse_errors.is_empty() {
+        // Everywhere else `||` is the standard way to concatenate.
+        if ctx.dialect.as_deref() != Some("mysql") || !ctx.parse_errors.is_empty() {
             return Vec::new();
         }
 
@@ -49,7 +50,7 @@ impl Rule for ConcatOperator {
                 let (line, col) = line_col(source, offset);
                 Diagnostic {
                     rule: self.name(),
-                    message: "Use CONCAT() instead of || for cross-database portability"
+                    message: "|| means OR in MySQL; use CONCAT() to join strings, or write OR"
                         .to_string(),
                     line,
                     col,

@@ -3,7 +3,7 @@ use sqrust_rules::convention::concat_operator::ConcatOperator;
 use sqrust_core::Rule;
 
 fn ctx(src: &str) -> FileContext {
-    FileContext::from_source(src, "test.sql")
+    FileContext::from_source_with_dialect(src, "test.sql", Some("mysql"))
 }
 
 fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
@@ -103,4 +103,26 @@ fn concat_points_to_pipe_position() {
     let diags = check("SELECT a || b FROM t");
     assert_eq!(diags[0].line, 1);
     assert_eq!(diags[0].col, 10);
+}
+
+#[test]
+fn silent_where_it_is_the_standard_operator() {
+    for dialect in ["ansi", "bigquery", "duckdb", "postgres", "snowflake"] {
+        let ctx = FileContext::from_source_with_dialect(
+            "SELECT a || b FROM t",
+            "test.sql",
+            Some(dialect),
+        );
+        assert!(ConcatOperator.check(&ctx).is_empty(), "{dialect}");
+    }
+    let ctx = FileContext::from_source("SELECT a || b FROM t", "test.sql");
+    assert!(ConcatOperator.check(&ctx).is_empty());
+}
+
+#[test]
+fn mysql_message_explains_what_it_means_there() {
+    let diags = check("SELECT 0 || 1 AS enabled;");
+    assert_eq!(diags.len(), 1);
+    assert!(diags[0].message.contains("means OR in MySQL"));
+    assert!(diags[0].message.contains("CONCAT()"));
 }
