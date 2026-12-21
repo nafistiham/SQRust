@@ -83,6 +83,7 @@ mod distinct_group_by_test;
 mod distinct_parenthesis_test;
 mod distinct_with_window_function_test;
 mod division_by_zero_test;
+mod docs_test;
 mod drop_column_if_exists_test;
 mod drop_index_test;
 mod drop_schema_statement_test;

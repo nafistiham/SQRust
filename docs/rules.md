@@ -1,12 +1,11 @@
 # SQRust Rule Catalog
 
-330 rules across 6 categories. All rules are enabled by default.
-
-Disable rules via `sqrust.toml`:
+330 rules across 6 categories. Most are on by default. The ones marked *(off by default)* contradict another rule or ask for a style that few projects follow. Turn them on with `enable`:
 
 ```toml
 [rules]
 disable = ["Convention/SelectStar", "Layout/LongLines"]
+enable = ["Layout/LeadingOperator"]
 ```
 
 Or from the CLI:
@@ -109,17 +108,19 @@ Rules that enforce consistent casing for SQL elements.
 
 Rules that enforce style and portability conventions.
 
+A rule about a function or syntax that only some databases have is silent when `dialect` names one of them.
+
 | Rule | Description |
 |------|-------------|
 | `Convention/AvoidIif` | `IIF` is a SQL Server extension; use `CASE WHEN` |
 | `Convention/BooleanComparison` | Avoid `WHERE flag = TRUE`; use `WHERE flag` |
-| `Convention/CaseElse` | `CASE` expression without an `ELSE` branch |
+| `Convention/CaseElse` | `CASE` expression without an `ELSE` branch *(off by default)* |
 | `Convention/CastVsConvert` | Prefer `CAST` over `CONVERT` for portability |
 | `Convention/Coalesce` | Prefer `COALESCE` over `ISNULL`/`NVL`/`IFNULL` |
 | `Convention/CoalesceNullArg` | `COALESCE` argument is a literal NULL |
 | `Convention/ColonCast` | PostgreSQL `::` cast syntax; use `CAST()` for portability |
 | `Convention/CommaStyle` | Commas should be at the end of lines, not the start |
-| `Convention/ConcatOperator` | Use `||` or `CONCAT()` consistently |
+| `Convention/ConcatOperator` | `||` means `OR` in MySQL; use `CONCAT()` there. Silent for other dialects |
 | `Convention/CountStar` | Use `COUNT(*)` not `COUNT(1)` |
 | `Convention/DistinctParenthesis` | `DISTINCT` is not a function; remove parentheses |
 | `Convention/ExistsOverIn` | Prefer `EXISTS` over `IN (subquery)` for readability |
@@ -131,12 +132,12 @@ Rules that enforce style and portability conventions.
 | `Convention/InNullComparison` | `col IN (NULL)` never matches; use `IS NULL` |
 | `Convention/InSingleValue` | `IN (single_value)` should be rewritten as `=` |
 | `Convention/IsNull` | Use `IS NULL` not `= NULL` |
-| `Convention/JoinConditionStyle` | JOIN conditions should use `ON` not `USING` |
+| `Convention/JoinConditionStyle` | Join condition in `WHERE`; move it to `ON` |
 | `Convention/LeadingZeroNumeric` | Numeric literals like `.5` should be `0.5` |
 | `Convention/LeftJoin` | `LEFT OUTER JOIN` should be written as `LEFT JOIN` |
 | `Convention/LenFunction` | `LEN()` is SQL Server–specific; use `LENGTH()` |
 | `Convention/LikePercentOnly` | `LIKE '%'` matches everything; use `IS NOT NULL` instead |
-| `Convention/LikeTautology` | `LIKE 'exact_string'` without wildcards is equivalent to `=` |
+| `Convention/LikeTautology` | `LIKE '%'` matches every value except NULL |
 | `Convention/LikeWithoutWildcard` | `LIKE` pattern contains no wildcard characters |
 | `Convention/NStringLiteral` | `N'...'` Unicode prefix is SQL Server–specific |
 | `Convention/NegatedNotLike` | `NOT col NOT LIKE` double negation; simplify |
@@ -150,7 +151,7 @@ Rules that enforce style and portability conventions.
 | `Convention/NoIsnullFunction` | `ISNULL()` is SQL Server–specific; use `IS NULL` or `COALESCE` |
 | `Convention/NoMinusOperator` | `MINUS` is Oracle-specific; use `EXCEPT` |
 | `Convention/NoMoneyType` | `MONEY`/`SMALLMONEY` types are SQL Server–specific; use `DECIMAL` |
-| `Convention/NoNullDefault` | Column default value is NULL (implicit — make it explicit or choose a real default) |
+| `Convention/NoNullDefault` | `DEFAULT NULL` in a column definition is redundant |
 | `Convention/NoNvl2` | `NVL2` is Oracle-specific; use `CASE WHEN` |
 | `Convention/NoRownum` | `ROWNUM` is Oracle-specific; use `ROW_NUMBER()` |
 | `Convention/NoSelectAll` | `SELECT ALL` is redundant (equivalent to omitting `ALL`) |
@@ -165,18 +166,18 @@ Rules that enforce style and portability conventions.
 | `Convention/OrInsteadOfIn` | `col = a OR col = b` should be `col IN (a, b)` |
 | `Convention/OrderByWithOffset` | `ORDER BY` with `OFFSET` without `FETCH`/`LIMIT` |
 | `Convention/PivotUnpivot` | `PIVOT`/`UNPIVOT` are SQL Server–specific |
-| `Convention/PreferAnsiTrim` | `TRIM`/`LTRIM`/`RTRIM` variants differ across dialects; use the ANSI form |
+| `Convention/PreferAnsiTrim` | `LTRIM` and `RTRIM`; use `TRIM(LEADING ' ' FROM x)` or `TRAILING`. Silent for BigQuery and Snowflake |
 | `Convention/PreferCoalesceOverNullCase` | `CASE WHEN x IS NULL THEN y ELSE x END` should be `COALESCE(x, y)` |
 | `Convention/PreferExtract` | Use `EXTRACT(YEAR FROM col)` over `YEAR(col)` |
 | `Convention/RedundantAlias` | Alias that is identical to the column name |
 | `Convention/SelectDistinctStar` | `SELECT DISTINCT *` — distinct on all columns |
 | `Convention/SelectStar` | Avoid `SELECT *`; list columns explicitly |
 | `Convention/SelectTopN` | `SELECT TOP N` is SQL Server–specific; use `LIMIT` |
-| `Convention/StringAggSeparator` | `STRING_AGG` without a separator argument |
-| `Convention/TopNWithoutOrder` | `TOP N` / `LIMIT N` without `ORDER BY` returns arbitrary rows |
+| `Convention/StringAggSeparator` | `GROUP_CONCAT` and `LISTAGG` are not portable; use `STRING_AGG` |
+| `Convention/TopNWithoutOrder` | `TOP N` without `ORDER BY` returns arbitrary rows |
 | `Convention/TrailingComma` | Trailing comma after the last item in a list |
 | `Convention/TryCast` | `TRY_CAST` is SQL Server–specific |
-| `Convention/UnnecessaryCaseWhen` | `CASE WHEN x THEN TRUE ELSE FALSE END` — simplify to `x` |
+| `Convention/UnnecessaryCaseWhen` | `CASE WHEN x THEN TRUE ELSE FALSE END` — simplify to `x IS TRUE` |
 | `Convention/UnnecessaryElseNull` | `ELSE NULL` is redundant in a `CASE`; omit it for the same result |
 | `Convention/UpperLower` | Use `UPPER`/`LOWER` consistently (not `UCASE`/`LCASE`) |
 | `Convention/UseCurrentDate` | Use `CURRENT_DATE` not `CAST(CURRENT_TIMESTAMP AS DATE)` |
@@ -264,7 +265,7 @@ Rules that detect correctness issues, anti-patterns, and dangerous DDL.
 
 | Rule | Description |
 |------|-------------|
-| `Lint/AddColumnWithoutDefault` | `ALTER TABLE ... ADD COLUMN` without a default on a non-NULL column |
+| `Lint/AddColumnWithoutDefault` | `ADD COLUMN ... NOT NULL` without a default. `Lint/AlterTableAddNotNullWithoutDefault` covers it *(off by default)* |
 | `Lint/AlterColumnType` | `ALTER COLUMN` type change may truncate existing data |
 | `Lint/AlterTableAddNotNullWithoutDefault` | Adding a NOT NULL column without a DEFAULT on a populated table |
 | `Lint/AlterTableDropColumn` | `DROP COLUMN` is irreversible |
@@ -273,9 +274,9 @@ Rules that detect correctness issues, anti-patterns, and dangerous DDL.
 | `Lint/AlterViewStatement` | `ALTER VIEW` statements should not appear in SQL files |
 | `Lint/CallStatement` | `CALL` invokes a stored procedure; consider a `SELECT` or function instead |
 | `Lint/ColumnAliasInWhere` | Column alias defined in SELECT used in WHERE (non-standard) |
-| `Lint/CommentWithoutSpace` | Inline comment immediately after `--` without a space |
+| `Lint/CommentWithoutSpace` | No space after `--` or `/*`. `Layout/CommentSpacing` covers `--` *(off by default)* |
 | `Lint/ConsecutiveSemicolons` | Multiple consecutive `;` statement terminators |
-| `Lint/CreateIndexIfNotExists` | `CREATE INDEX IF NOT EXISTS` is not supported in all dialects |
+| `Lint/CreateIndexIfNotExists` | `CREATE INDEX` without `IF NOT EXISTS`. Silent for MySQL, which lacks it |
 | `Lint/CreateOrReplace` | `CREATE OR REPLACE` silently drops and recreates the object |
 | `Lint/CreateSchemaStatement` | Creating a schema; flag for review |
 | `Lint/CreateSequenceStatement` | Creating a sequence; flag for review |
@@ -290,11 +291,11 @@ Rules that detect correctness issues, anti-patterns, and dangerous DDL.
 | `Lint/DropSchemaStatement` | `DROP SCHEMA` — flag for review |
 | `Lint/DropTableIfExists` | `DROP TABLE IF EXISTS` — flag for review |
 | `Lint/DropViewIfExists` | `DROP VIEW IF EXISTS` — flag for review |
-| `Lint/DuplicateAlias` | Two tables or columns with the same alias in the same scope |
+| `Lint/DuplicateAlias` | Two columns with the same alias in one `SELECT` |
 | `Lint/DuplicateColumnInCreate` | Duplicate column name in `CREATE TABLE` |
 | `Lint/DuplicateCondition` | Same condition appears twice in a `WHERE` or `HAVING` clause |
 | `Lint/DuplicateCteNames` | Two CTEs with the same name in the same `WITH` clause |
-| `Lint/DuplicateJoin` | Same table joined more than once with identical conditions |
+| `Lint/DuplicateJoin` | The same table joined twice with the same condition |
 | `Lint/DuplicateSelectColumn` | Same column selected more than once |
 | `Lint/EmptyInList` | `IN ()` with an empty list always evaluates to FALSE |
 | `Lint/EmptyStringComparison` | `col = ''` — prefer `col IS NULL OR col = ''` or `TRIM(col) = ''` |
@@ -307,12 +308,12 @@ Rules that detect correctness issues, anti-patterns, and dangerous DDL.
 | `Lint/InsertWithoutColumnList` | `INSERT INTO table VALUES(...)` without a column list |
 | `Lint/KeywordIdentifier` | Table or column name is a reserved SQL keyword |
 | `Lint/LockTableStatement` | `LOCK TABLE` blocks concurrent access; avoid in analytics SQL |
-| `Lint/MergeStatement` | `MERGE` statement — complex semantics, flag for review |
+| `Lint/MergeStatement` | `MERGE` in a dialect that lacks it |
 | `Lint/MultiplePrimaryKeys` | `CREATE TABLE` with multiple `PRIMARY KEY` constraints |
 | `Lint/NegatedIsNull` | `NOT col IS NULL` — use `col IS NOT NULL` |
 | `Lint/NonDeterministicFunction` | `RAND()`, `NEWID()`, `UUID()` are non-deterministic |
 | `Lint/NullInNotIn` | `NULL` in a `NOT IN` list causes the whole expression to be UNKNOWN |
-| `Lint/OnConflictClause` | `ON CONFLICT` is PostgreSQL/SQLite-specific |
+| `Lint/OnConflictClause` | `ON CONFLICT` outside PostgreSQL, DuckDB and SQLite |
 | `Lint/OrderByInView` | `ORDER BY` in a view definition is non-standard |
 | `Lint/RecursiveCte` | Recursive CTE — flag for complexity review |
 | `Lint/SelectForUpdate` | `SELECT ... FOR UPDATE` acquires row locks |
