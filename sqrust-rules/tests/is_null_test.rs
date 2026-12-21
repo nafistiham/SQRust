@@ -197,3 +197,16 @@ fn fix_keeps_words_apart_and_names_whole() {
     );
     assert_eq!(fix("SELECT a = nullé FROM t"), None);
 }
+
+#[test]
+fn fix_keeps_a_comment_before_null() {
+    let fix = |sql| IsNull.fix(&FileContext::from_source(sql, "test.sql"));
+    assert_eq!(
+        fix("SELECT * FROM t WHERE a = -- unknown\n  NULL").as_deref(),
+        Some("SELECT * FROM t WHERE a IS -- unknown\n  NULL")
+    );
+    assert_eq!(
+        fix("SELECT * FROM t WHERE a!=NULL").as_deref(),
+        Some("SELECT * FROM t WHERE a IS NOT NULL")
+    );
+}

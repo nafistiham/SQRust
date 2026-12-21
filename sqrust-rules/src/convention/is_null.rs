@@ -33,9 +33,9 @@ impl Rule for IsNull {
 }
 
 struct Comparison {
-    /// From the operator to the end of `NULL`.
+    /// Only the operator. A comment can stand between it and `NULL`.
     range: Range<usize>,
-    replacement: &'static str,
+    replacement: String,
     message: &'static str,
 }
 
@@ -66,17 +66,15 @@ fn find_comparisons(ctx: &FileContext) -> Vec<Comparison> {
         } else {
             continue;
         };
-        // `a<>NULL` has no space to keep the words apart.
-        let start = tokens[operator].start;
-        let is_apart = ctx.source[..start].ends_with(|c: char| c.is_whitespace() || c == '(');
+        // `a<>NULL` has no spaces to keep the words apart.
+        let range = tokens[operator].start..tokens[i - 1].end;
+        let is_apart = ctx.source[..range.start].ends_with(|c: char| c.is_whitespace() || c == '(');
+        let before = if is_apart { "" } else { " " };
+        let word = if is_equal { "IS" } else { "IS NOT" };
+        let after = if tokens[i].start > range.end { "" } else { " " };
         found.push(Comparison {
-            range: start..tokens[i].end,
-            replacement: match (is_equal, is_apart) {
-                (true, true) => "IS NULL",
-                (true, false) => " IS NULL",
-                (false, true) => "IS NOT NULL",
-                (false, false) => " IS NOT NULL",
-            },
+            range,
+            replacement: format!("{before}{word}{after}"),
             message,
         });
     }
