@@ -1,7 +1,6 @@
 import * as vscode from "vscode";
 import * as child_process from "child_process";
-import * as fs from "fs";
-import * as path from "path";
+import * as os from "os";
 
 interface SqrustViolation {
   file: string;
@@ -18,11 +17,8 @@ let outputChannel: vscode.OutputChannel;
 /** Pending debounce timers keyed by file URI string. */
 const debounceTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
-/** Active child processes keyed by file URI string (or "__workspace__"). */
+/** Active child processes keyed by file URI string (or "folder:" and one). */
 const activeProcs = new Map<string, child_process.ChildProcess>();
-
-/** Async realpath cache — avoids repeated I/O for the same path. */
-const realpathCache = new Map<string, string>();
 
 const DEBOUNCE_MS = 300;
 
@@ -129,32 +125,17 @@ function cancelPending(key: string): void {
 
 // ─── Core lint logic ─────────────────────────────────────────────────────────
 
-function lintDocument(doc: vscode.TextDocument): void {
-  const filePath = doc.uri.fsPath;
+async function lintDocument(doc: vscode.TextDocument): Promise<void> {
   const key = doc.uri.toString();
-  const args = buildArgs(filePath);
-  const executable = getExecutablePath();
-
-  // Cancel any in-flight lint for the same file.
   cancelPending(key);
 
-  runSqrust(executable, args, filePath, key, (violations, error) => {
-    if (error) {
-      handleRunError(error, executable);
-      // Keep existing diagnostics rather than silently clearing them.
-      return;
-    }
-    resolvePathAsync(filePath).then((resolved) => {
-      const diagnostics = violations
-        .filter((v) => {
-          // Compare resolved paths to handle symlinks (e.g. /var → /private/var on macOS).
-          const vResolved = realpathCacheGet(v.file);
-          return vResolved !== null ? vResolved === resolved : v.file === filePath;
-        })
-        .map(toDiagnostic);
-      diagnosticCollection.set(doc.uri, diagnostics);
-    });
-  });
+  const result = await runSqrust(doc.uri.fsPath, key);
+  if (result.kind === "ok") {
+    diagnosticCollection.set(doc.uri, result.violations.map(toDiagnostic));
+  } else if (result.kind === "failed") {
+    // Keep the existing diagnostics rather than silently clearing them.
+    reportFailure(result.error);
+  }
 }
 
 function lintWorkspace(): void {
@@ -163,137 +144,131 @@ function lintWorkspace(): void {
     vscode.window.showWarningMessage("SQRust: No workspace folder open.");
     return;
   }
-  const workspacePath = folders[0].uri.fsPath;
-  const args = buildArgs(workspacePath);
-  const executable = getExecutablePath();
-  const key = "__workspace__";
-
-  // Cancel any in-flight workspace lint.
-  cancelPending(key);
-
-  // Clear all diagnostics before a workspace-wide re-lint so stale entries
-  // from fixed files do not persist.
-  diagnosticCollection.clear();
-
   vscode.window.withProgress(
     {
       location: vscode.ProgressLocation.Window,
       title: "SQRust: linting workspace…",
-      cancellable: false,
     },
-    () =>
-      new Promise<void>((resolve) => {
-        runSqrust(executable, args, workspacePath, key, (violations, error) => {
-          resolve();
-          if (error) {
-            handleRunError(error, executable);
-            return;
-          }
-          // Resolve all file paths, then group violations by resolved path.
-          const resolveAll = violations.map((v) =>
-            resolvePathAsync(v.file).then((resolved) => ({ v, resolved }))
-          );
-          Promise.all(resolveAll).then((entries) => {
-            const byFile = new Map<string, SqrustViolation[]>();
-            for (const { v, resolved } of entries) {
-              const existing = byFile.get(resolved) ?? [];
-              existing.push(v);
-              byFile.set(resolved, existing);
-            }
-            for (const [resolvedPath, fileViolations] of byFile) {
-              const uri = vscode.Uri.file(resolvedPath);
-              diagnosticCollection.set(uri, fileViolations.map(toDiagnostic));
-            }
-          });
-        });
-      })
+    async () => {
+      // One run per folder, since each can have its own sqrust.toml.
+      for (const folder of folders) {
+        await lintFolder(folder);
+      }
+    }
   );
+}
+
+async function lintFolder(folder: vscode.WorkspaceFolder): Promise<void> {
+  const key = `folder:${folder.uri.toString()}`;
+  cancelPending(key);
+
+  const result = await runSqrust(folder.uri.fsPath, key);
+  if (result.kind === "failed") {
+    reportFailure(result.error);
+  }
+  if (result.kind !== "ok") {
+    return;
+  }
+
+  // Drop what this folder showed before, so fixed files don't stay marked.
+  diagnosticCollection.forEach((uri) => {
+    if (vscode.workspace.getWorkspaceFolder(uri) === folder) {
+      diagnosticCollection.delete(uri);
+    }
+  });
+  const byFile = new Map<string, vscode.Diagnostic[]>();
+  for (const violation of result.violations) {
+    const diagnostics = byFile.get(violation.file) ?? [];
+    diagnostics.push(toDiagnostic(violation));
+    byFile.set(violation.file, diagnostics);
+  }
+  for (const [file, diagnostics] of byFile) {
+    diagnosticCollection.set(vscode.Uri.file(file), diagnostics);
+  }
 }
 
 // ─── Process execution ───────────────────────────────────────────────────────
 
-function runSqrust(
-  executable: string,
-  args: string[],
-  targetPath: string,
-  key: string,
-  callback: (violations: SqrustViolation[], error: Error | null) => void
-): void {
-  let stdout = "";
-  let stderr = "";
+/** How a run of sqrust ended. */
+type RunResult =
+  | { kind: "ok"; violations: SqrustViolation[] }
+  | { kind: "failed"; error: Error }
+  /** Replaced by a newer run, or no longer wanted. */
+  | { kind: "cancelled" };
 
-  // Use workspace root as cwd so sqrust.toml discovery works.
-  const cwd =
-    vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ??
-    path.dirname(targetPath);
+/**
+ * Run sqrust and resolve once, however the process ends. A caller that waits
+ * for the result, such as the progress indicator, is never left hanging.
+ */
+function runSqrust(targetPath: string, key: string): Promise<RunResult> {
+  return new Promise((resolve) => {
+    // The home folder, not the workspace: Windows looks for the program in the
+    // working directory first, so a repository could supply its own sqrust.exe.
+    // sqrust finds sqrust.toml from the path it is given.
+    const proc = child_process.spawn(
+      getExecutablePath(),
+      buildArgs(targetPath),
+      { cwd: os.homedir() }
+    );
+    activeProcs.set(key, proc);
 
-  const proc = child_process.spawn(executable, args, { cwd });
-  activeProcs.set(key, proc);
+    // Decode at the end. A character can be split between two chunks.
+    const stdout: Buffer[] = [];
+    const stderr: Buffer[] = [];
+    proc.stdout.on("data", (chunk: Buffer) => stdout.push(chunk));
+    proc.stderr.on("data", (chunk: Buffer) => stderr.push(chunk));
 
-  proc.stdout.on("data", (chunk: Buffer) => {
-    stdout += chunk.toString();
-  });
-
-  proc.stderr.on("data", (chunk: Buffer) => {
-    stderr += chunk.toString();
-  });
-
-  proc.on("error", (err: Error) => {
-    activeProcs.delete(key);
-    callback([], err);
-  });
-
-  proc.on("close", (code: number | null) => {
-    activeProcs.delete(key);
-
-    if (code === null) {
-      // Killed by a signal — this is expected when we cancel; ignore silently.
-      return;
-    }
-    // Exit code 2 = tool-level error (unknown dialect, config parse error, etc.).
-    if (code === 2) {
-      callback(
-        [],
-        new Error(`sqrust exited with code 2: ${stderr.trim().slice(0, 200)}`)
-      );
-      return;
-    }
-    if (!stdout.trim()) {
-      callback([], null);
-      return;
-    }
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(stdout);
-    } catch {
-      callback(
-        [],
-        new Error(`Failed to parse sqrust output: ${stdout.slice(0, 200)}`)
-      );
-      return;
-    }
-    if (!Array.isArray(parsed)) {
-      callback(
-        [],
-        new Error(
-          `sqrust output was not a JSON array: ${stdout.slice(0, 200)}`
-        )
-      );
-      return;
-    }
-    // Validate each element's shape before using it.
-    const violations: SqrustViolation[] = [];
-    for (const item of parsed) {
-      if (!isValidViolation(item)) {
-        outputChannel.appendLine(
-          `[warn] Skipping malformed violation: ${JSON.stringify(item)}`
-        );
-        continue;
+    const finish = (result: RunResult) => {
+      // A newer run may have taken this key already.
+      if (activeProcs.get(key) === proc) {
+        activeProcs.delete(key);
       }
-      violations.push(item as SqrustViolation);
-    }
-    callback(violations, null);
+      resolve(result);
+    };
+
+    proc.on("error", (error) => finish({ kind: "failed", error }));
+    proc.on("close", (code) => {
+      // `killed` is set on every platform. Windows also reports an exit code
+      // for a killed process, so the code alone can't tell.
+      if (proc.killed || code === null) {
+        finish({ kind: "cancelled" });
+        return;
+      }
+      const output = Buffer.concat(stdout).toString("utf8");
+      const errors = Buffer.concat(stderr).toString("utf8").trim();
+      if (errors) {
+        outputChannel.appendLine(errors);
+      }
+      finish(parseOutput(output, errors, code));
+    });
   });
+}
+
+/** sqrust prints a JSON array, except that old versions print nothing for none. */
+function parseOutput(output: string, errors: string, code: number): RunResult {
+  if (code === 0 && !output.trim()) {
+    return { kind: "ok", violations: [] };
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(output);
+  } catch {
+    parsed = undefined;
+  }
+  if (!Array.isArray(parsed)) {
+    const reason = errors || output.trim() || "no output";
+    return {
+      kind: "failed",
+      error: new Error(`exit code ${code}: ${reason.slice(0, 300)}`),
+    };
+  }
+  const violations = parsed.filter(isValidViolation);
+  if (violations.length < parsed.length) {
+    outputChannel.appendLine(
+      `[warn] Skipped ${parsed.length - violations.length} malformed violations`
+    );
+  }
+  return { kind: "ok", violations };
 }
 
 // ─── Conversion helpers ──────────────────────────────────────────────────────
@@ -382,38 +357,12 @@ function isNotFound(err: Error): boolean {
   return (err as NodeJS.ErrnoException).code === "ENOENT";
 }
 
-function handleRunError(error: Error, executable: string): void {
+function reportFailure(error: Error): void {
   if (isNotFound(error)) {
     vscode.window.showErrorMessage(
-      `SQRust: '${executable}' not found. Install with: brew install nafistiham/tap/sqrust`
+      `SQRust: '${getExecutablePath()}' not found. Install with: brew install nafistiham/tap/sqrust`
     );
   } else {
     outputChannel.appendLine(`[error] ${error.message}`);
   }
-}
-
-/**
- * Resolve a path through symlinks asynchronously.
- * Result is cached so repeated calls for the same path are free.
- */
-async function resolvePathAsync(p: string): Promise<string> {
-  const cached = realpathCache.get(p);
-  if (cached !== undefined) {
-    return cached;
-  }
-  return new Promise((resolve) => {
-    fs.realpath(p, (err, resolved) => {
-      const result = err ? path.normalize(p) : resolved;
-      realpathCache.set(p, result);
-      resolve(result);
-    });
-  });
-}
-
-/**
- * Synchronous cache lookup — returns null if not yet resolved.
- * Used when we need a best-effort comparison without waiting for I/O.
- */
-function realpathCacheGet(p: string): string | null {
-  return realpathCache.get(p) ?? null;
 }
