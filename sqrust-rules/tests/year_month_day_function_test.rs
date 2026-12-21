@@ -160,3 +160,24 @@ fn day_message_mentions_extract() {
         diags[0].message
     );
 }
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    YearMonthDayFunction.check(&ctx)
+}
+
+#[test]
+fn a_function_the_dialect_has_is_fine() {
+    for dialect in ["duckdb", "mysql", "snowflake"] {
+        assert!(
+            check_in(
+                dialect,
+                "SELECT a FROM t WHERE YEAR(d) = 2024 AND HOUR(d) = 1"
+            )
+            .is_empty(),
+            "{dialect}"
+        );
+    }
+    assert_eq!(check_in("postgres", "SELECT YEAR(d) AS y FROM t").len(), 1);
+    assert_eq!(check_in("bigquery", "SELECT YEAR(d) AS y FROM t").len(), 1);
+}
