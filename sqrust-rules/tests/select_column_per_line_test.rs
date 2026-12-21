@@ -164,3 +164,69 @@ fn violation_col_is_nonzero() {
     assert_eq!(diags.len(), 1);
     assert!(diags[0].col > 0);
 }
+
+#[test]
+fn windows_line_endings_no_violation() {
+    let sql = "SELECT\r\n  id,\r\n  name\r\nFROM users\r\nGROUP BY\r\n  id,\r\n  name;\r\n";
+    assert!(SelectColumnPerLine.check(&ctx(sql)).is_empty());
+}
+
+#[test]
+fn commas_in_brackets_do_not_separate_columns() {
+    for sql in [
+        "SELECT\n  id,\n  [1, 2, 3] AS arr\nFROM users;\n",
+        "SELECT\n  ARRAY[1, 2] AS arr\nFROM users;\n",
+        "SELECT\n  {'a': 1, 'b': 2} AS obj\nFROM users;\n",
+    ] {
+        assert!(SelectColumnPerLine.check(&ctx(sql)).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn list_goes_on_after_except_and_is_distinct_from() {
+    let diags = SelectColumnPerLine.check(&ctx("SELECT\n  * EXCEPT (x),\n  a, b\nFROM t"));
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (3, 4));
+    let diags = SelectColumnPerLine.check(&ctx("SELECT\n  a IS DISTINCT FROM b, c\nFROM t"));
+    assert_eq!(diags.len(), 1);
+}
+
+#[test]
+fn quoted_columns_count_as_columns() {
+    assert_eq!(SelectColumnPerLine.check(&ctx("SELECT\n  a, 'x'\nFROM t")).len(), 1);
+    assert_eq!(SelectColumnPerLine.check(&ctx("SELECT\n  a, \"b\"\nFROM t")).len(), 1);
+}
+
+#[test]
+fn commas_after_the_select_list_are_not_reported() {
+    for sql in [
+        "GRANT SELECT,\n  INSERT, UPDATE ON t TO r;\n",
+        "SELECT a\nFROM t, u\nWHERE x IN (1, 2)\nORDER BY\n  a, b;\n",
+        "INSERT INTO t\nSELECT 1;\nINSERT INTO t VALUES\n  (1, 2), (3, 4);\n",
+    ] {
+        assert!(SelectColumnPerLine.check(&ctx(sql)).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn select_list_in_a_cte_is_checked() {
+    let sql = "WITH a AS (\n  SELECT\n    id, name,\n    COALESCE(x, y) AS z\n  FROM t\n)\n\nSELECT id\nFROM a";
+    let diags = SelectColumnPerLine.check(&ctx(sql));
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (3, 7));
+}
+
+#[test]
+fn leading_commas_no_violation() {
+    let sql = "SELECT\n  a\n  , b\n  , f(c, d) AS e\nFROM t";
+    assert!(SelectColumnPerLine.check(&ctx(sql)).is_empty());
+    let diags = SelectColumnPerLine.check(&ctx("SELECT\n  a\n  , b, c\nFROM t"));
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (3, 6));
+}
+
+#[test]
+fn list_without_a_from_ends_at_the_next_query() {
+    let sql = "{% set q %}\n  SELECT\n    1 AS a\n{% endset %}\n\nWITH a AS (\n  SELECT 1\n), b AS (\n  SELECT 2\n)\n\nSELECT * FROM a";
+    assert!(SelectColumnPerLine.check(&ctx(sql)).is_empty());
+}
