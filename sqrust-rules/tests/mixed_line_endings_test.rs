@@ -113,3 +113,10 @@ fn fix_returns_none_for_pure_lf() {
     let result = MixedLineEndings.fix(&ctx);
     assert!(result.is_none());
 }
+
+#[test]
+fn line_ending_inside_a_string_is_part_of_the_value() {
+    let ctx = FileContext::from_source("SELECT 'a\r\nb'\nFROM t\n", "test.sql");
+    assert!(MixedLineEndings.check(&ctx).is_empty());
+    assert_eq!(MixedLineEndings.fix(&ctx), None);
+}
