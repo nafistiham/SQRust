@@ -6,10 +6,24 @@ All notable changes to SQRust are documented here.
 
 ## [Unreleased]
 
-### Breaking
-- **18 rules gained the `Category/` prefix their documentation already used.** `TooManyJoins` is now `Structure/TooManyJoins`, `ParenthesisSpacing` is now `Layout/ParenthesisSpacing`, and so on. Previously these rules returned a bare name, so the documented `disable = ["Structure/TooManyJoins"]` silently did nothing and `--category` reached only 312 of 330 rules. If your `sqrust.toml` disables any of the following by bare name, add the prefix: `CaseWhenCount`, `ExcessiveGroupByColumns`, `ExcessiveWhereConditions`, `FunctionCallDepth`, `HavingWithoutAggregate`, `InSingleValue`, `LargeInList`, `MaxBlankLines`, `NaturalJoin`, `NoSelectAll`, `OrderByInSubquery`, `ParenthesisSpacing`, `SelectDistinctStar`, `TooManyCtes`, `TooManyJoins`, `TooManyUnions`, `UnnecessaryElseNull`, `WindowWithoutOrderBy`.
+### Changed
+- **dbt models are linted as they are.** Jinja tags used to make every model fail to parse, so rules that need a syntax tree never ran on one. Each tag now gets a stand-in of the same length before parsing. Of 512 real models, 508 parse; before, none did. Expect new findings in dbt projects.
+- **Some rules are off by default**, because they contradict another rule, repeat it, or ask for a style that few projects follow. `sqrust rules` marks them, and `[rules] enable` turns them on.
+- **Portability rules respect the dialect.** With `dialect = "snowflake"`, `a::INT`, `NVL` or `DATEADD` are no longer reported. Without a dialect nothing changes.
+- 18 rules gained the `Category/` prefix that their documentation used, such as `Structure/TooManyJoins`. Names without it still work in `sqrust.toml`, with a warning.
+- A name in `sqrust.toml` that is not a rule prints a warning. It used to be ignored.
 
 ### Fixed
+- **`sqrust fmt` no longer changes values.** It edited the inside of multi-line strings, `$$` strings and strings with a backslash-escaped quote. In a file with a lowercase `null` or `true` it corrupted every accented letter. In files that did not parse, it turned `SET a = NULL` into `SET a IS NULL`, split `:=`, and removed one parenthesis of `NOT (a IS NULL OR b)`. In MySQL it turned `5--1` into a comment. `fmt` now compares all strings before it writes, and leaves the file alone if one differs.
+- **A letter outside ASCII no longer crashes the run.** `SELECT café FROM t` made 21 rules panic, which ended the check for all files.
+- About 150 wrong or missing reports in more than 100 rules, each with a test. Among the most common: assignments taken for comparisons, reports from inside comments and Jinja tags, `o.id` and `c.id` taken for duplicates, valid `HAVING COUNT(*) > 1`, and positions that pointed at line 1 or at an earlier match.
+- Strings and comments are recognised the way the selected dialect defines them. Rules had about 100 private versions of this, which disagreed.
+- Columns count characters, so a position after an accented letter is right.
+- Parse errors are reported at their line.
+- `exclude` patterns work on Windows.
+- Output piped into a program that stops reading, such as `head`, no longer panics.
+- `sqrust rules` reports a broken `sqrust.toml` instead of ignoring it.
+- `install.sh` works on a Mac without `/usr/local/bin`, verifies the checksum of releases that have one, and can install a given version with `SQRUST_VERSION`.
 - **`sqrust fmt` no longer corrupts files.** Three separate data-loss bugs, each of which could rewrite a file that had no violations at all:
   - `Convention/NotEqual` panicked (exit 101) on any file containing two or more string literals or comments — i.e. most real SQL.
   - `Layout/WhitespaceBeforeSemicolon` mangled multi-byte UTF-8, turning `café` into `cafÃ©`.
@@ -46,6 +60,7 @@ Together these cut violations on the vendored dbt corpus from 516 to 445; exclud
 - `sqrust fmt --check` reports which files would be reformatted without writing them, and exits 1 if any would. Intended for CI.
 
 ### Performance
+- `sqrust check` is about twice as fast on 512 dbt models, although far more rules run on them. A single file with 20,000 rows takes 0.3 seconds instead of 16.
 - `sqrust fmt` is roughly 100× faster: it parsed the file once per rule (about 330 full parses per file) and ran single-threaded. It now parses once, re-parses only when a rule actually changes the source, and runs in parallel like `check`.
 - Directory walking skips hidden directories and prunes directories excluded by a `dir/**` pattern instead of traversing them and filtering afterwards.
 
