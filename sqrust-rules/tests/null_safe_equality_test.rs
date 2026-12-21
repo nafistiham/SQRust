@@ -17,9 +17,10 @@ fn null_safe_operator_violation() {
 }
 
 #[test]
-fn is_not_distinct_from_violation() {
+fn is_not_distinct_from_no_violation() {
+    // This is what the message about <=> recommends.
     let d = check("SELECT * FROM t WHERE a IS NOT DISTINCT FROM b");
-    assert_eq!(d.len(), 1);
+    assert!(d.is_empty());
 }
 
 #[test]
@@ -33,9 +34,9 @@ fn is_null_no_violation() {
 }
 
 #[test]
-fn is_distinct_from_violation() {
+fn is_distinct_from_no_violation() {
     let d = check("SELECT * FROM t WHERE a IS DISTINCT FROM b");
-    assert_eq!(d.len(), 1);
+    assert!(d.is_empty());
 }
 
 #[test]
@@ -62,17 +63,6 @@ fn null_safe_message_content() {
 }
 
 #[test]
-fn is_not_distinct_message_content() {
-    let d = check("SELECT * FROM t WHERE a IS NOT DISTINCT FROM b");
-    let msg = d[0].message.to_uppercase();
-    assert!(
-        msg.contains("DISTINCT")
-            || msg.contains("INCONSISTENT")
-            || msg.contains("SUPPORT")
-    );
-}
-
-#[test]
 fn line_col_nonzero() {
     let d = check("SELECT * FROM t WHERE a <=> b");
     assert!(d[0].line >= 1);
@@ -83,4 +73,18 @@ fn line_col_nonzero() {
 fn greater_than_or_equal_no_violation() {
     // >= is not <=>
     assert!(check("SELECT * FROM t WHERE a >= b").is_empty());
+}
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    NullSafeEquality.check(&ctx)
+}
+
+#[test]
+fn mysql_has_the_operator() {
+    assert!(check_in("mysql", "SELECT a <=> b AS same FROM t").is_empty());
+    assert_eq!(
+        check_in("postgres", "SELECT a <=> b AS same FROM t").len(),
+        1
+    );
 }
