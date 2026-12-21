@@ -139,7 +139,11 @@ fn create_sequence_with_if_not_exists_flagged() {
 }
 
 fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
-    CreateSequenceStatement.check(&FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect)))
+    CreateSequenceStatement.check(&FileContext::from_source_with_dialect(
+        sql,
+        "test.sql",
+        Some(dialect),
+    ))
 }
 
 /// The line and column of each violation.

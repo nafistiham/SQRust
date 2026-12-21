@@ -16,8 +16,9 @@ impl Rule for LenFunction {
                 let (line, col) = ctx.line_col(ctx.tokens()[i].start);
                 Diagnostic {
                     rule: self.name(),
-                    message: "LEN() is SQL Server-specific — use LENGTH() for portable string length"
-                        .to_string(),
+                    message:
+                        "LEN() is SQL Server-specific — use LENGTH() for portable string length"
+                            .to_string(),
                     line,
                     col,
                 }

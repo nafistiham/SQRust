@@ -63,7 +63,13 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
                 let next = bytes[i];
                 let is_close_star = next == b'*' && i + 1 < len && bytes[i + 1] == b'/';
                 let is_directive = next == b'+' || next == b'!';
-                if next != b' ' && next != b'\t' && next != b'\n' && next != b'\r' && !is_close_star && !is_directive {
+                if next != b' '
+                    && next != b'\t'
+                    && next != b'\n'
+                    && next != b'\r'
+                    && !is_close_star
+                    && !is_directive
+                {
                     let col = source[line_start..comment_start].chars().count() + 1;
                     diags.push(Diagnostic {
                         rule: rule_name,

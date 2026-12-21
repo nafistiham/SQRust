@@ -31,8 +31,32 @@ impl Random {
 
 /// Text that some rule would rewrite if it took it for code.
 const BAIT: &[&str] = &[
-    "a", " ", "  ", " ,", ",  ", "!=", "= NULL", "NOT (x IS NULL)", "(", " )", " ;", "null", "--x",
-    "/* ", "*/", "a=b", ":=", "\n", "  \n", "\n\n\n\n", "\r\n", "é", "数", "# ", "{", "}",
+    "a",
+    " ",
+    "  ",
+    " ,",
+    ",  ",
+    "!=",
+    "= NULL",
+    "NOT (x IS NULL)",
+    "(",
+    " )",
+    " ;",
+    "null",
+    "--x",
+    "/* ",
+    "*/",
+    "a=b",
+    ":=",
+    "\n",
+    "  \n",
+    "\n\n\n\n",
+    "\r\n",
+    "é",
+    "数",
+    "# ",
+    "{",
+    "}",
 ];
 
 /// A string literal the way `dialect` writes it, holding a few pieces of bait.
@@ -87,13 +111,15 @@ fn fmt(dir: &Path, dialect: &str) -> String {
 
 fn contains_in_order(text: &str, parts: &[String]) -> bool {
     let mut from = 0;
-    parts.iter().all(|part| match text[from..].find(part.as_str()) {
-        Some(at) => {
-            from += at + part.len();
-            true
-        }
-        None => false,
-    })
+    parts
+        .iter()
+        .all(|part| match text[from..].find(part.as_str()) {
+            Some(at) => {
+                from += at + part.len();
+                true
+            }
+            None => false,
+        })
 }
 
 fn check_dialect(dialect: &str) {

@@ -61,7 +61,10 @@ fn message_mentions_wildcard_or_union() {
     assert_eq!(d.len(), 1);
     let msg = d[0].message.to_lowercase();
     assert!(
-        msg.contains("wildcard") || msg.contains("*") || msg.contains("union") || msg.contains("select *"),
+        msg.contains("wildcard")
+            || msg.contains("*")
+            || msg.contains("union")
+            || msg.contains("select *"),
         "expected message to mention wildcard or union, got: {}",
         d[0].message
     );
@@ -107,7 +110,8 @@ fn wildcard_in_the_third_branch_flagged_at_its_position() {
 
 #[test]
 fn every_branch_has_its_own_position() {
-    let sql = "SELECT '*' AS text, 2 * 3 FROM a UNION ALL SELECT b.* FROM b\nUNION ALL (SELECT * FROM c)";
+    let sql =
+        "SELECT '*' AS text, 2 * 3 FROM a UNION ALL SELECT b.* FROM b\nUNION ALL (SELECT * FROM c)";
     let positions: Vec<_> = check(sql).iter().map(|d| (d.line, d.col)).collect();
     assert_eq!(positions, [(1, 53), (2, 19)]);
 }

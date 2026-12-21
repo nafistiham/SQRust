@@ -5,19 +5,8 @@ pub struct SpaceAfterKeyword;
 /// SQL reserved keywords that must be followed by a space before `(`.
 /// Function-like names (COALESCE, SUM, COUNT, etc.) are NOT in this list.
 static KEYWORDS: &[&[u8]] = &[
-    b"WHERE",
-    b"AND",
-    b"OR",
-    b"NOT",
-    b"IN",
-    b"HAVING",
-    b"ON",
-    b"BETWEEN",
-    b"CASE",
-    b"WHEN",
-    b"THEN",
-    b"ELSE",
-    b"EXISTS",
+    b"WHERE", b"AND", b"OR", b"NOT", b"IN", b"HAVING", b"ON", b"BETWEEN", b"CASE", b"WHEN",
+    b"THEN", b"ELSE", b"EXISTS",
 ];
 
 impl Rule for SpaceAfterKeyword {
@@ -85,12 +74,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
 
 /// If the bytes at `pos` match one of the reserved keywords (case-insensitive),
 /// with a word boundary before and after, return the keyword slice.
-fn match_keyword_at<'a>(
-    bytes: &[u8],
-    len: usize,
-    skip: &[bool],
-    pos: usize,
-) -> Option<&'a [u8]> {
+fn match_keyword_at<'a>(bytes: &[u8], len: usize, skip: &[bool], pos: usize) -> Option<&'a [u8]> {
     // Word boundary before: pos must not be preceded by an alphanumeric/underscore.
     let before_ok = pos == 0 || !is_word_byte(bytes[pos - 1]);
     if !before_ok {

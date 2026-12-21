@@ -7,7 +7,10 @@ fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
 
 #[test]
 fn rule_name_is_correct() {
-    assert_eq!(StringLiteralNewline.name(), "Ambiguous/StringLiteralNewline");
+    assert_eq!(
+        StringLiteralNewline.name(),
+        "Ambiguous/StringLiteralNewline"
+    );
 }
 
 #[test]
@@ -98,5 +101,9 @@ fn violation_at_correct_line() {
     let sql = "SELECT 1,\n'hello\nworld' FROM t";
     let d = check(sql);
     assert_eq!(d.len(), 1);
-    assert_eq!(d[0].line, 2, "expected violation on line 2, got line {}", d[0].line);
+    assert_eq!(
+        d[0].line, 2,
+        "expected violation on line 2, got line {}",
+        d[0].line
+    );
 }

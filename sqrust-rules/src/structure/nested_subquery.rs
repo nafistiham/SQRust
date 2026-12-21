@@ -61,7 +61,12 @@ impl Rule for NestedSubquery {
             if b == b'(' {
                 // Scan forward past optional whitespace to find SELECT.
                 let mut j = i + 1;
-                while j < len && (bytes[j] == b' ' || bytes[j] == b'\t' || bytes[j] == b'\n' || bytes[j] == b'\r') {
+                while j < len
+                    && (bytes[j] == b' '
+                        || bytes[j] == b'\t'
+                        || bytes[j] == b'\n'
+                        || bytes[j] == b'\r')
+                {
                     j += 1;
                 }
 

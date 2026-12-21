@@ -68,7 +68,9 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
 
         // Skip any whitespace (including newlines) after FROM
         let mut j = from_end;
-        while j < len && (bytes[j] == b' ' || bytes[j] == b'\t' || bytes[j] == b'\n' || bytes[j] == b'\r') {
+        while j < len
+            && (bytes[j] == b' ' || bytes[j] == b'\t' || bytes[j] == b'\n' || bytes[j] == b'\r')
+        {
             j += 1;
         }
 

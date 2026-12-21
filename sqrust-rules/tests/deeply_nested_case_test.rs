@@ -17,7 +17,10 @@ fn check_with(sql: &str, max_depth: usize) -> Vec<sqrust_core::Diagnostic> {
 
 #[test]
 fn rule_name_is_correct() {
-    assert_eq!(DeeplyNestedCase::default().name(), "Structure/DeeplyNestedCase");
+    assert_eq!(
+        DeeplyNestedCase::default().name(),
+        "Structure/DeeplyNestedCase"
+    );
 }
 
 // ── no CASE — no violation ────────────────────────────────────────────────────

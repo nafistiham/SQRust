@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::layout::indentation_consistency::IndentationConsistency;
 use sqrust_core::Rule;
+use sqrust_rules::layout::indentation_consistency::IndentationConsistency;
 
 fn ctx(src: &str) -> FileContext {
     FileContext::from_source(src, "test.sql")
@@ -10,7 +10,10 @@ fn ctx(src: &str) -> FileContext {
 
 #[test]
 fn rule_name_is_correct() {
-    assert_eq!(IndentationConsistency.name(), "Layout/IndentationConsistency");
+    assert_eq!(
+        IndentationConsistency.name(),
+        "Layout/IndentationConsistency"
+    );
 }
 
 // ── Empty / no indentation ────────────────────────────────────────────────────

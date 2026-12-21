@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::layout::whitespace_before_semicolon::WhitespaceBeforeSemicolon;
 use sqrust_core::Rule;
+use sqrust_rules::layout::whitespace_before_semicolon::WhitespaceBeforeSemicolon;
 
 fn ctx(src: &str) -> FileContext {
     FileContext::from_source(src, "test.sql")
@@ -14,7 +14,10 @@ fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
 
 #[test]
 fn rule_name_is_correct() {
-    assert_eq!(WhitespaceBeforeSemicolon.name(), "Layout/WhitespaceBeforeSemicolon");
+    assert_eq!(
+        WhitespaceBeforeSemicolon.name(),
+        "Layout/WhitespaceBeforeSemicolon"
+    );
 }
 
 // ── No violations ─────────────────────────────────────────────────────────────
@@ -98,21 +101,27 @@ fn violation_col_is_nonzero() {
 #[test]
 fn fix_removes_space_before_semicolon() {
     let c = ctx("SELECT 1 ;");
-    let fixed = WhitespaceBeforeSemicolon.fix(&c).expect("fix should be available");
+    let fixed = WhitespaceBeforeSemicolon
+        .fix(&c)
+        .expect("fix should be available");
     assert_eq!(fixed, "SELECT 1;");
 }
 
 #[test]
 fn fix_removes_tab_before_semicolon() {
     let c = ctx("SELECT 1\t;");
-    let fixed = WhitespaceBeforeSemicolon.fix(&c).expect("fix should be available");
+    let fixed = WhitespaceBeforeSemicolon
+        .fix(&c)
+        .expect("fix should be available");
     assert_eq!(fixed, "SELECT 1;");
 }
 
 #[test]
 fn fix_multiple_statements() {
     let c = ctx("SELECT 1 ;\nSELECT 2   ;");
-    let fixed = WhitespaceBeforeSemicolon.fix(&c).expect("fix should be available");
+    let fixed = WhitespaceBeforeSemicolon
+        .fix(&c)
+        .expect("fix should be available");
     assert_eq!(fixed, "SELECT 1;\nSELECT 2;");
 }
 

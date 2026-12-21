@@ -45,7 +45,9 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
             if has_rows_or_range {
                 // Now scan forward from between_end for:
                 // UNBOUNDED <ws> PRECEDING <ws> AND <ws> UNBOUNDED <ws> FOLLOWING
-                if let Some(_end) = match_unbounded_preceding_and_following(bytes, len, skip, between_end) {
+                if let Some(_end) =
+                    match_unbounded_preceding_and_following(bytes, len, skip, between_end)
+                {
                     let (line, col) = line_col(source, i);
                     diags.push(Diagnostic {
                         rule: rule_name,
@@ -68,7 +70,13 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
 /// Try to match `keyword` (case-insensitive) at `start` with word boundaries.
 /// Returns `Some(end_offset)` on success (end_offset = start + keyword.len()),
 /// `None` otherwise.
-fn match_keyword(bytes: &[u8], len: usize, skip: &[bool], start: usize, keyword: &[u8]) -> Option<usize> {
+fn match_keyword(
+    bytes: &[u8],
+    len: usize,
+    skip: &[bool],
+    start: usize,
+    keyword: &[u8],
+) -> Option<usize> {
     let kw_len = keyword.len();
     if start + kw_len > len {
         return None;

@@ -1,5 +1,5 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Expr, Query, Select, SelectItem, SetExpr, Statement, TableFactor};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 
 pub struct SubqueryInSelect;
 
@@ -27,12 +27,7 @@ impl Rule for SubqueryInSelect {
 
 // ── AST walking ───────────────────────────────────────────────────────────────
 
-fn check_query(
-    query: &Query,
-    rule: &'static str,
-    source: &str,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_query(query: &Query, rule: &'static str, source: &str, diags: &mut Vec<Diagnostic>) {
     // Visit CTEs first.
     if let Some(with) = &query.with {
         for cte in &with.cte_tables {
@@ -42,12 +37,7 @@ fn check_query(
     check_set_expr(&query.body, rule, source, diags);
 }
 
-fn check_set_expr(
-    expr: &SetExpr,
-    rule: &'static str,
-    source: &str,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_set_expr(expr: &SetExpr, rule: &'static str, source: &str, diags: &mut Vec<Diagnostic>) {
     match expr {
         SetExpr::Select(sel) => {
             check_select(sel, rule, source, diags);
@@ -63,12 +53,7 @@ fn check_set_expr(
     }
 }
 
-fn check_select(
-    sel: &Select,
-    rule: &'static str,
-    source: &str,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_select(sel: &Select, rule: &'static str, source: &str, diags: &mut Vec<Diagnostic>) {
     // Check each item in the projection list for a scalar subquery.
     for item in &sel.projection {
         let expr = match item {
@@ -153,10 +138,7 @@ fn find_subquery_pos(source: &str, _query: &Query) -> (usize, usize) {
             // Scan forward past optional whitespace.
             let mut j = i + 1;
             while j < len
-                && (bytes[j] == b' '
-                    || bytes[j] == b'\t'
-                    || bytes[j] == b'\n'
-                    || bytes[j] == b'\r')
+                && (bytes[j] == b' ' || bytes[j] == b'\t' || bytes[j] == b'\n' || bytes[j] == b'\r')
             {
                 j += 1;
             }

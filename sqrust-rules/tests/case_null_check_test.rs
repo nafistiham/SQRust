@@ -46,17 +46,13 @@ fn case_when_col_eq_zero_no_violation() {
 
 #[test]
 fn two_null_comparisons_in_case_two_violations() {
-    let diags = check(
-        "SELECT CASE WHEN a = NULL THEN 1 WHEN b = NULL THEN 2 ELSE 0 END FROM t",
-    );
+    let diags = check("SELECT CASE WHEN a = NULL THEN 1 WHEN b = NULL THEN 2 ELSE 0 END FROM t");
     assert_eq!(diags.len(), 2);
 }
 
 #[test]
 fn one_null_one_is_null_one_violation() {
-    let diags = check(
-        "SELECT CASE WHEN a = NULL THEN 1 WHEN b IS NULL THEN 2 ELSE 0 END FROM t",
-    );
+    let diags = check("SELECT CASE WHEN a = NULL THEN 1 WHEN b IS NULL THEN 2 ELSE 0 END FROM t");
     assert_eq!(diags.len(), 1);
 }
 
@@ -70,9 +66,7 @@ fn nested_case_null_check_one_violation() {
 
 #[test]
 fn case_in_where_clause_one_violation() {
-    let diags = check(
-        "SELECT a FROM t WHERE CASE WHEN col = NULL THEN 1 ELSE 0 END = 1",
-    );
+    let diags = check("SELECT a FROM t WHERE CASE WHEN col = NULL THEN 1 ELSE 0 END = 1");
     assert_eq!(diags.len(), 1);
 }
 

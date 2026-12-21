@@ -1,5 +1,5 @@
-use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{BinaryOperator, Expr, Query, Select, SetExpr, Statement, TableFactor};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct HavingConditionsCount {
     /// Maximum number of conditions allowed in a HAVING clause.
@@ -38,12 +38,7 @@ impl Rule for HavingConditionsCount {
 
 // ── AST walking ───────────────────────────────────────────────────────────────
 
-fn check_query(
-    query: &Query,
-    max: usize,
-    ctx: &FileContext,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_query(query: &Query, max: usize, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     // Visit CTEs.
     if let Some(with) = &query.with {
         for cte in &with.cte_tables {
@@ -54,12 +49,7 @@ fn check_query(
     check_set_expr(&query.body, max, ctx, diags);
 }
 
-fn check_set_expr(
-    expr: &SetExpr,
-    max: usize,
-    ctx: &FileContext,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_set_expr(expr: &SetExpr, max: usize, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     match expr {
         SetExpr::Select(sel) => {
             check_select(sel, max, ctx, diags);
@@ -75,12 +65,7 @@ fn check_set_expr(
     }
 }
 
-fn check_select(
-    sel: &Select,
-    max: usize,
-    ctx: &FileContext,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_select(sel: &Select, max: usize, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     if let Some(having) = &sel.having {
         // AND/OR operator count; number of distinct conditions = ops + 1
         let ops = count_and_or_ops(having);
@@ -130,9 +115,7 @@ fn count_and_or_ops(expr: &Expr) -> usize {
             op: BinaryOperator::And | BinaryOperator::Or,
             right,
         } => 1 + count_and_or_ops(left) + count_and_or_ops(right),
-        Expr::BinaryOp { left, right, .. } => {
-            count_and_or_ops(left) + count_and_or_ops(right)
-        }
+        Expr::BinaryOp { left, right, .. } => count_and_or_ops(left) + count_and_or_ops(right),
         Expr::UnaryOp { expr: inner, .. } => count_and_or_ops(inner),
         Expr::Nested(inner) => count_and_or_ops(inner),
         _ => 0,

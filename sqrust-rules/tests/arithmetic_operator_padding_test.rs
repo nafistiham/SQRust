@@ -7,7 +7,10 @@ fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
 
 #[test]
 fn rule_name_is_correct() {
-    assert_eq!(ArithmeticOperatorPadding.name(), "Layout/ArithmeticOperatorPadding");
+    assert_eq!(
+        ArithmeticOperatorPadding.name(),
+        "Layout/ArithmeticOperatorPadding"
+    );
 }
 
 #[test]
@@ -153,14 +156,20 @@ fn dash_in_a_bigquery_project_no_violation() {
     let sql = "SELECT a\nFROM my-project.ds.t\nJOIN other-big-project.ds.u ON a = b\n";
     assert_eq!(count(sql, "bigquery"), 0);
     assert_eq!(count("SELECT a-b FROM my-project.ds.f(c-d)", "bigquery"), 2);
-    assert_eq!(count("SELECT a FROM t WHERE a IS DISTINCT FROM b-c", "bigquery"), 1);
+    assert_eq!(
+        count("SELECT a FROM t WHERE a IS DISTINCT FROM b-c", "bigquery"),
+        1
+    );
 }
 
 #[test]
 fn slash_in_a_snowflake_stage_no_violation() {
     let sql = "COPY INTO t FROM @db.stage/2024-01/x\nFILE_FORMAT = (TYPE = CSV);\n";
     assert_eq!(count(sql, "snowflake"), 0);
-    assert_eq!(count("SELECT $1/2 FROM @stage/path/ WHERE a/b > 1", "snowflake"), 2);
+    assert_eq!(
+        count("SELECT $1/2 FROM @stage/path/ WHERE a/b > 1", "snowflake"),
+        2
+    );
     // In MySQL `@` starts a variable.
     assert_eq!(count("SELECT @a/2", "mysql"), 1);
 }

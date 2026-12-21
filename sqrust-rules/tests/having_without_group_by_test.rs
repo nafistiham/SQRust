@@ -9,7 +9,10 @@ fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
 
 #[test]
 fn rule_name_is_correct() {
-    assert_eq!(HavingWithoutGroupBy.name(), "Ambiguous/HavingWithoutGroupBy");
+    assert_eq!(
+        HavingWithoutGroupBy.name(),
+        "Ambiguous/HavingWithoutGroupBy"
+    );
 }
 
 #[test]
@@ -40,7 +43,8 @@ fn group_by_without_having_no_violation() {
 #[test]
 fn multiple_statements_only_offender_flagged() {
     // First stmt is fine, second has HAVING without GROUP BY
-    let sql = "SELECT col FROM t GROUP BY col HAVING COUNT(*) > 1; SELECT COUNT(*) FROM u HAVING a > 5";
+    let sql =
+        "SELECT col FROM t GROUP BY col HAVING COUNT(*) > 1; SELECT COUNT(*) FROM u HAVING a > 5";
     let diags = check(sql);
     assert_eq!(diags.len(), 1);
 }
@@ -77,7 +81,10 @@ fn group_by_multiple_columns_with_having_no_violation() {
 #[test]
 fn correct_message_text() {
     let diags = check("SELECT COUNT(*) FROM t HAVING a > 5");
-    assert_eq!(diags[0].message, "HAVING without GROUP BY; did you mean WHERE?");
+    assert_eq!(
+        diags[0].message,
+        "HAVING without GROUP BY; did you mean WHERE?"
+    );
 }
 
 #[test]

@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::layout::consistent_comment_style::ConsistentCommentStyle;
 use sqrust_core::Rule;
+use sqrust_rules::layout::consistent_comment_style::ConsistentCommentStyle;
 
 fn ctx(src: &str) -> FileContext {
     FileContext::from_source(src, "test.sql")
@@ -14,7 +14,10 @@ fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
 
 #[test]
 fn rule_name_is_correct() {
-    assert_eq!(ConsistentCommentStyle.name(), "Layout/ConsistentCommentStyle");
+    assert_eq!(
+        ConsistentCommentStyle.name(),
+        "Layout/ConsistentCommentStyle"
+    );
 }
 
 // ── No violations ─────────────────────────────────────────────────────────────

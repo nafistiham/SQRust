@@ -1,8 +1,8 @@
-use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{
     BinaryOperator, Expr, JoinConstraint, JoinOperator, Query, Select, SetExpr, Statement,
     TableFactor,
 };
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct MaxJoinOnConditions {
     /// Maximum number of conditions allowed in a single JOIN ON clause.
@@ -41,12 +41,7 @@ impl Rule for MaxJoinOnConditions {
 
 // ── AST walking ───────────────────────────────────────────────────────────────
 
-fn check_query(
-    query: &Query,
-    max: usize,
-    ctx: &FileContext,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_query(query: &Query, max: usize, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     // Visit CTEs.
     if let Some(with) = &query.with {
         for cte in &with.cte_tables {
@@ -57,12 +52,7 @@ fn check_query(
     check_set_expr(&query.body, max, ctx, diags);
 }
 
-fn check_set_expr(
-    expr: &SetExpr,
-    max: usize,
-    ctx: &FileContext,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_set_expr(expr: &SetExpr, max: usize, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     match expr {
         SetExpr::Select(sel) => {
             check_select(sel, max, ctx, diags);
@@ -78,12 +68,7 @@ fn check_set_expr(
     }
 }
 
-fn check_select(
-    sel: &Select,
-    max: usize,
-    ctx: &FileContext,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_select(sel: &Select, max: usize, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     // Track which ON keyword occurrence we are on (0-indexed) so each JOIN ON
     // gets its own position reported.
     let mut on_occurrence: usize = 0;
@@ -109,7 +94,8 @@ fn check_select(
                 let ops = count_and_or_ops(on_expr);
                 let total = ops + 1;
                 if total > max {
-                    let (line, col) = find_keyword_pos(ctx.sql(), ctx.skip_map(), "ON", on_occurrence);
+                    let (line, col) =
+                        find_keyword_pos(ctx.sql(), ctx.skip_map(), "ON", on_occurrence);
                     diags.push(Diagnostic {
                         rule: "Structure/MaxJoinOnConditions",
                         message: format!(
@@ -147,9 +133,7 @@ fn count_and_or_ops(expr: &Expr) -> usize {
             op: BinaryOperator::And | BinaryOperator::Or,
             right,
         } => 1 + count_and_or_ops(left) + count_and_or_ops(right),
-        Expr::BinaryOp { left, right, .. } => {
-            count_and_or_ops(left) + count_and_or_ops(right)
-        }
+        Expr::BinaryOp { left, right, .. } => count_and_or_ops(left) + count_and_or_ops(right),
         Expr::UnaryOp { expr: inner, .. } => count_and_or_ops(inner),
         Expr::Nested(inner) => count_and_or_ops(inner),
         _ => 0,

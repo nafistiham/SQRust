@@ -143,7 +143,9 @@ pub fn rules() -> Vec<Box<dyn Rule>> {
         Box::new(convention::no_null_default::NoNullDefault),
         Box::new(convention::unnecessary_case_when::UnnecessaryCaseWhen),
         Box::new(lint::grant_all_privileges::GrantAllPrivileges),
-        Box::new(lint::alter_table_add_not_null_without_default::AlterTableAddNotNullWithoutDefault),
+        Box::new(
+            lint::alter_table_add_not_null_without_default::AlterTableAddNotNullWithoutDefault,
+        ),
         Box::new(structure::aggregate_in_where::AggregateInWhere),
         Box::new(structure::zero_limit_clause::ZeroLimitClause),
         Box::new(ambiguous::subquery_in_order_by::SubqueryInOrderBy),
@@ -349,7 +351,8 @@ mod tests {
     /// runs. This compares the list with the files on disk.
     #[test]
     fn every_rule_file_is_registered() {
-        let source = include_str!("registry.rs");
+        // Without spaces, since rustfmt wraps long entries.
+        let source: String = include_str!("registry.rs").split_whitespace().collect();
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
         let mut missing = Vec::new();
         for category in std::fs::read_dir(root).unwrap() {

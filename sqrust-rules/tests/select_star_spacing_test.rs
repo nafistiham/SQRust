@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::layout::select_star_spacing::SelectStarSpacing;
 use sqrust_core::Rule;
+use sqrust_rules::layout::select_star_spacing::SelectStarSpacing;
 
 fn ctx(src: &str) -> FileContext {
     FileContext::from_source(src, "test.sql")

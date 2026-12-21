@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::layout::no_space_around_dot::NoSpaceAroundDot;
 use sqrust_core::Rule;
+use sqrust_rules::layout::no_space_around_dot::NoSpaceAroundDot;
 
 fn ctx(src: &str) -> FileContext {
     FileContext::from_source(src, "test.sql")
@@ -84,9 +84,7 @@ fn three_spaced_dots_produce_three_violations() {
 #[test]
 fn mixed_clean_and_violated_produces_correct_count() {
     // t.col is fine, s . col2 is 1 violation
-    let diags = NoSpaceAroundDot.check(
-        &ctx("SELECT t.col, s . col2 FROM t JOIN s ON t.id = s.id"),
-    );
+    let diags = NoSpaceAroundDot.check(&ctx("SELECT t.col, s . col2 FROM t JOIN s ON t.id = s.id"));
     assert_eq!(diags.len(), 1);
 }
 

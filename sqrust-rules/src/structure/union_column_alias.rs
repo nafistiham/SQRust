@@ -1,8 +1,8 @@
 use super::{offset_of, start_of};
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, Token, TokenKind};
 use sqlparser::ast::{
     Ident, Query, Select, SelectItem, SetExpr, SetOperator, SetQuantifier, Statement,
 };
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, Token, TokenKind};
 
 pub struct UnionColumnAlias;
 
@@ -96,7 +96,9 @@ fn collect_aliases_from_non_first_branch(
             check_set_expr(expr, ctx, diags);
         }
         // Nested set operations in non-first branch — recurse.
-        SetExpr::SetOperation { op, left, right, .. } => {
+        SetExpr::SetOperation {
+            op, left, right, ..
+        } => {
             if *op == SetOperator::Union {
                 collect_aliases_from_non_first_branch(right, ctx, diags);
                 collect_aliases_from_non_first_branch(left, ctx, diags);
@@ -134,7 +136,11 @@ fn string_alias_position(ctx: &FileContext, sel: &Select, alias: &Ident) -> Opti
             && token.text(source).trim_matches(['\'', '"']) == alias.value
     };
     // In `SELECT 'x' AS 'x'` the first one is a value. AS may be left out.
-    let after_as = tokens.windows(2).find(|pair| pair[0].is_word(source, "AS") && is_alias(&pair[1]));
-    let token = after_as.map(|pair| &pair[1]).or_else(|| tokens.iter().find(|t| is_alias(t)))?;
+    let after_as = tokens
+        .windows(2)
+        .find(|pair| pair[0].is_word(source, "AS") && is_alias(&pair[1]));
+    let token = after_as
+        .map(|pair| &pair[1])
+        .or_else(|| tokens.iter().find(|t| is_alias(t)))?;
     Some(line_col(source, token.start))
 }

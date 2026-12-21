@@ -1,5 +1,5 @@
-use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Expr, Query, Select, SetExpr, Statement, TableFactor};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule};
 
 pub struct SubqueryInHaving;
 

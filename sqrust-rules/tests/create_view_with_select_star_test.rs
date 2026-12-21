@@ -147,7 +147,11 @@ fn two_views_with_select_star_two_violations() {
 }
 
 fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
-    CreateViewWithSelectStar.check(&FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect)))
+    CreateViewWithSelectStar.check(&FileContext::from_source_with_dialect(
+        sql,
+        "test.sql",
+        Some(dialect),
+    ))
 }
 
 /// The line and column of each violation.
@@ -186,7 +190,11 @@ fn a_star_that_is_a_column_of_the_view() {
 
 #[test]
 fn other_kinds_of_view_are_checked_as_well() {
-    for kind in ["MATERIALIZED VIEW", "TEMPORARY VIEW", "OR REPLACE SECURE VIEW"] {
+    for kind in [
+        "MATERIALIZED VIEW",
+        "TEMPORARY VIEW",
+        "OR REPLACE SECURE VIEW",
+    ] {
         let sql = format!("CREATE {kind} v AS SELECT * FROM t");
         assert_eq!(check(&sql).len(), 1, "{sql}");
     }

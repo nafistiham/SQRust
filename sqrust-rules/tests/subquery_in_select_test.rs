@@ -22,17 +22,13 @@ fn rule_name_is_correct() {
 
 #[test]
 fn scalar_subquery_unnamed_in_select_list_is_violation() {
-    let diags = check(
-        "SELECT id, (SELECT name FROM c WHERE c.id = t.cat_id) FROM t",
-    );
+    let diags = check("SELECT id, (SELECT name FROM c WHERE c.id = t.cat_id) FROM t");
     assert_eq!(diags.len(), 1);
 }
 
 #[test]
 fn scalar_subquery_with_alias_in_select_list_is_violation() {
-    let diags = check(
-        "SELECT id, (SELECT name FROM c WHERE c.id = t.cat_id) AS cat FROM t",
-    );
+    let diags = check("SELECT id, (SELECT name FROM c WHERE c.id = t.cat_id) AS cat FROM t");
     assert_eq!(diags.len(), 1);
 }
 
@@ -46,25 +42,19 @@ fn plain_select_no_violation() {
 
 #[test]
 fn subquery_in_where_not_in_select_list_no_violation() {
-    let diags = check(
-        "SELECT id FROM t WHERE id IN (SELECT id FROM t2)",
-    );
+    let diags = check("SELECT id FROM t WHERE id IN (SELECT id FROM t2)");
     assert!(diags.is_empty());
 }
 
 #[test]
 fn subquery_in_from_no_violation() {
-    let diags = check(
-        "SELECT * FROM (SELECT * FROM t) sub",
-    );
+    let diags = check("SELECT * FROM (SELECT * FROM t) sub");
     assert!(diags.is_empty());
 }
 
 #[test]
 fn subquery_in_join_no_violation() {
-    let diags = check(
-        "SELECT id FROM t JOIN (SELECT * FROM c) sub ON t.id = sub.id",
-    );
+    let diags = check("SELECT id FROM t JOIN (SELECT * FROM c) sub ON t.id = sub.id");
     assert!(diags.is_empty());
 }
 
@@ -82,9 +72,7 @@ fn multiple_scalar_subqueries_in_select_list_multiple_violations() {
 
 #[test]
 fn violation_message_mentions_n_plus_one() {
-    let diags = check(
-        "SELECT id, (SELECT name FROM c WHERE c.id = t.cat_id) AS cat FROM t",
-    );
+    let diags = check("SELECT id, (SELECT name FROM c WHERE c.id = t.cat_id) AS cat FROM t");
     assert_eq!(diags.len(), 1);
     assert_eq!(
         diags[0].message,
@@ -119,9 +107,8 @@ fn cte_with_scalar_subquery_in_select_list_is_violation() {
 fn nested_subquery_in_select_both_detected() {
     // Outer SELECT has a scalar subquery item; that scalar subquery's own
     // SELECT list also has a scalar subquery item.
-    let diags = check(
-        "SELECT id, (SELECT (SELECT COUNT(*) FROM z) FROM c WHERE c.id = t.id) FROM t",
-    );
+    let diags =
+        check("SELECT id, (SELECT (SELECT COUNT(*) FROM z) FROM c WHERE c.id = t.id) FROM t");
     assert_eq!(diags.len(), 2);
 }
 
@@ -137,9 +124,7 @@ fn count_aggregate_as_scalar_subquery_is_violation() {
 
 #[test]
 fn diagnostic_rule_field_is_correct() {
-    let diags = check(
-        "SELECT id, (SELECT name FROM c WHERE c.id = t.cat_id) AS cat FROM t",
-    );
+    let diags = check("SELECT id, (SELECT name FROM c WHERE c.id = t.cat_id) AS cat FROM t");
     assert_eq!(diags.len(), 1);
     assert_eq!(diags[0].rule, "Structure/SubqueryInSelect");
 }

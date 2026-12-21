@@ -1,5 +1,5 @@
-use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Query, SetExpr, Statement};
+use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 
 pub struct SelectIntoTable;
 

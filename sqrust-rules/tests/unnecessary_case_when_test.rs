@@ -24,41 +24,31 @@ fn parse_error_returns_no_violations() {
 
 #[test]
 fn complex_case_no_violation() {
-    let diags = check(
-        "SELECT CASE WHEN a = 1 THEN 'x' WHEN a = 2 THEN 'y' ELSE 'z' END FROM t",
-    );
+    let diags = check("SELECT CASE WHEN a = 1 THEN 'x' WHEN a = 2 THEN 'y' ELSE 'z' END FROM t");
     assert_eq!(diags.len(), 0);
 }
 
 #[test]
 fn case_true_false_one_violation() {
-    let diags = check(
-        "SELECT CASE WHEN active = 1 THEN TRUE ELSE FALSE END FROM t",
-    );
+    let diags = check("SELECT CASE WHEN active = 1 THEN TRUE ELSE FALSE END FROM t");
     assert_eq!(diags.len(), 1);
 }
 
 #[test]
 fn case_false_true_one_violation() {
-    let diags = check(
-        "SELECT CASE WHEN active = 1 THEN FALSE ELSE TRUE END FROM t",
-    );
+    let diags = check("SELECT CASE WHEN active = 1 THEN FALSE ELSE TRUE END FROM t");
     assert_eq!(diags.len(), 1);
 }
 
 #[test]
 fn case_one_zero_one_violation() {
-    let diags = check(
-        "SELECT CASE WHEN active = 1 THEN 1 ELSE 0 END FROM t",
-    );
+    let diags = check("SELECT CASE WHEN active = 1 THEN 1 ELSE 0 END FROM t");
     assert_eq!(diags.len(), 1);
 }
 
 #[test]
 fn case_zero_one_one_violation() {
-    let diags = check(
-        "SELECT CASE WHEN active = 1 THEN 0 ELSE 1 END FROM t",
-    );
+    let diags = check("SELECT CASE WHEN active = 1 THEN 0 ELSE 1 END FROM t");
     assert_eq!(diags.len(), 1);
 }
 
@@ -70,25 +60,20 @@ fn case_without_else_no_violation() {
 
 #[test]
 fn case_multi_when_no_violation() {
-    let diags = check(
-        "SELECT CASE WHEN a = 1 THEN TRUE WHEN a = 2 THEN FALSE ELSE TRUE END FROM t",
-    );
+    let diags =
+        check("SELECT CASE WHEN a = 1 THEN TRUE WHEN a = 2 THEN FALSE ELSE TRUE END FROM t");
     assert_eq!(diags.len(), 0);
 }
 
 #[test]
 fn case_returning_string_no_violation() {
-    let diags = check(
-        "SELECT CASE WHEN a = 1 THEN 'yes' ELSE 'no' END FROM t",
-    );
+    let diags = check("SELECT CASE WHEN a = 1 THEN 'yes' ELSE 'no' END FROM t");
     assert_eq!(diags.len(), 0);
 }
 
 #[test]
 fn message_mentions_simplified() {
-    let diags = check(
-        "SELECT CASE WHEN active = 1 THEN TRUE ELSE FALSE END FROM t",
-    );
+    let diags = check("SELECT CASE WHEN active = 1 THEN TRUE ELSE FALSE END FROM t");
     assert_eq!(diags.len(), 1);
     let msg = &diags[0].message;
     assert!(
@@ -99,18 +84,14 @@ fn message_mentions_simplified() {
 
 #[test]
 fn line_nonzero() {
-    let diags = check(
-        "SELECT CASE WHEN active = 1 THEN TRUE ELSE FALSE END FROM t",
-    );
+    let diags = check("SELECT CASE WHEN active = 1 THEN TRUE ELSE FALSE END FROM t");
     assert_eq!(diags.len(), 1);
     assert!(diags[0].line >= 1);
 }
 
 #[test]
 fn col_nonzero() {
-    let diags = check(
-        "SELECT CASE WHEN active = 1 THEN TRUE ELSE FALSE END FROM t",
-    );
+    let diags = check("SELECT CASE WHEN active = 1 THEN TRUE ELSE FALSE END FROM t");
     assert_eq!(diags.len(), 1);
     assert!(diags[0].col >= 1);
 }

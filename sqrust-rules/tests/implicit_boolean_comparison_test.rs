@@ -101,7 +101,10 @@ fn message_mentions_redundant_or_dialect() {
     assert_eq!(d.len(), 1);
     let msg = d[0].message.to_lowercase();
     assert!(
-        msg.contains("redundant") || msg.contains("dialect") || msg.contains("true") || msg.contains("false"),
+        msg.contains("redundant")
+            || msg.contains("dialect")
+            || msg.contains("true")
+            || msg.contains("false"),
         "expected message to mention redundant/dialect/true/false, got: {}",
         d[0].message
     );

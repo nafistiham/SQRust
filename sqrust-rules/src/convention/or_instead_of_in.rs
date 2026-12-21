@@ -1,5 +1,5 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Expr, Query, Select, SetExpr, Statement, With};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 use std::collections::HashMap;
 
 pub struct OrInsteadOfIn;
@@ -22,7 +22,9 @@ impl Rule for OrInsteadOfIn {
 }
 
 fn check_stmt(stmt: &Statement, src: &str, rule: &'static str, diags: &mut Vec<Diagnostic>) {
-    if let Statement::Query(q) = stmt { check_query(q, src, rule, diags) }
+    if let Statement::Query(q) = stmt {
+        check_query(q, src, rule, diags)
+    }
 }
 
 fn check_query(q: &Query, src: &str, rule: &'static str, diags: &mut Vec<Diagnostic>) {
@@ -80,7 +82,13 @@ fn check_select(sel: &Select, src: &str, rule: &'static str, diags: &mut Vec<Dia
     }
 }
 
-fn check_expr_for_or_chains(expr: &Expr, src: &str, rule: &'static str, diags: &mut Vec<Diagnostic>, start_offset: usize) {
+fn check_expr_for_or_chains(
+    expr: &Expr,
+    src: &str,
+    rule: &'static str,
+    diags: &mut Vec<Diagnostic>,
+    start_offset: usize,
+) {
     // Collect the full OR chain at this level
     let mut equalities: Vec<(String, usize)> = Vec::new(); // (col_name, source_offset)
     collect_or_equalities(expr, &mut equalities, src, start_offset);
@@ -99,7 +107,8 @@ fn check_expr_for_or_chains(expr: &Expr, src: &str, rule: &'static str, diags: &
                     rule,
                     message: format!(
                         "Column '{}' appears in {} OR equality conditions; use IN() instead",
-                        col, offsets.len()
+                        col,
+                        offsets.len()
                     ),
                     line,
                     col: col_pos,
@@ -119,7 +128,9 @@ fn check_expr_for_or_chains(expr: &Expr, src: &str, rule: &'static str, diags: &
             }
         }
         Expr::Nested(inner) => check_expr_for_or_chains(inner, src, rule, diags, start_offset),
-        Expr::UnaryOp { expr: inner, .. } => check_expr_for_or_chains(inner, src, rule, diags, start_offset),
+        Expr::UnaryOp { expr: inner, .. } => {
+            check_expr_for_or_chains(inner, src, rule, diags, start_offset)
+        }
         _ => {}
     }
 }
@@ -127,17 +138,29 @@ fn check_expr_for_or_chains(expr: &Expr, src: &str, rule: &'static str, diags: &
 /// Recursively collects (column_name, offset) for each `col = literal` in an OR chain.
 /// Only collects from BinaryOp(Or) chains; stops at non-Or operators.
 /// `start_offset` is the minimum byte offset to search from (e.g. the WHERE/HAVING clause start).
-fn collect_or_equalities(expr: &Expr, out: &mut Vec<(String, usize)>, src: &str, start_offset: usize) {
+fn collect_or_equalities(
+    expr: &Expr,
+    out: &mut Vec<(String, usize)>,
+    src: &str,
+    start_offset: usize,
+) {
     use sqlparser::ast::BinaryOperator;
     match expr {
-        Expr::BinaryOp { left, op: BinaryOperator::Or, right } => {
+        Expr::BinaryOp {
+            left,
+            op: BinaryOperator::Or,
+            right,
+        } => {
             collect_or_equalities(left, out, src, start_offset);
             collect_or_equalities(right, out, src, start_offset);
         }
-        Expr::BinaryOp { left, op: BinaryOperator::Eq, right } => {
+        Expr::BinaryOp {
+            left,
+            op: BinaryOperator::Eq,
+            right,
+        } => {
             // Check for col = literal pattern
-            let col_name = expr_to_col_name(left)
-                .or_else(|| expr_to_col_name(right));
+            let col_name = expr_to_col_name(left).or_else(|| expr_to_col_name(right));
             if let Some(name) = col_name {
                 // Find position of the column name in source, starting from the clause offset
                 if let Some(off) = find_word_in_source(src, &name, start_offset) {
@@ -155,7 +178,13 @@ fn expr_to_col_name(expr: &Expr) -> Option<String> {
         Expr::Identifier(i) => Some(i.value.to_ascii_lowercase()),
         Expr::CompoundIdentifier(parts) => {
             // Use the full dotted path for qualified refs
-            Some(parts.iter().map(|p| p.value.to_ascii_lowercase()).collect::<Vec<_>>().join("."))
+            Some(
+                parts
+                    .iter()
+                    .map(|p| p.value.to_ascii_lowercase())
+                    .collect::<Vec<_>>()
+                    .join("."),
+            )
         }
         _ => None,
     }

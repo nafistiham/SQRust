@@ -1,5 +1,5 @@
-use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{SqliteOnConflict, Statement};
+use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 
 pub struct InsertOrReplace;
 
@@ -69,12 +69,7 @@ fn find_keyword_position(
 
 /// Advance `search_from` past the next word-boundary occurrence of `keyword`
 /// without emitting a diagnostic.
-fn advance_past_keyword(
-    source: &str,
-    source_upper: &str,
-    keyword: &str,
-    search_from: &mut usize,
-) {
+fn advance_past_keyword(source: &str, source_upper: &str, keyword: &str, search_from: &mut usize) {
     let (_, _, new_from) = find_keyword_inner(source, source_upper, keyword, *search_from);
     *search_from = new_from;
 }
@@ -99,18 +94,16 @@ fn find_keyword_inner(
         let abs = pos + rel;
 
         // Word-boundary check: character before keyword.
-        let before_ok = abs == 0
-            || {
-                let b = bytes[abs - 1];
-                !b.is_ascii_alphanumeric() && b != b'_'
-            };
+        let before_ok = abs == 0 || {
+            let b = bytes[abs - 1];
+            !b.is_ascii_alphanumeric() && b != b'_'
+        };
         // Word-boundary check: character after keyword.
         let after = abs + kw_len;
-        let after_ok = after >= text_len
-            || {
-                let b = bytes[after];
-                !b.is_ascii_alphanumeric() && b != b'_'
-            };
+        let after_ok = after >= text_len || {
+            let b = bytes[after];
+            !b.is_ascii_alphanumeric() && b != b'_'
+        };
 
         if before_ok && after_ok {
             let (line, col) = line_col(source, abs);

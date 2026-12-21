@@ -1,8 +1,8 @@
-use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{
     Expr, Join, JoinConstraint, JoinOperator, Query, Select, SelectItem, SetExpr, Statement,
     TableFactor,
 };
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct ExistsOverIn;
 
@@ -201,9 +201,7 @@ fn check_expr(
 
         // `col IN (1, 2, 3)` — literal list; not flagged, just recurse.
         Expr::InList {
-            expr: inner,
-            list,
-            ..
+            expr: inner, list, ..
         } => {
             check_expr(inner, source, offsets, idx, diags);
             for e in list {
@@ -345,10 +343,7 @@ fn collect_in_subquery_offsets(source: &str, skip: &SkipMap) -> Vec<usize> {
             // Scan forward past whitespace to find `(`.
             let mut j = after_in;
             while j < len
-                && (bytes[j] == b' '
-                    || bytes[j] == b'\t'
-                    || bytes[j] == b'\n'
-                    || bytes[j] == b'\r')
+                && (bytes[j] == b' ' || bytes[j] == b'\t' || bytes[j] == b'\n' || bytes[j] == b'\r')
             {
                 j += 1;
             }

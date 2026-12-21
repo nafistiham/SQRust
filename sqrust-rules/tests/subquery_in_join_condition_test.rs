@@ -11,7 +11,10 @@ fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
 
 #[test]
 fn rule_name_is_correct() {
-    assert_eq!(SubqueryInJoinCondition.name(), "Structure/SubqueryInJoinCondition");
+    assert_eq!(
+        SubqueryInJoinCondition.name(),
+        "Structure/SubqueryInJoinCondition"
+    );
 }
 
 // ── parse error ───────────────────────────────────────────────────────────────
@@ -30,8 +33,7 @@ fn parse_error_returns_no_violations() {
 
 #[test]
 fn subquery_directly_in_on_clause_one_violation() {
-    let sql =
-        "SELECT a.id FROM a JOIN b ON (SELECT MAX(id) FROM c) = a.id";
+    let sql = "SELECT a.id FROM a JOIN b ON (SELECT MAX(id) FROM c) = a.id";
     let diags = check(sql);
     assert_eq!(diags.len(), 1);
     assert_eq!(diags[0].rule, "Structure/SubqueryInJoinCondition");
@@ -113,7 +115,10 @@ fn message_contains_expected_text() {
     assert_eq!(diags.len(), 1);
     let msg = &diags[0].message;
     assert!(
-        msg.contains("index") || msg.contains("CTE") || msg.contains("subquery") || msg.contains("JOIN"),
+        msg.contains("index")
+            || msg.contains("CTE")
+            || msg.contains("subquery")
+            || msg.contains("JOIN"),
         "unexpected message: {msg}"
     );
 }

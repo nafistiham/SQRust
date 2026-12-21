@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::convention::no_minus_operator::NoMinusOperator;
 use sqrust_core::Rule;
+use sqrust_rules::convention::no_minus_operator::NoMinusOperator;
 
 fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
     let ctx = FileContext::from_source(sql, "test.sql");
@@ -138,7 +138,11 @@ fn inline_minus_no_violation() {
 #[test]
 fn silent_where_the_dialect_has_it() {
     let sql = "SELECT a FROM t MINUS SELECT a FROM u";
-    let check = |dialect| NoMinusOperator.check(&FileContext::from_source_with_dialect(sql, "t.sql", dialect));
+    let check = |dialect| {
+        NoMinusOperator.check(&FileContext::from_source_with_dialect(
+            sql, "t.sql", dialect,
+        ))
+    };
     assert_eq!(check(None).len(), 1);
     assert_eq!(check(Some("mysql")).len(), 1);
     {

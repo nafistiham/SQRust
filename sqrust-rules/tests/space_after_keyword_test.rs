@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::layout::space_after_keyword::SpaceAfterKeyword;
 use sqrust_core::Rule;
+use sqrust_rules::layout::space_after_keyword::SpaceAfterKeyword;
 
 fn ctx(src: &str) -> FileContext {
     FileContext::from_source(src, "test.sql")
@@ -65,8 +65,7 @@ fn function_call_no_violation() {
 
 #[test]
 fn having_no_space_violation() {
-    let diags =
-        SpaceAfterKeyword.check(&ctx("SELECT x FROM t GROUP BY x HAVING(COUNT(*) > 1)"));
+    let diags = SpaceAfterKeyword.check(&ctx("SELECT x FROM t GROUP BY x HAVING(COUNT(*) > 1)"));
     assert_eq!(diags.len(), 1);
 }
 
@@ -103,7 +102,6 @@ fn line_col_nonzero() {
 
 #[test]
 fn exists_no_space_violation() {
-    let diags =
-        SpaceAfterKeyword.check(&ctx("SELECT * FROM t WHERE EXISTS(SELECT 1 FROM s)"));
+    let diags = SpaceAfterKeyword.check(&ctx("SELECT * FROM t WHERE EXISTS(SELECT 1 FROM s)"));
     assert_eq!(diags.len(), 1);
 }

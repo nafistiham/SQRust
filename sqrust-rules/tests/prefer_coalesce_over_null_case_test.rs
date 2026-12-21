@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::convention::prefer_coalesce_over_null_case::PreferCoalesceOverNullCase;
 use sqrust_core::Rule;
+use sqrust_rules::convention::prefer_coalesce_over_null_case::PreferCoalesceOverNullCase;
 
 fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
     let ctx = FileContext::from_source(sql, "test.sql");
@@ -93,7 +93,8 @@ fn case_when_without_is_null_no_violation() {
 #[test]
 fn nested_case_violation() {
     // CASE WHEN IS NULL THEN ... ELSE ... inside a larger query
-    let sql = "SELECT id, CASE WHEN name IS NULL THEN 'unknown' ELSE name END AS display_name FROM users";
+    let sql =
+        "SELECT id, CASE WHEN name IS NULL THEN 'unknown' ELSE name END AS display_name FROM users";
     let diags = check(sql);
     assert_eq!(diags.len(), 1);
 }

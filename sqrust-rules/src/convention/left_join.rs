@@ -1,5 +1,5 @@
-use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{JoinOperator, Query, Select, SetExpr, Statement, TableFactor};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct LeftJoin;
 
@@ -23,7 +23,13 @@ impl Rule for LeftJoin {
     }
 }
 
-fn check_query(q: &Query, skip: &SkipMap, src: &str, count: &mut usize, diags: &mut Vec<Diagnostic>) {
+fn check_query(
+    q: &Query,
+    skip: &SkipMap,
+    src: &str,
+    count: &mut usize,
+    diags: &mut Vec<Diagnostic>,
+) {
     if let Some(with) = &q.with {
         for cte in &with.cte_tables {
             check_query(&cte.query, skip, src, count, diags);
@@ -32,7 +38,13 @@ fn check_query(q: &Query, skip: &SkipMap, src: &str, count: &mut usize, diags: &
     check_set_expr(&q.body, skip, src, count, diags);
 }
 
-fn check_set_expr(expr: &SetExpr, skip: &SkipMap, src: &str, count: &mut usize, diags: &mut Vec<Diagnostic>) {
+fn check_set_expr(
+    expr: &SetExpr,
+    skip: &SkipMap,
+    src: &str,
+    count: &mut usize,
+    diags: &mut Vec<Diagnostic>,
+) {
     match expr {
         SetExpr::Select(sel) => check_select(sel, skip, src, count, diags),
         SetExpr::Query(q) => check_query(q, skip, src, count, diags),
@@ -44,7 +56,13 @@ fn check_set_expr(expr: &SetExpr, skip: &SkipMap, src: &str, count: &mut usize, 
     }
 }
 
-fn check_select(sel: &Select, skip: &SkipMap, src: &str, count: &mut usize, diags: &mut Vec<Diagnostic>) {
+fn check_select(
+    sel: &Select,
+    skip: &SkipMap,
+    src: &str,
+    count: &mut usize,
+    diags: &mut Vec<Diagnostic>,
+) {
     for twj in &sel.from {
         recurse_factor(&twj.relation, skip, src, count, diags);
         for join in &twj.joins {
@@ -66,7 +84,13 @@ fn check_select(sel: &Select, skip: &SkipMap, src: &str, count: &mut usize, diag
     }
 }
 
-fn recurse_factor(tf: &TableFactor, skip: &SkipMap, src: &str, count: &mut usize, diags: &mut Vec<Diagnostic>) {
+fn recurse_factor(
+    tf: &TableFactor,
+    skip: &SkipMap,
+    src: &str,
+    count: &mut usize,
+    diags: &mut Vec<Diagnostic>,
+) {
     if let TableFactor::Derived { subquery, .. } = tf {
         check_query(subquery, skip, src, count, diags);
     }

@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::layout::no_space_after_unary_minus::NoSpaceAfterUnaryMinus;
 use sqrust_core::Rule;
+use sqrust_rules::layout::no_space_after_unary_minus::NoSpaceAfterUnaryMinus;
 
 fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
     let ctx = FileContext::from_source(sql, "test.sql");
@@ -9,7 +9,10 @@ fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
 
 #[test]
 fn rule_name_is_correct() {
-    assert_eq!(NoSpaceAfterUnaryMinus.name(), "Layout/NoSpaceAfterUnaryMinus");
+    assert_eq!(
+        NoSpaceAfterUnaryMinus.name(),
+        "Layout/NoSpaceAfterUnaryMinus"
+    );
 }
 
 #[test]

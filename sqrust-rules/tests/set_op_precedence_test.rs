@@ -82,8 +82,7 @@ fn mixed_ops_inside_subquery_one_violation() {
 
 #[test]
 fn union_with_inner_intersect_parenthesized_no_violation() {
-    let diags =
-        check("SELECT a FROM t UNION (SELECT a FROM s INTERSECT SELECT a FROM u)");
+    let diags = check("SELECT a FROM t UNION (SELECT a FROM s INTERSECT SELECT a FROM u)");
     assert!(diags.is_empty());
 }
 

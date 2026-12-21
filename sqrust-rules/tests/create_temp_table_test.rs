@@ -117,17 +117,18 @@ fn parse_error_ignored() {
 
 #[test]
 fn create_temp_table_second_line_line_is_two() {
-    let sql = concat!(
-        "SELECT 1;\n",
-        "CREATE TEMP TABLE t (id INT)",
-    );
+    let sql = concat!("SELECT 1;\n", "CREATE TEMP TABLE t (id INT)",);
     let diags = check(sql);
     assert_eq!(diags.len(), 1);
     assert_eq!(diags[0].line, 2);
 }
 
 fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
-    CreateTempTable.check(&FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect)))
+    CreateTempTable.check(&FileContext::from_source_with_dialect(
+        sql,
+        "test.sql",
+        Some(dialect),
+    ))
 }
 
 /// The line and column of each violation.

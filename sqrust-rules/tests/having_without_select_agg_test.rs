@@ -114,9 +114,8 @@ fn having_and_select_different_aggs_no_violation() {
 
 #[test]
 fn cte_with_having_without_select_agg_violation() {
-    let diags = check(
-        "WITH cte AS (SELECT a FROM t GROUP BY a HAVING COUNT(*) > 3) SELECT * FROM cte",
-    );
+    let diags =
+        check("WITH cte AS (SELECT a FROM t GROUP BY a HAVING COUNT(*) > 3) SELECT * FROM cte");
     assert_eq!(diags.len(), 1);
 }
 
@@ -124,9 +123,7 @@ fn cte_with_having_without_select_agg_violation() {
 
 #[test]
 fn subquery_having_without_select_agg_violation() {
-    let diags = check(
-        "SELECT x FROM (SELECT a FROM t GROUP BY a HAVING SUM(val) > 100) sub",
-    );
+    let diags = check("SELECT x FROM (SELECT a FROM t GROUP BY a HAVING SUM(val) > 100) sub");
     assert_eq!(diags.len(), 1);
 }
 

@@ -1,66 +1,66 @@
 pub mod aggregate_in_where;
+pub mod aggregate_star;
+pub mod anti_join_pattern;
 pub mod case_when_count;
 pub mod column_count;
+pub mod correlated_subquery;
+pub mod count_distinct_in_group;
+pub mod cross_apply;
+pub mod deep_cte_chain;
+pub mod deeply_nested_case;
 pub mod distinct_group_by;
+pub mod duplicate_group_by_column;
+pub mod duplicate_order_by_column;
+pub mod except_all;
 pub mod excessive_group_by_columns;
+pub mod excessive_union_chain;
 pub mod excessive_where_conditions;
 pub mod function_call_depth;
 pub mod having_conditions_count;
 pub mod having_without_aggregate;
+pub mod having_without_select_agg;
+pub mod insert_select_star;
+pub mod insert_values_limit;
 pub mod large_in_list;
+pub mod large_offset;
+pub mod lateral_column_alias;
+pub mod lateral_join;
 pub mod limit_without_order_by;
 pub mod max_join_on_conditions;
+pub mod max_select_columns;
 pub mod mixed_aggregate_and_columns;
+pub mod multiple_statements_in_file;
 pub mod natural_join;
+pub mod nested_aggregate;
+pub mod nested_case_in_else;
 pub mod nested_subquery;
+pub mod order_by_in_cte;
 pub mod order_by_in_subquery;
+pub mod scalar_subquery_in_select;
 pub mod select_only_literals;
+pub mod select_star_in_cte;
+pub mod set_op_precedence;
+pub mod subquery_in_having;
+pub mod subquery_in_join_condition;
 pub mod subquery_in_select;
 pub mod too_many_ctes;
 pub mod too_many_joins;
 pub mod too_many_order_by_columns;
 pub mod too_many_subqueries;
 pub mod too_many_unions;
+pub mod too_many_window_functions;
 pub mod union_all;
+pub mod union_branch_limit;
+pub mod union_column_alias;
+pub mod unqualified_column_in_join;
+pub mod unused_join;
+pub mod update_with_join;
+pub mod wildcard_in_union;
+pub mod window_frame_all_rows;
+pub mod window_frame_full_partition;
+pub mod window_function_in_where;
 pub mod window_without_order_by;
 pub mod zero_limit_clause;
-pub mod nested_case_in_else;
-pub mod unused_join;
-pub mod wildcard_in_union;
-pub mod unqualified_column_in_join;
-pub mod deep_cte_chain;
-pub mod insert_select_star;
-pub mod set_op_precedence;
-pub mod window_frame_all_rows;
-pub mod except_all;
-pub mod lateral_column_alias;
-pub mod too_many_window_functions;
-pub mod update_with_join;
-pub mod subquery_in_having;
-pub mod union_branch_limit;
-pub mod large_offset;
-pub mod nested_aggregate;
-pub mod insert_values_limit;
-pub mod aggregate_star;
-pub mod select_star_in_cte;
-pub mod window_function_in_where;
-pub mod count_distinct_in_group;
-pub mod having_without_select_agg;
-pub mod correlated_subquery;
-pub mod anti_join_pattern;
-pub mod scalar_subquery_in_select;
-pub mod cross_apply;
-pub mod subquery_in_join_condition;
-pub mod excessive_union_chain;
-pub mod lateral_join;
-pub mod window_frame_full_partition;
-pub mod max_select_columns;
-pub mod multiple_statements_in_file;
-pub mod deeply_nested_case;
-pub mod duplicate_order_by_column;
-pub mod duplicate_group_by_column;
-pub mod order_by_in_cte;
-pub mod union_column_alias;
 
 use sqlparser::ast::{
     Expr, Function, FunctionArg, FunctionArgExpr, FunctionArgumentClause, FunctionArguments, Query,
@@ -82,7 +82,11 @@ fn start_of(span: Span) -> Option<(usize, usize)> {
 fn clause_position(ctx: &FileContext, query: &Query, keywords: &str) -> Option<(usize, usize)> {
     let start = query.body.span().start;
     // The parser gives no position for `VALUES (1), (2)`.
-    let values = || ctx.tokens().iter().filter(|t| t.is_word(&ctx.source, "VALUES"));
+    let values = || {
+        ctx.tokens()
+            .iter()
+            .filter(|t| t.is_word(&ctx.source, "VALUES"))
+    };
     keywords_after(ctx, start, leading_brackets(&query.body), keywords)
         .or_else(|| values().find_map(|t| keywords_from(ctx, t.start, 0, keywords)))
 }
@@ -123,7 +127,11 @@ fn keywords_from(
         .windows(keywords.split(' ').count())
         .take_while(|w| w[0].depth >= depth && !w[0].is_symbol(&ctx.source, ';'))
         .filter(|w| w[0].depth == depth)
-        .find(|w| w.iter().zip(keywords.split(' ')).all(|(t, word)| t.is_word(&ctx.source, word)))
+        .find(|w| {
+            w.iter()
+                .zip(keywords.split(' '))
+                .all(|(t, word)| t.is_word(&ctx.source, word))
+        })
         .map(|w| ctx.line_col(w[0].start))
 }
 
@@ -139,7 +147,10 @@ fn offset_of(sql: &str, at: Location) -> Option<usize> {
 /// True if `test` holds for `expr` or anything inside it, not counting
 /// subqueries.
 fn any_expr(expr: &Expr, test: &dyn Fn(&Expr) -> bool) -> bool {
-    test(expr) || child_exprs(expr).into_iter().any(|child| any_expr(child, test))
+    test(expr)
+        || child_exprs(expr)
+            .into_iter()
+            .any(|child| any_expr(child, test))
 }
 
 /// The query that `expr` itself holds, as in `(SELECT ...)`, `x IN (SELECT ...)`
@@ -147,9 +158,16 @@ fn any_expr(expr: &Expr, test: &dyn Fn(&Expr) -> bool) -> bool {
 fn subquery_of(expr: &Expr) -> Option<&Query> {
     match expr {
         Expr::Subquery(query)
-        | Expr::InSubquery { subquery: query, .. }
-        | Expr::Exists { subquery: query, .. }
-        | Expr::Function(Function { args: FunctionArguments::Subquery(query), .. }) => Some(query),
+        | Expr::InSubquery {
+            subquery: query, ..
+        }
+        | Expr::Exists {
+            subquery: query, ..
+        }
+        | Expr::Function(Function {
+            args: FunctionArguments::Subquery(query),
+            ..
+        }) => Some(query),
         _ => None,
     }
 }
@@ -188,32 +206,77 @@ fn child_exprs(expr: &Expr) -> Vec<&Expr> {
         | Expr::AllOp { left, right, .. }
         | Expr::IsDistinctFrom(left, right)
         | Expr::IsNotDistinctFrom(left, right)
-        | Expr::Like { expr: left, pattern: right, .. }
-        | Expr::ILike { expr: left, pattern: right, .. }
-        | Expr::RLike { expr: left, pattern: right, .. }
-        | Expr::SimilarTo { expr: left, pattern: right, .. }
-        | Expr::InUnnest { expr: left, array_expr: right, .. }
-        | Expr::AtTimeZone { timestamp: left, time_zone: right }
-        | Expr::Position { expr: left, r#in: right } => vec![left, right],
-        Expr::Between { expr, low, high, .. } => vec![expr, low, high],
+        | Expr::Like {
+            expr: left,
+            pattern: right,
+            ..
+        }
+        | Expr::ILike {
+            expr: left,
+            pattern: right,
+            ..
+        }
+        | Expr::RLike {
+            expr: left,
+            pattern: right,
+            ..
+        }
+        | Expr::SimilarTo {
+            expr: left,
+            pattern: right,
+            ..
+        }
+        | Expr::InUnnest {
+            expr: left,
+            array_expr: right,
+            ..
+        }
+        | Expr::AtTimeZone {
+            timestamp: left,
+            time_zone: right,
+        }
+        | Expr::Position {
+            expr: left,
+            r#in: right,
+        } => vec![left, right],
+        Expr::Between {
+            expr, low, high, ..
+        } => vec![expr, low, high],
 
         Expr::InList { expr, list, .. } => with_rest(expr, list),
-        Expr::Substring { expr, substring_from, substring_for, .. } => {
-            with_rest(expr, substring_from.iter().chain(substring_for).map(|e| &**e))
-        }
-        Expr::Trim { expr, trim_what, trim_characters, .. } => {
+        Expr::Substring {
+            expr,
+            substring_from,
+            substring_for,
+            ..
+        } => with_rest(
+            expr,
+            substring_from.iter().chain(substring_for).map(|e| &**e),
+        ),
+        Expr::Trim {
+            expr,
+            trim_what,
+            trim_characters,
+            ..
+        } => {
             let characters = trim_characters.iter().flatten();
             with_rest(expr, trim_what.iter().map(|e| &**e).chain(characters))
         }
-        Expr::Overlay { expr, overlay_what, overlay_from, overlay_for } => {
+        Expr::Overlay {
+            expr,
+            overlay_what,
+            overlay_from,
+            overlay_for,
+        } => {
             let rest = [overlay_what, overlay_from].into_iter().chain(overlay_for);
             with_rest(expr, rest.map(|e| &**e))
         }
         Expr::MapAccess { column, keys } => with_rest(column, keys.iter().map(|k| &k.key)),
         Expr::Subscript { expr, subscript } => with_rest(expr, subscript_exprs(subscript)),
-        Expr::Method(method) => {
-            with_rest(&method.expr, method.method_chain.iter().flat_map(function_exprs))
-        }
+        Expr::Method(method) => with_rest(
+            &method.expr,
+            method.method_chain.iter().flat_map(function_exprs),
+        ),
 
         Expr::Tuple(values) | Expr::Struct { values, .. } => values.iter().collect(),
         Expr::Array(array) => array.elem.iter().collect(),
@@ -221,8 +284,17 @@ fn child_exprs(expr: &Expr) -> Vec<&Expr> {
             sets.iter().flatten().collect()
         }
         Expr::Dictionary(fields) => fields.iter().map(|field| &*field.value).collect(),
-        Expr::Map(map) => map.entries.iter().flat_map(|e| [&*e.key, &*e.value]).collect(),
-        Expr::Case { operand, conditions, results, else_result } => {
+        Expr::Map(map) => map
+            .entries
+            .iter()
+            .flat_map(|e| [&*e.key, &*e.value])
+            .collect(),
+        Expr::Case {
+            operand,
+            conditions,
+            results,
+            else_result,
+        } => {
             let ends = operand.iter().chain(else_result).map(|e| &**e);
             ends.chain(conditions).chain(results).collect()
         }
@@ -238,9 +310,15 @@ fn with_rest<'a>(first: &'a Expr, rest: impl IntoIterator<Item = &'a Expr>) -> V
 fn subscript_exprs(subscript: &Subscript) -> Vec<&Expr> {
     match subscript {
         Subscript::Index { index } => vec![index],
-        Subscript::Slice { lower_bound, upper_bound, stride } => {
-            lower_bound.iter().chain(upper_bound).chain(stride).collect()
-        }
+        Subscript::Slice {
+            lower_bound,
+            upper_bound,
+            stride,
+        } => lower_bound
+            .iter()
+            .chain(upper_bound)
+            .chain(stride)
+            .collect(),
     }
 }
 
@@ -273,5 +351,7 @@ fn arg_expr(arg: &FunctionArg) -> Option<&Expr> {
 }
 
 fn window_exprs(spec: &WindowSpec) -> impl Iterator<Item = &Expr> {
-    spec.partition_by.iter().chain(spec.order_by.iter().map(|key| &key.expr))
+    spec.partition_by
+        .iter()
+        .chain(spec.order_by.iter().map(|key| &key.expr))
 }

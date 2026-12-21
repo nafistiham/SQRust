@@ -80,8 +80,7 @@ fn in_block_comment_not_flagged() {
 
 #[test]
 fn two_statements_both_without_default_two_violations() {
-    let sql =
-        "ALTER TABLE t ADD COLUMN a INT NOT NULL;\nALTER TABLE u ADD COLUMN b TEXT NOT NULL";
+    let sql = "ALTER TABLE t ADD COLUMN a INT NOT NULL;\nALTER TABLE u ADD COLUMN b TEXT NOT NULL";
     let diags = check(sql);
     assert_eq!(diags.len(), 2);
 }
@@ -148,7 +147,11 @@ fn create_table_not_flagged() {
 }
 
 fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
-    AddColumnWithoutDefault.check(&FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect)))
+    AddColumnWithoutDefault.check(&FileContext::from_source_with_dialect(
+        sql,
+        "test.sql",
+        Some(dialect),
+    ))
 }
 
 /// The line and column of each violation.
@@ -158,7 +161,11 @@ fn places(diags: &[sqrust_core::Diagnostic]) -> Vec<(usize, usize)> {
 
 #[test]
 fn a_nullable_column_needs_no_default() {
-    assert!(check_in("postgres", "ALTER TABLE users ADD COLUMN nickname VARCHAR(50);").is_empty());
+    assert!(check_in(
+        "postgres",
+        "ALTER TABLE users ADD COLUMN nickname VARCHAR(50);"
+    )
+    .is_empty());
     assert!(check("ALTER TABLE t ADD COLUMN a INT NULL, ADD COLUMN b INT").is_empty());
 }
 
@@ -166,7 +173,10 @@ fn a_nullable_column_needs_no_default() {
 fn each_column_is_checked_by_itself() {
     let diags = check("ALTER TABLE t ADD COLUMN a INT DEFAULT 0,\n  ADD COLUMN b INT NOT NULL");
     assert_eq!(places(&diags), [(2, 3)]);
-    let diags = check_in("snowflake", "ALTER TABLE t ADD COLUMN a INT, b INT NOT NULL");
+    let diags = check_in(
+        "snowflake",
+        "ALTER TABLE t ADD COLUMN a INT, b INT NOT NULL",
+    );
     assert_eq!(places(&diags), [(1, 33)]);
 }
 

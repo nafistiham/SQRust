@@ -99,7 +99,11 @@ fn function_with_alias_no_violation() {
 }
 
 fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
-    SelfAlias.check(&FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect)))
+    SelfAlias.check(&FileContext::from_source_with_dialect(
+        sql,
+        "test.sql",
+        Some(dialect),
+    ))
 }
 
 /// The line and column of each violation.
@@ -119,9 +123,18 @@ fn an_alias_that_changes_the_case_is_kept() {
 
 #[test]
 fn an_alias_that_folds_to_the_column_is_redundant() {
-    assert_eq!(check_in("snowflake", "SELECT id AS \"ID\" FROM users").len(), 1);
-    assert_eq!(check_in("postgres", "SELECT id AS \"id\" FROM users").len(), 1);
-    assert_eq!(check_in("postgres", "SELECT u.id AS ID FROM users u").len(), 1);
+    assert_eq!(
+        check_in("snowflake", "SELECT id AS \"ID\" FROM users").len(),
+        1
+    );
+    assert_eq!(
+        check_in("postgres", "SELECT id AS \"id\" FROM users").len(),
+        1
+    );
+    assert_eq!(
+        check_in("postgres", "SELECT u.id AS ID FROM users u").len(),
+        1
+    );
     assert_eq!(check_in("mysql", "SELECT `id` AS id FROM users").len(), 1);
 }
 

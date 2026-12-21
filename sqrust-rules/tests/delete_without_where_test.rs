@@ -117,7 +117,11 @@ fn correct_col_number_for_delete_keyword() {
 }
 
 fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
-    DeleteWithoutWhere.check(&FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect)))
+    DeleteWithoutWhere.check(&FileContext::from_source_with_dialect(
+        sql,
+        "test.sql",
+        Some(dialect),
+    ))
 }
 
 /// The line and column of each violation.

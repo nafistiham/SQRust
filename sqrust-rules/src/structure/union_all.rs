@@ -20,7 +20,9 @@ impl Rule for UnionAll {
                 let (line, col) = line_col(source, token.start);
                 diags.push(Diagnostic {
                     rule: self.name(),
-                    message: "Prefer UNION ALL or UNION DISTINCT over bare UNION to make intent explicit".to_string(),
+                    message:
+                        "Prefer UNION ALL or UNION DISTINCT over bare UNION to make intent explicit"
+                            .to_string(),
                     line,
                     col,
                 });

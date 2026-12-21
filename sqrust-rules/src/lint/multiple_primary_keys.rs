@@ -1,5 +1,5 @@
-use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{ColumnOption, Statement, TableConstraint};
+use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 
 pub struct MultiplePrimaryKeys;
 
@@ -73,7 +73,11 @@ fn count_primary_keys(create_table: &sqlparser::ast::CreateTable) -> usize {
 /// Find the (line, col) of the `CREATE TABLE <name>` occurrence in source.
 /// Scans for "CREATE" followed eventually by the table name on the same
 /// statement. Falls back to (1, 1).
-fn find_create_table_position(source: &str, source_upper: &str, table_name: &str) -> (usize, usize) {
+fn find_create_table_position(
+    source: &str,
+    source_upper: &str,
+    table_name: &str,
+) -> (usize, usize) {
     let table_upper = table_name.to_ascii_uppercase();
     let bytes = source_upper.as_bytes();
     let len = bytes.len();

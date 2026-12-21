@@ -97,7 +97,10 @@ fn message_mentions_coercion_or_cast() {
     assert_eq!(d.len(), 1);
     let msg = d[0].message.to_lowercase();
     assert!(
-        msg.contains("coercion") || msg.contains("cast") || msg.contains("implicit") || msg.contains("type"),
+        msg.contains("coercion")
+            || msg.contains("cast")
+            || msg.contains("implicit")
+            || msg.contains("type"),
         "expected message to mention coercion/cast/implicit/type, got: {}",
         d[0].message
     );

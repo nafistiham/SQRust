@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::layout::space_before_comma::SpaceBeforeComma;
 use sqrust_core::Rule;
+use sqrust_rules::layout::space_before_comma::SpaceBeforeComma;
 
 fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
     let ctx = FileContext::from_source(sql, "test.sql");

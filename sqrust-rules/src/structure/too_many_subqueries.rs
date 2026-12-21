@@ -1,7 +1,5 @@
+use sqlparser::ast::{Expr, Query, Select, SelectItem, SetExpr, Statement, TableFactor};
 use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
-use sqlparser::ast::{
-    Expr, Query, Select, SelectItem, SetExpr, Statement, TableFactor,
-};
 
 pub struct TooManySubqueries {
     /// Maximum number of subqueries allowed in a single SQL statement.
@@ -140,18 +138,18 @@ fn count_subqueries_in_expr(expr: &Expr) -> usize {
             // The subquery itself counts as 1; recurse into it to count nested ones.
             1 + count_subqueries_in_query(q)
         }
-        Expr::InSubquery { subquery, expr: e, .. } => {
-            1 + count_subqueries_in_query(subquery) + count_subqueries_in_expr(e)
-        }
-        Expr::Exists { subquery, .. } => {
-            1 + count_subqueries_in_query(subquery)
-        }
+        Expr::InSubquery {
+            subquery, expr: e, ..
+        } => 1 + count_subqueries_in_query(subquery) + count_subqueries_in_expr(e),
+        Expr::Exists { subquery, .. } => 1 + count_subqueries_in_query(subquery),
         Expr::BinaryOp { left, right, .. } => {
             count_subqueries_in_expr(left) + count_subqueries_in_expr(right)
         }
         Expr::UnaryOp { expr: inner, .. } => count_subqueries_in_expr(inner),
         Expr::Nested(inner) => count_subqueries_in_expr(inner),
-        Expr::Between { expr: e, low, high, .. } => {
+        Expr::Between {
+            expr: e, low, high, ..
+        } => {
             count_subqueries_in_expr(e)
                 + count_subqueries_in_expr(low)
                 + count_subqueries_in_expr(high)
@@ -163,7 +161,10 @@ fn count_subqueries_in_expr(expr: &Expr) -> usize {
             else_result,
         } => {
             operand.as_ref().map_or(0, |e| count_subqueries_in_expr(e))
-                + conditions.iter().map(count_subqueries_in_expr).sum::<usize>()
+                + conditions
+                    .iter()
+                    .map(count_subqueries_in_expr)
+                    .sum::<usize>()
                 + results.iter().map(count_subqueries_in_expr).sum::<usize>()
                 + else_result
                     .as_ref()
@@ -178,7 +179,12 @@ fn count_subqueries_in_expr(expr: &Expr) -> usize {
 /// Find the `nth` (0-indexed) occurrence of a keyword (case-insensitive,
 /// word-boundary, outside strings/comments) in `source`. Returns a 1-indexed
 /// (line, col) pair. Falls back to (1, 1) if not found.
-fn find_nth_keyword_pos(source: &str, skip_map: &SkipMap, keyword: &str, nth: usize) -> (usize, usize) {
+fn find_nth_keyword_pos(
+    source: &str,
+    skip_map: &SkipMap,
+    keyword: &str,
+    nth: usize,
+) -> (usize, usize) {
     let bytes = source.as_bytes();
     let len = bytes.len();
     let kw_upper: Vec<u8> = keyword.bytes().map(|b| b.to_ascii_uppercase()).collect();

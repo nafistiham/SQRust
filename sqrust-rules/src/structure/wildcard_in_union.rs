@@ -1,6 +1,6 @@
 use super::start_of;
-use sqrust_core::{Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Query, Select, SelectItem, SetExpr, Statement, With};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct WildcardInUnion;
 

@@ -1,5 +1,5 @@
-use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{Distinct, Expr, Query, Select, SelectItem, SetExpr, Statement, TableFactor};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct SelectDistinctStar;
 

@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::convention::coalesce_null_arg::CoalesceNullArg;
 use sqrust_core::Rule;
+use sqrust_rules::convention::coalesce_null_arg::CoalesceNullArg;
 
 fn ctx(src: &str) -> FileContext {
     FileContext::from_source(src, "test.sql")

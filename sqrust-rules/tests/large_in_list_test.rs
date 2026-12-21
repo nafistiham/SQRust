@@ -89,10 +89,7 @@ fn custom_max_3_with_3_values_no_violation() {
 #[test]
 fn not_in_large_list_one_violation() {
     let values: Vec<String> = (1..=11).map(|i| i.to_string()).collect();
-    let sql = format!(
-        "SELECT id FROM t WHERE id NOT IN ({})",
-        values.join(", ")
-    );
+    let sql = format!("SELECT id FROM t WHERE id NOT IN ({})", values.join(", "));
     let diags = check(&sql);
     assert_eq!(diags.len(), 1);
 }
@@ -138,9 +135,7 @@ fn line_col_nonzero() {
 fn two_large_in_lists_two_violations() {
     let values: Vec<String> = (1..=11).map(|i| i.to_string()).collect();
     let list = values.join(", ");
-    let sql = format!(
-        "SELECT id FROM t WHERE id IN ({list}) OR id IN ({list})"
-    );
+    let sql = format!("SELECT id FROM t WHERE id IN ({list}) OR id IN ({list})");
     let diags = check(&sql);
     assert_eq!(diags.len(), 2);
 }

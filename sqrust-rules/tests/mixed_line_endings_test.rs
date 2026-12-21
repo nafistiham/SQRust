@@ -103,7 +103,9 @@ fn fix_converts_crlf_to_lf() {
 #[test]
 fn fix_normalizes_mixed_to_lf() {
     let ctx = FileContext::from_source("SELECT 1\r\nFROM t\nWHERE 1=1", "test.sql");
-    let fixed = MixedLineEndings.fix(&ctx).expect("fix should return Some for mixed endings");
+    let fixed = MixedLineEndings
+        .fix(&ctx)
+        .expect("fix should return Some for mixed endings");
     assert_eq!(fixed, "SELECT 1\nFROM t\nWHERE 1=1");
 }
 

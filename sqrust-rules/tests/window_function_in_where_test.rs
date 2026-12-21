@@ -34,9 +34,7 @@ fn parse_error_no_violations() {
 #[test]
 fn window_function_in_where_violation() {
     // ROW_NUMBER() OVER (...) = 1 in WHERE clause
-    let diags = check(
-        "SELECT * FROM t WHERE ROW_NUMBER() OVER (PARTITION BY a ORDER BY b) = 1",
-    );
+    let diags = check("SELECT * FROM t WHERE ROW_NUMBER() OVER (PARTITION BY a ORDER BY b) = 1");
     assert_eq!(diags.len(), 1);
 }
 
@@ -85,9 +83,8 @@ fn multiple_window_functions_in_where_multiple_violations() {
 
 #[test]
 fn window_function_in_subquery_where_violation() {
-    let diags = check(
-        "SELECT x FROM (SELECT * FROM t WHERE ROW_NUMBER() OVER (ORDER BY a) = 1) sub",
-    );
+    let diags =
+        check("SELECT x FROM (SELECT * FROM t WHERE ROW_NUMBER() OVER (ORDER BY a) = 1) sub");
     assert_eq!(diags.len(), 1);
 }
 
@@ -95,9 +92,7 @@ fn window_function_in_subquery_where_violation() {
 
 #[test]
 fn row_number_window_function_violation() {
-    let diags = check(
-        "SELECT id FROM t WHERE ROW_NUMBER() OVER (ORDER BY id) <= 10",
-    );
+    let diags = check("SELECT id FROM t WHERE ROW_NUMBER() OVER (ORDER BY id) <= 10");
     assert_eq!(diags.len(), 1);
 }
 
@@ -105,9 +100,8 @@ fn row_number_window_function_violation() {
 
 #[test]
 fn rank_window_function_violation() {
-    let diags = check(
-        "SELECT id FROM t WHERE RANK() OVER (PARTITION BY cat ORDER BY score DESC) = 1",
-    );
+    let diags =
+        check("SELECT id FROM t WHERE RANK() OVER (PARTITION BY cat ORDER BY score DESC) = 1");
     assert_eq!(diags.len(), 1);
 }
 
@@ -115,9 +109,7 @@ fn rank_window_function_violation() {
 
 #[test]
 fn sum_over_partition_in_where_violation() {
-    let diags = check(
-        "SELECT id FROM t WHERE SUM(amount) OVER (PARTITION BY category) > 1000",
-    );
+    let diags = check("SELECT id FROM t WHERE SUM(amount) OVER (PARTITION BY category) > 1000");
     assert_eq!(diags.len(), 1);
 }
 
@@ -125,9 +117,7 @@ fn sum_over_partition_in_where_violation() {
 
 #[test]
 fn message_mentions_subquery() {
-    let diags = check(
-        "SELECT * FROM t WHERE ROW_NUMBER() OVER (ORDER BY a) = 1",
-    );
+    let diags = check("SELECT * FROM t WHERE ROW_NUMBER() OVER (ORDER BY a) = 1");
     assert_eq!(diags.len(), 1);
     let msg = diags[0].message.to_lowercase();
     assert!(
@@ -141,9 +131,7 @@ fn message_mentions_subquery() {
 
 #[test]
 fn line_col_nonzero() {
-    let diags = check(
-        "SELECT * FROM t WHERE ROW_NUMBER() OVER (ORDER BY a) = 1",
-    );
+    let diags = check("SELECT * FROM t WHERE ROW_NUMBER() OVER (ORDER BY a) = 1");
     assert_eq!(diags.len(), 1);
     assert!(diags[0].line >= 1);
     assert!(diags[0].col >= 1);

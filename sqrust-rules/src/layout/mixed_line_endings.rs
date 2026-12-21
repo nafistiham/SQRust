@@ -23,7 +23,10 @@ impl Rule for MixedLineEndings {
     }
 
     fn fix(&self, ctx: &FileContext) -> Option<String> {
-        let edits: Vec<_> = crlf_to_replace(ctx).into_iter().map(|r| (r, "\n")).collect();
+        let edits: Vec<_> = crlf_to_replace(ctx)
+            .into_iter()
+            .map(|r| (r, "\n"))
+            .collect();
         apply_edits(&ctx.source, &edits)
     }
 }

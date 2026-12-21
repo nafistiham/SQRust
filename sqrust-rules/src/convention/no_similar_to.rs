@@ -2,8 +2,7 @@ use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap
 
 pub struct NoSimilarTo;
 
-const MESSAGE: &str =
-    "Avoid SIMILAR TO — use LIKE or a regex operator for portability";
+const MESSAGE: &str = "Avoid SIMILAR TO — use LIKE or a regex operator for portability";
 
 impl Rule for NoSimilarTo {
     fn name(&self) -> &'static str {
@@ -20,7 +19,9 @@ impl Rule for NoSimilarTo {
 
 /// Skip any whitespace at position `i` in `bytes`, returning the new position.
 fn skip_whitespace(bytes: &[u8], mut i: usize) -> usize {
-    while i < bytes.len() && (bytes[i] == b' ' || bytes[i] == b'\t' || bytes[i] == b'\n' || bytes[i] == b'\r') {
+    while i < bytes.len()
+        && (bytes[i] == b' ' || bytes[i] == b'\t' || bytes[i] == b'\n' || bytes[i] == b'\r')
+    {
         i += 1;
     }
     i

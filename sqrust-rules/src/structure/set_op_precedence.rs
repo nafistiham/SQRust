@@ -65,5 +65,8 @@ fn set_operators_by_query(ctx: &FileContext) -> Vec<Vec<&Token>> {
 fn is_set_operator(source: &str, token: &Token, previous: Option<&Token>) -> bool {
     // In `SELECT * EXCEPT (id)` it leaves out a column.
     let follows_star = previous.is_some_and(|p| p.is_symbol(source, '*'));
-    ["UNION", "EXCEPT", "INTERSECT"].iter().any(|op| token.is_word(source, op)) && !follows_star
+    ["UNION", "EXCEPT", "INTERSECT"]
+        .iter()
+        .any(|op| token.is_word(source, op))
+        && !follows_star
 }

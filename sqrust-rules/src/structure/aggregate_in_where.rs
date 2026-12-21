@@ -1,6 +1,6 @@
 use super::{child_exprs, start_of, subquery_of};
-use sqrust_core::{Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Expr, Function, Query, Select, SetExpr, Spanned, Statement, TableFactor};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct AggregateInWhere;
 

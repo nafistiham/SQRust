@@ -1,5 +1,5 @@
-use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Expr, Query, Select, SetExpr, Statement, TableFactor, WindowType};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule};
 
 pub struct WindowFunctionInWhere;
 
@@ -27,12 +27,7 @@ impl Rule for WindowFunctionInWhere {
 
 // ── AST walking ───────────────────────────────────────────────────────────────
 
-fn check_query(
-    query: &Query,
-    rule: &'static str,
-    source: &str,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_query(query: &Query, rule: &'static str, source: &str, diags: &mut Vec<Diagnostic>) {
     // Recurse into CTEs first.
     if let Some(with) = &query.with {
         for cte in &with.cte_tables {
@@ -42,12 +37,7 @@ fn check_query(
     check_set_expr(&query.body, rule, source, diags);
 }
 
-fn check_set_expr(
-    expr: &SetExpr,
-    rule: &'static str,
-    source: &str,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_set_expr(expr: &SetExpr, rule: &'static str, source: &str, diags: &mut Vec<Diagnostic>) {
     match expr {
         SetExpr::Select(sel) => {
             check_select(sel, rule, source, diags);
@@ -63,12 +53,7 @@ fn check_set_expr(
     }
 }
 
-fn check_select(
-    sel: &Select,
-    rule: &'static str,
-    source: &str,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_select(sel: &Select, rule: &'static str, source: &str, diags: &mut Vec<Diagnostic>) {
     // Check WHERE clause for window functions.
     if let Some(selection) = &sel.selection {
         collect_window_fns_in_expr(selection, rule, source, diags);
@@ -144,10 +129,7 @@ fn collect_window_fns_in_expr(
             collect_window_fns_in_expr(inner, rule, source, diags);
         }
         Expr::Between {
-            expr: e,
-            low,
-            high,
-            ..
+            expr: e, low, high, ..
         } => {
             collect_window_fns_in_expr(e, rule, source, diags);
             collect_window_fns_in_expr(low, rule, source, diags);
@@ -172,7 +154,9 @@ fn collect_window_fns_in_expr(
                 collect_window_fns_in_expr(else_e, rule, source, diags);
             }
         }
-        Expr::InList { expr: inner, list, .. } => {
+        Expr::InList {
+            expr: inner, list, ..
+        } => {
             collect_window_fns_in_expr(inner, rule, source, diags);
             for e in list {
                 collect_window_fns_in_expr(e, rule, source, diags);
@@ -197,14 +181,13 @@ fn find_function_pos(source: &str, func_name: &str) -> (usize, usize) {
     let mut i = 0usize;
     while i + name_len <= len {
         let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
-        if before_ok
-            && upper.as_bytes()[i..].starts_with(name_upper.as_bytes()) {
-                let after = i + name_len;
-                let after_ok = after >= len || !is_word_byte(bytes[after]);
-                if after_ok {
-                    return line_col(source, i);
-                }
+        if before_ok && upper.as_bytes()[i..].starts_with(name_upper.as_bytes()) {
+            let after = i + name_len;
+            let after_ok = after >= len || !is_word_byte(bytes[after]);
+            if after_ok {
+                return line_col(source, i);
             }
+        }
         i += 1;
     }
 

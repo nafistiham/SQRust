@@ -1,6 +1,6 @@
 use super::wildcard_in_union::wildcard_position;
-use sqrust_core::{Diagnostic, FileContext, Rule};
 use sqlparser::ast::{SetExpr, Statement};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct InsertSelectStar;
 

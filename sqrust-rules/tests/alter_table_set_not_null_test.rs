@@ -83,7 +83,8 @@ fn drop_not_null_message_content() {
 
 #[test]
 fn two_violations_two_detections() {
-    let sql = "ALTER TABLE t ALTER COLUMN a SET NOT NULL;\nALTER TABLE t ALTER COLUMN b DROP NOT NULL";
+    let sql =
+        "ALTER TABLE t ALTER COLUMN a SET NOT NULL;\nALTER TABLE t ALTER COLUMN b DROP NOT NULL";
     let diags = check(sql);
     assert_eq!(diags.len(), 2);
 }

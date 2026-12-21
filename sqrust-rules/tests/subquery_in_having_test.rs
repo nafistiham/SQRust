@@ -51,9 +51,7 @@ fn exists_in_having_one_violation() {
 
 #[test]
 fn in_subquery_in_having_one_violation() {
-    let diags = check(
-        "SELECT dept FROM t GROUP BY dept HAVING dept IN (SELECT dept FROM allowed)",
-    );
+    let diags = check("SELECT dept FROM t GROUP BY dept HAVING dept IN (SELECT dept FROM allowed)");
     assert_eq!(diags.len(), 1);
 }
 
@@ -91,7 +89,11 @@ fn subquery_in_outer_subquery_having_detected() {
         ) sub
     ";
     let diags = check(sql);
-    assert_eq!(diags.len(), 1, "subquery in HAVING inside derived table should be detected");
+    assert_eq!(
+        diags.len(),
+        1,
+        "subquery in HAVING inside derived table should be detected"
+    );
 }
 
 #[test]
@@ -100,7 +102,10 @@ fn multiple_subqueries_in_having_multiple_violations() {
     let sql = "SELECT dept FROM t GROUP BY dept \
                HAVING dept IN (SELECT dept FROM a) AND dept IN (SELECT dept FROM b)";
     let diags = check(sql);
-    assert!(!diags.is_empty(), "at least one violation expected for multiple subqueries in HAVING");
+    assert!(
+        !diags.is_empty(),
+        "at least one violation expected for multiple subqueries in HAVING"
+    );
 }
 
 #[test]

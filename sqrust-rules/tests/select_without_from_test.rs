@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::lint::select_without_from::SelectWithoutFrom;
 use sqrust_core::Rule;
+use sqrust_rules::lint::select_without_from::SelectWithoutFrom;
 
 fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
     let ctx = FileContext::from_source(sql, "test.sql");
@@ -115,10 +115,7 @@ fn message_is_meaningful() {
     let diags = check("SELECT col_name");
     assert!(!diags.is_empty());
     let msg = &diags[0].message;
-    assert!(
-        !msg.is_empty(),
-        "message should not be empty"
-    );
+    assert!(!msg.is_empty(), "message should not be empty");
     let upper = msg.to_uppercase();
     assert!(
         upper.contains("FROM") || upper.contains("SELECT"),

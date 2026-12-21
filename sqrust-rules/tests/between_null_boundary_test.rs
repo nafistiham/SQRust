@@ -57,25 +57,19 @@ fn between_zero_and_hundred_no_violation() {
 
 #[test]
 fn between_null_in_case_expression_one_violation() {
-    let diags = check(
-        "SELECT CASE WHEN col BETWEEN NULL AND 5 THEN 'y' ELSE 'n' END FROM t",
-    );
+    let diags = check("SELECT CASE WHEN col BETWEEN NULL AND 5 THEN 'y' ELSE 'n' END FROM t");
     assert_eq!(diags.len(), 1);
 }
 
 #[test]
 fn between_null_in_subquery_one_violation() {
-    let diags = check(
-        "SELECT a FROM (SELECT * FROM t WHERE col BETWEEN NULL AND 10) sub",
-    );
+    let diags = check("SELECT a FROM (SELECT * FROM t WHERE col BETWEEN NULL AND 10) sub");
     assert_eq!(diags.len(), 1);
 }
 
 #[test]
 fn between_null_in_cte_one_violation() {
-    let diags = check(
-        "WITH c AS (SELECT * FROM t WHERE col BETWEEN NULL AND 10) SELECT * FROM c",
-    );
+    let diags = check("WITH c AS (SELECT * FROM t WHERE col BETWEEN NULL AND 10) SELECT * FROM c");
     assert_eq!(diags.len(), 1);
 }
 

@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::layout::no_multiple_statements_on_line::NoMultipleStatementsOnLine;
 use sqrust_core::Rule;
+use sqrust_rules::layout::no_multiple_statements_on_line::NoMultipleStatementsOnLine;
 
 fn ctx(src: &str) -> FileContext {
     FileContext::from_source(src, "test.sql")
@@ -25,38 +25,62 @@ fn rule_name_is_correct() {
 #[test]
 fn single_statement_no_violation() {
     let diags = check("SELECT 1;");
-    assert!(diags.is_empty(), "expected 0 violations, got {}", diags.len());
+    assert!(
+        diags.is_empty(),
+        "expected 0 violations, got {}",
+        diags.len()
+    );
 }
 
 #[test]
 fn two_statements_on_separate_lines_no_violation() {
     let diags = check("SELECT 1;\nSELECT 2;");
-    assert!(diags.is_empty(), "expected 0 violations, got {}", diags.len());
+    assert!(
+        diags.is_empty(),
+        "expected 0 violations, got {}",
+        diags.len()
+    );
 }
 
 #[test]
 fn semicolon_then_newline_no_violation() {
     let diags = check("SELECT 1;\n");
-    assert!(diags.is_empty(), "expected 0 violations, got {}", diags.len());
+    assert!(
+        diags.is_empty(),
+        "expected 0 violations, got {}",
+        diags.len()
+    );
 }
 
 #[test]
 fn semicolon_then_spaces_then_newline_no_violation() {
     let diags = check("SELECT 1;   \n");
-    assert!(diags.is_empty(), "expected 0 violations, got {}", diags.len());
+    assert!(
+        diags.is_empty(),
+        "expected 0 violations, got {}",
+        diags.len()
+    );
 }
 
 #[test]
 fn semicolon_at_eof_no_violation() {
     let diags = check("SELECT 1;");
-    assert!(diags.is_empty(), "expected 0 violations, got {}", diags.len());
+    assert!(
+        diags.is_empty(),
+        "expected 0 violations, got {}",
+        diags.len()
+    );
 }
 
 #[test]
 fn semicolon_in_string_not_flagged() {
     // The ';' inside the string literal must not be flagged
     let diags = check("SELECT 'a; b' FROM t;");
-    assert!(diags.is_empty(), "expected 0 violations, got {}", diags.len());
+    assert!(
+        diags.is_empty(),
+        "expected 0 violations, got {}",
+        diags.len()
+    );
 }
 
 #[test]
@@ -104,7 +128,11 @@ fn violation_message_mentions_line() {
 fn line_nonzero() {
     let diags = check("SELECT 1; SELECT 2;");
     assert_eq!(diags.len(), 1);
-    assert!(diags[0].line >= 1, "line must be >= 1, got {}", diags[0].line);
+    assert!(
+        diags[0].line >= 1,
+        "line must be >= 1, got {}",
+        diags[0].line
+    );
 }
 
 #[test]
@@ -134,7 +162,10 @@ fn semicolon_in_quoted_text_comments_or_jinja_not_flagged() {
         let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some("bigquery"));
         NoMultipleStatementsOnLine.check(&ctx).len()
     };
-    assert_eq!(bigquery("SELECT id\nFROM products\nWHERE path = \"x ;\";\n"), 0);
+    assert_eq!(
+        bigquery("SELECT id\nFROM products\nWHERE path = \"x ;\";\n"),
+        0
+    );
     assert_eq!(bigquery("SELECT 1; # a; b\n"), 0);
     assert!(check("SELECT a AS \"b; c\" FROM t;\n").is_empty());
     assert!(check("SELECT 1; /* one; two */\n").is_empty());

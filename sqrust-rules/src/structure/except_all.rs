@@ -1,5 +1,5 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Query, SetExpr, SetOperator, SetQuantifier, Statement};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct ExceptAll;
 
@@ -27,12 +27,7 @@ impl Rule for ExceptAll {
 
 // ── AST walking ───────────────────────────────────────────────────────────────
 
-fn check_query(
-    query: &Query,
-    rule: &'static str,
-    ctx: &FileContext,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_query(query: &Query, rule: &'static str, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     if let Some(with) = &query.with {
         for cte in &with.cte_tables {
             check_query(&cte.query, rule, ctx, diags);

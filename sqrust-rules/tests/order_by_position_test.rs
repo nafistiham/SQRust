@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::ambiguous::order_by_position::OrderByPosition;
 use sqrust_core::Rule;
+use sqrust_rules::ambiguous::order_by_position::OrderByPosition;
 
 fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
     let ctx = FileContext::from_source(sql, "test.sql");

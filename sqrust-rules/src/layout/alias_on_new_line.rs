@@ -11,7 +11,9 @@ impl Rule for AliasOnNewLine {
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
         let tokens = ctx.tokens();
         let is = |i: usize, words: &[&str]| {
-            words.iter().any(|word| tokens[i].is_word(&ctx.source, word))
+            words
+                .iter()
+                .any(|word| tokens[i].is_word(&ctx.source, word))
         };
         let mut diags = Vec::new();
         // Between CREATE and its query, AS introduces the body.
@@ -53,16 +55,18 @@ fn is_alias(ctx: &FileContext, i: usize) -> bool {
             || next.is_word(&ctx.source, "SELECT")
             || next.is_word(&ctx.source, "WITH")
     });
-    let is_after_block = tokens[before].is_symbol(&ctx.source, ')')
-        || tokens[before].kind == TokenKind::Jinja;
+    let is_after_block =
+        tokens[before].is_symbol(&ctx.source, ')') || tokens[before].kind == TokenKind::Jinja;
     !is_after_block && !is_body && !is_in_cast(ctx, i)
 }
 
 fn is_in_cast(ctx: &FileContext, i: usize) -> bool {
     let tokens = ctx.tokens();
     let parenthesis = (0..i).rev().find(|&j| tokens[j].depth < tokens[i].depth);
-    parenthesis.and_then(|j| j.checked_sub(1)).is_some_and(|function| {
-        let name = tokens[function].text(&ctx.source).to_ascii_uppercase();
-        name.ends_with("CAST")
-    })
+    parenthesis
+        .and_then(|j| j.checked_sub(1))
+        .is_some_and(|function| {
+            let name = tokens[function].text(&ctx.source).to_ascii_uppercase();
+            name.ends_with("CAST")
+        })
 }

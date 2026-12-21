@@ -1,5 +1,5 @@
-use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{Expr, Query, Select, SelectItem, SetExpr, Statement, TableFactor, Value};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct ZeroLimitClause;
 
@@ -155,7 +155,12 @@ fn is_zero_literal(expr: &Expr) -> bool {
 /// Finds the `nth` (0-indexed) occurrence of `keyword` (case-insensitive,
 /// word-boundary, outside strings/comments) in `source`. Returns a 1-indexed
 /// (line, col) pair. Falls back to (1, 1) if not found.
-fn find_nth_keyword_pos(source: &str, skip_map: &SkipMap, keyword: &str, nth: usize) -> (usize, usize) {
+fn find_nth_keyword_pos(
+    source: &str,
+    skip_map: &SkipMap,
+    keyword: &str,
+    nth: usize,
+) -> (usize, usize) {
     let bytes = source.as_bytes();
     let len = bytes.len();
     let kw_upper: Vec<u8> = keyword.bytes().map(|b| b.to_ascii_uppercase()).collect();

@@ -59,8 +59,7 @@ fn two_create_indexes_two_violations() {
 
 #[test]
 fn mixed_indexes_one_violation() {
-    let sql =
-        "CREATE INDEX IF NOT EXISTS idx_safe ON t (a);\nCREATE INDEX idx_risky ON t (b)";
+    let sql = "CREATE INDEX IF NOT EXISTS idx_safe ON t (a);\nCREATE INDEX idx_risky ON t (b)";
     let diags = check(sql);
     assert_eq!(diags.len(), 1);
 }
@@ -114,7 +113,11 @@ fn create_index_with_where_clause_violation() {
 }
 
 fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
-    CreateIndexIfNotExists.check(&FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect)))
+    CreateIndexIfNotExists.check(&FileContext::from_source_with_dialect(
+        sql,
+        "test.sql",
+        Some(dialect),
+    ))
 }
 
 /// The line and column of each violation.

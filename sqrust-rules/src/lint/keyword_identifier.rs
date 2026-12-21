@@ -1,5 +1,5 @@
-use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Expr, Query, Select, SelectItem, SetExpr, Statement, TableFactor};
+use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 use std::collections::HashSet;
 
 pub struct KeywordIdentifier;
@@ -57,12 +57,7 @@ impl Rule for KeywordIdentifier {
     }
 }
 
-fn check_query(
-    query: &Query,
-    source: &str,
-    blocked: &HashSet<&str>,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_query(query: &Query, source: &str, blocked: &HashSet<&str>, diags: &mut Vec<Diagnostic>) {
     if let Some(with) = &query.with {
         for cte in &with.cte_tables {
             check_query(&cte.query, source, blocked, diags);
@@ -88,12 +83,7 @@ fn check_set_expr(
     }
 }
 
-fn check_select(
-    sel: &Select,
-    source: &str,
-    blocked: &HashSet<&str>,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_select(sel: &Select, source: &str, blocked: &HashSet<&str>, diags: &mut Vec<Diagnostic>) {
     // Check SELECT projection items.
     for item in &sel.projection {
         match item {

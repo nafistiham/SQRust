@@ -70,9 +70,7 @@ fn max_in_where_flagged() {
 
 #[test]
 fn aggregate_in_having_no_violation() {
-    let diags = check(
-        "SELECT dept, COUNT(*) FROM t GROUP BY dept HAVING COUNT(*) > 5",
-    );
+    let diags = check("SELECT dept, COUNT(*) FROM t GROUP BY dept HAVING COUNT(*) > 5");
     assert!(diags.is_empty());
 }
 
@@ -144,8 +142,14 @@ fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
 fn aggregate_inside_scalar_function_is_found() {
     let sql = "SELECT customer_id FROM orders WHERE COALESCE(SUM(amount), 0) > 100;";
     assert_eq!(check_in("ansi", sql).len(), 1);
-    assert_eq!(check("SELECT x FROM t WHERE CAST(SUM(x) AS INTEGER) > 0").len(), 1);
-    assert_eq!(check("SELECT x FROM t WHERE MAX(x) IS NULL OR y LIKE MIN(y)").len(), 2);
+    assert_eq!(
+        check("SELECT x FROM t WHERE CAST(SUM(x) AS INTEGER) > 0").len(),
+        1
+    );
+    assert_eq!(
+        check("SELECT x FROM t WHERE MAX(x) IS NULL OR y LIKE MIN(y)").len(),
+        2
+    );
 }
 
 #[test]

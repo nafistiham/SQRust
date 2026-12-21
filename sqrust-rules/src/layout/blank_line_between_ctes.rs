@@ -52,7 +52,10 @@ fn cte_list_after(ctx: &FileContext, with: usize) -> Option<CteList> {
 
     let mut end = cte_end(ctx, first)?;
     let mut commas = Vec::new();
-    while tokens.get(end).is_some_and(|token| token.is_symbol(&ctx.source, ',')) {
+    while tokens
+        .get(end)
+        .is_some_and(|token| token.is_symbol(&ctx.source, ','))
+    {
         let Some(next_end) = cte_end(ctx, end + 1) else {
             break;
         };
@@ -66,7 +69,11 @@ fn cte_list_after(ctx: &FileContext, with: usize) -> Option<CteList> {
 fn cte_end(ctx: &FileContext, i: usize) -> Option<usize> {
     named_cte_end(ctx, i).or_else(|| {
         let tokens = ctx.tokens();
-        let is_comma = |i: usize| tokens.get(i).is_some_and(|token| token.is_symbol(&ctx.source, ','));
+        let is_comma = |i: usize| {
+            tokens
+                .get(i)
+                .is_some_and(|token| token.is_symbol(&ctx.source, ','))
+        };
         // A dbt macro can write a whole CTE: `WITH a AS (...), {{ b() }}`.
         let is_macro = tokens.get(i)?.kind == TokenKind::Jinja;
         (is_macro && (is_comma(i - 1) || is_comma(i + 1))).then_some(i + 1)
@@ -98,9 +105,14 @@ fn named_cte_end(ctx: &FileContext, i: usize) -> Option<usize> {
 /// several parts, as in `orders_{{ year }}`.
 fn name_end(ctx: &FileContext, i: usize) -> Option<usize> {
     let tokens = ctx.tokens();
-    let is_name = |i: usize| tokens.get(i).is_some_and(|token| {
-        matches!(token.kind, TokenKind::Word | TokenKind::QuotedIdentifier | TokenKind::Jinja)
-    });
+    let is_name = |i: usize| {
+        tokens.get(i).is_some_and(|token| {
+            matches!(
+                token.kind,
+                TokenKind::Word | TokenKind::QuotedIdentifier | TokenKind::Jinja
+            )
+        })
+    };
     let mut end = i;
     while is_name(end) && (end == i || tokens[end - 1].end == tokens[end].start) {
         end += 1;

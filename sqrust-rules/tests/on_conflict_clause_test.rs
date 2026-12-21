@@ -145,7 +145,11 @@ fn on_conflict_do_update_violation() {
 }
 
 fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
-    OnConflictClause.check(&FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect)))
+    OnConflictClause.check(&FileContext::from_source_with_dialect(
+        sql,
+        "test.sql",
+        Some(dialect),
+    ))
 }
 
 #[test]

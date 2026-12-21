@@ -68,9 +68,7 @@ fn function_on_expression_not_flagged() {
 #[test]
 fn join_on_function_flagged() {
     // Both sides of the JOIN ON use a function on a column
-    let diags = check(
-        "SELECT * FROM t1 JOIN t2 ON LOWER(t1.col) = LOWER(t2.col)",
-    );
+    let diags = check("SELECT * FROM t1 JOIN t2 ON LOWER(t1.col) = LOWER(t2.col)");
     assert_eq!(diags.len(), 2);
 }
 

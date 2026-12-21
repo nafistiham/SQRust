@@ -1,5 +1,5 @@
-use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{BinaryOperator, Expr, Query, Select, SetExpr, Statement, TableFactor};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct ExcessiveWhereConditions {
     /// Maximum number of AND/OR operators allowed in a WHERE or HAVING clause.
@@ -37,12 +37,7 @@ impl Rule for ExcessiveWhereConditions {
 
 // ── AST walking ───────────────────────────────────────────────────────────────
 
-fn check_query(
-    query: &Query,
-    max: usize,
-    ctx: &FileContext,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_query(query: &Query, max: usize, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     // Visit CTEs.
     if let Some(with) = &query.with {
         for cte in &with.cte_tables {
@@ -53,12 +48,7 @@ fn check_query(
     check_set_expr(&query.body, max, ctx, diags);
 }
 
-fn check_set_expr(
-    expr: &SetExpr,
-    max: usize,
-    ctx: &FileContext,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_set_expr(expr: &SetExpr, max: usize, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     match expr {
         SetExpr::Select(sel) => {
             check_select(sel, max, ctx, diags);
@@ -74,12 +64,7 @@ fn check_set_expr(
     }
 }
 
-fn check_select(
-    sel: &Select,
-    max: usize,
-    ctx: &FileContext,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_select(sel: &Select, max: usize, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     // Check WHERE clause.
     if let Some(selection) = &sel.selection {
         let n = count_conditions(selection);

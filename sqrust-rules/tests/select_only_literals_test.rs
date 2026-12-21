@@ -15,10 +15,7 @@ fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
 
 #[test]
 fn rule_name_is_correct() {
-    assert_eq!(
-        SelectOnlyLiterals.name(),
-        "Structure/SelectOnlyLiterals"
-    );
+    assert_eq!(SelectOnlyLiterals.name(), "Structure/SelectOnlyLiterals");
 }
 
 // ── parse error ───────────────────────────────────────────────────────────────
@@ -113,11 +110,7 @@ fn select_column_from_table_no_violation() {
 #[test]
 fn select_null_no_from_one_violation() {
     let diags = check("SELECT NULL");
-    assert_eq!(
-        diags.len(),
-        1,
-        "SELECT NULL with no FROM should be flagged"
-    );
+    assert_eq!(diags.len(), 1, "SELECT NULL with no FROM should be flagged");
 }
 
 // ── two literal-only SELECT statements — 2 violations ─────────────────────────

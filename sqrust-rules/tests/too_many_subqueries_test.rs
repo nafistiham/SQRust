@@ -50,10 +50,7 @@ fn three_subqueries_at_default_max_no_violation() {
     // Three scalar subqueries in SELECT list
     let sql = "SELECT (SELECT 1), (SELECT 2), (SELECT 3) FROM t";
     let diags = check(sql);
-    assert!(
-        diags.is_empty(),
-        "3 subqueries at max=3 should not trigger"
-    );
+    assert!(diags.is_empty(), "3 subqueries at max=3 should not trigger");
 }
 
 // ── 4 subqueries over default max=3 — 1 violation ────────────────────────────

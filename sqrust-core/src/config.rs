@@ -64,7 +64,6 @@ pub struct RulesConfig {
     /// Rules to turn on that are off by default. `sqrust rules` marks them.
     #[serde(default)]
     pub enable: Vec<String>,
-
     // ── Option B (reserved, not yet active) ─────────────────────────────────
     // The fields below are planned for v0.2.0. They are commented out so the
     // parser rejects them with a clear error rather than silently ignoring them,
@@ -87,8 +86,7 @@ impl Config {
         if let Some(path) = find_config(start) {
             let content = fs::read_to_string(&path)
                 .map_err(|e| format!("Cannot read {}: {}", path.display(), e))?;
-            toml::from_str(&content)
-                .map_err(|e| format!("Invalid sqrust.toml: {}", e))
+            toml::from_str(&content).map_err(|e| format!("Invalid sqrust.toml: {}", e))
         } else {
             Ok(Config::default())
         }
@@ -181,12 +179,17 @@ mod tests {
 
     #[test]
     fn disable_list_parsed() {
-        let cfg = parse(r#"
+        let cfg = parse(
+            r#"
 [rules]
 disable = ["Convention/SelectStar", "Layout/LongLines"]
-"#);
+"#,
+        );
         assert_eq!(cfg.rules.disable.len(), 2);
-        assert!(cfg.rules.disable.contains(&"Convention/SelectStar".to_string()));
+        assert!(cfg
+            .rules
+            .disable
+            .contains(&"Convention/SelectStar".to_string()));
     }
 
     struct Named(&'static str, bool);
@@ -228,28 +231,37 @@ disable = ["Convention/SelectStar", "Layout/LongLines"]
 
     #[test]
     fn exclude_patterns_parsed() {
-        let cfg = parse(r#"
+        let cfg = parse(
+            r#"
 [sqrust]
 exclude = ["dbt_packages/**", "target/**"]
-"#);
+"#,
+        );
         assert_eq!(cfg.sqrust.exclude.len(), 2);
     }
 
     #[test]
     fn dialect_parsed() {
-        let cfg = parse(r#"
+        let cfg = parse(
+            r#"
 [sqrust]
 dialect = "bigquery"
-"#);
+"#,
+        );
         assert_eq!(cfg.sqrust.dialect.as_deref(), Some("bigquery"));
     }
 
     #[test]
     fn unknown_field_rejected() {
-        let result: Result<Config, _> = toml::from_str(r#"
+        let result: Result<Config, _> = toml::from_str(
+            r#"
 [rules]
 select = ["Convention"]
-"#);
-        assert!(result.is_err(), "select is not yet supported and should be rejected");
+"#,
+        );
+        assert!(
+            result.is_err(),
+            "select is not yet supported and should be rejected"
+        );
     }
 }

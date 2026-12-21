@@ -7,7 +7,10 @@ fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
 
 #[test]
 fn rule_name_is_correct() {
-    assert_eq!(InconsistentColumnReference.name(), "Ambiguous/InconsistentColumnReference");
+    assert_eq!(
+        InconsistentColumnReference.name(),
+        "Ambiguous/InconsistentColumnReference"
+    );
 }
 
 #[test]
@@ -52,7 +55,12 @@ fn mixed_in_both_clauses_flagged_twice() {
 fn message_mentions_positional_or_reference() {
     let d = check("SELECT id, name FROM t ORDER BY 1, name");
     let msg = d[0].message.to_lowercase();
-    assert!(msg.contains("positional") || msg.contains("reference") || msg.contains("consistent") || msg.contains("mix"));
+    assert!(
+        msg.contains("positional")
+            || msg.contains("reference")
+            || msg.contains("consistent")
+            || msg.contains("mix")
+    );
 }
 
 #[test]

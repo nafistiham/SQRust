@@ -1,7 +1,7 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{
     Expr, Query, Select, SelectItem, SetExpr, Statement, TableFactor, UnaryOperator,
 };
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 
 pub struct NegatedNotLike;
 
@@ -31,7 +31,11 @@ fn check_statement(stmt: &Statement, ctx: &FileContext, diags: &mut Vec<Diagnost
                 check_query(src, ctx, diags);
             }
         }
-        Statement::Update { selection, assignments, .. } => {
+        Statement::Update {
+            selection,
+            assignments,
+            ..
+        } => {
             if let Some(expr) = selection {
                 check_expr(expr, ctx, diags);
             }
@@ -124,7 +128,10 @@ fn negated_predicate_message(inner: &Expr) -> Option<&'static str> {
 
 fn check_expr(expr: &Expr, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     match expr {
-        Expr::UnaryOp { op: UnaryOperator::Not, expr: inner } => {
+        Expr::UnaryOp {
+            op: UnaryOperator::Not,
+            expr: inner,
+        } => {
             // Check if the direct inner expression is a flagged predicate.
             // Note: NOT (expr) produces Nested as the inner node — we do NOT unwrap
             // Nested here, so `NOT (col LIKE x)` is not flagged (parens change form).
@@ -150,7 +157,12 @@ fn check_expr(expr: &Expr, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
         Expr::Nested(inner) => {
             check_expr(inner, ctx, diags);
         }
-        Expr::Case { operand, conditions, results, else_result } => {
+        Expr::Case {
+            operand,
+            conditions,
+            results,
+            else_result,
+        } => {
             if let Some(op) = operand {
                 check_expr(op, ctx, diags);
             }
@@ -164,22 +176,42 @@ fn check_expr(expr: &Expr, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
                 check_expr(else_e, ctx, diags);
             }
         }
-        Expr::InList { expr: inner, list, .. } => {
+        Expr::InList {
+            expr: inner, list, ..
+        } => {
             check_expr(inner, ctx, diags);
             for e in list {
                 check_expr(e, ctx, diags);
             }
         }
-        Expr::InSubquery { expr: inner, subquery, .. } => {
+        Expr::InSubquery {
+            expr: inner,
+            subquery,
+            ..
+        } => {
             check_expr(inner, ctx, diags);
             check_query(subquery, ctx, diags);
         }
-        Expr::Between { expr: inner, low, high, .. } => {
+        Expr::Between {
+            expr: inner,
+            low,
+            high,
+            ..
+        } => {
             check_expr(inner, ctx, diags);
             check_expr(low, ctx, diags);
             check_expr(high, ctx, diags);
         }
-        Expr::Like { expr: inner, pattern, .. } | Expr::ILike { expr: inner, pattern, .. } => {
+        Expr::Like {
+            expr: inner,
+            pattern,
+            ..
+        }
+        | Expr::ILike {
+            expr: inner,
+            pattern,
+            ..
+        } => {
             check_expr(inner, ctx, diags);
             check_expr(pattern, ctx, diags);
         }

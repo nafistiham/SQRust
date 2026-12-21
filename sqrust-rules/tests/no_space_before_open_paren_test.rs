@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::layout::no_space_before_open_paren::NoSpaceBeforeOpenParen;
 use sqrust_core::Rule;
+use sqrust_rules::layout::no_space_before_open_paren::NoSpaceBeforeOpenParen;
 
 fn ctx(src: &str) -> FileContext {
     FileContext::from_source(src, "test.sql")
@@ -10,7 +10,10 @@ fn ctx(src: &str) -> FileContext {
 
 #[test]
 fn rule_name_is_correct() {
-    assert_eq!(NoSpaceBeforeOpenParen.name(), "Layout/NoSpaceBeforeOpenParen");
+    assert_eq!(
+        NoSpaceBeforeOpenParen.name(),
+        "Layout/NoSpaceBeforeOpenParen"
+    );
 }
 
 // ── No violation: function calls without tab ──────────────────────────────────

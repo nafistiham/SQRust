@@ -38,7 +38,11 @@ fn fmt_roundtrip(content: &str) -> (Option<i32>, String) {
 #[test]
 fn fmt_does_not_panic_on_multiple_string_literals() {
     let (code, _) = fmt_roundtrip("SELECT * FROM t WHERE a = 'x' AND b = 'y';\n");
-    assert_ne!(code, Some(101), "fmt panicked on SQL with two string literals");
+    assert_ne!(
+        code,
+        Some(101),
+        "fmt panicked on SQL with two string literals"
+    );
     assert_eq!(code, Some(0), "expected clean exit");
 }
 
@@ -70,7 +74,10 @@ fn fmt_preserves_multibyte_utf8_in_clean_file() {
 fn fmt_preserves_multibyte_utf8_while_fixing() {
     // Has a real violation (space before semicolon) AND non-ASCII content.
     let (_, after) = fmt_roundtrip("SELECT 'café' ;\n");
-    assert_eq!(after, "SELECT 'café';\n", "fmt mangled non-ASCII while fixing");
+    assert_eq!(
+        after, "SELECT 'café';\n",
+        "fmt mangled non-ASCII while fixing"
+    );
 }
 
 #[test]
@@ -131,7 +138,10 @@ fn fmt_is_idempotent() {
     run_fmt(&sql);
     let second = fs::read_to_string(&sql).unwrap();
 
-    assert_eq!(first, second, "fmt is not idempotent — second run changed the file");
+    assert_eq!(
+        first, second,
+        "fmt is not idempotent — second run changed the file"
+    );
 }
 
 // ─── Unparseable input (dbt Jinja) ─────────────────────────────────────────
@@ -142,8 +152,7 @@ fn fmt_is_idempotent() {
 fn fmt_warns_when_formatting_an_unparseable_file() {
     let dir = TempDir::new().unwrap();
     let sql = dir.path().join("q.sql");
-    fs::write(&sql, "SELECT *   \nFROM t WHERE WHERE a ;\n")
-        .unwrap();
+    fs::write(&sql, "SELECT *   \nFROM t WHERE WHERE a ;\n").unwrap();
 
     let output = Command::cargo_bin("sqrust")
         .unwrap()
@@ -159,18 +168,18 @@ fn fmt_warns_when_formatting_an_unparseable_file() {
 
     // The text-level fixes must still have been applied.
     let after = fs::read_to_string(&sql).unwrap();
-    assert_eq!(
-        after,
-        "SELECT *\nFROM t WHERE WHERE a;\n"
-    );
+    assert_eq!(after, "SELECT *\nFROM t WHERE WHERE a;\n");
 }
 
 #[test]
 fn fmt_formats_a_dbt_model_without_a_warning() {
     let dir = TempDir::new().unwrap();
     let sql = dir.path().join("q.sql");
-    fs::write(&sql, "{{ config(materialized='table') }}\nSELECT *   \nFROM {{ ref('stg') }} ;\n")
-        .unwrap();
+    fs::write(
+        &sql,
+        "{{ config(materialized='table') }}\nSELECT *   \nFROM {{ ref('stg') }} ;\n",
+    )
+    .unwrap();
 
     let output = Command::cargo_bin("sqrust")
         .unwrap()

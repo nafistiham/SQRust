@@ -1,5 +1,5 @@
-use sqrust_core::{is_word_byte, Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{Expr, Query, Select, SelectItem, SetExpr, Statement, TableFactor};
+use sqrust_core::{is_word_byte, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct NestedCaseInElse;
 
@@ -28,12 +28,7 @@ impl Rule for NestedCaseInElse {
 
 // ── AST walking ───────────────────────────────────────────────────────────────
 
-fn check_query(
-    q: &Query,
-    ctx: &FileContext,
-    else_count: &mut usize,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_query(q: &Query, ctx: &FileContext, else_count: &mut usize, diags: &mut Vec<Diagnostic>) {
     if let Some(with) = &q.with {
         for cte in &with.cte_tables {
             check_query(&cte.query, ctx, else_count, diags);
@@ -118,12 +113,7 @@ fn recurse_table_factor(
 
 /// Walk an expression. When we encounter a CASE whose ELSE is itself a CASE,
 /// emit a diagnostic, then continue recursing into both branches.
-fn walk_expr(
-    expr: &Expr,
-    ctx: &FileContext,
-    else_count: &mut usize,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn walk_expr(expr: &Expr, ctx: &FileContext, else_count: &mut usize, diags: &mut Vec<Diagnostic>) {
     match expr {
         Expr::Case {
             operand,
@@ -155,10 +145,9 @@ fn walk_expr(
                     let (line, col) = ctx.line_col(offset);
                     diags.push(Diagnostic {
                         rule: "Structure/NestedCaseInElse",
-                        message:
-                            "CASE expression has a nested CASE in its ELSE clause; \
+                        message: "CASE expression has a nested CASE in its ELSE clause; \
                              flatten with additional WHEN branches instead"
-                                .to_string(),
+                            .to_string(),
                         line,
                         col,
                     });
@@ -180,16 +169,15 @@ fn walk_expr(
         Expr::Cast { expr: inner, .. } => walk_expr(inner, ctx, else_count, diags),
         Expr::IsNull(inner) | Expr::IsNotNull(inner) => walk_expr(inner, ctx, else_count, diags),
         Expr::Between {
-            expr: e,
-            low,
-            high,
-            ..
+            expr: e, low, high, ..
         } => {
             walk_expr(e, ctx, else_count, diags);
             walk_expr(low, ctx, else_count, diags);
             walk_expr(high, ctx, else_count, diags);
         }
-        Expr::InList { expr: inner, list, .. } => {
+        Expr::InList {
+            expr: inner, list, ..
+        } => {
             walk_expr(inner, ctx, else_count, diags);
             for e in list {
                 walk_expr(e, ctx, else_count, diags);
@@ -207,7 +195,9 @@ fn walk_expr(
                 }
             }
         }
-        Expr::Subquery(q) | Expr::InSubquery { subquery: q, .. } | Expr::Exists { subquery: q, .. } => {
+        Expr::Subquery(q)
+        | Expr::InSubquery { subquery: q, .. }
+        | Expr::Exists { subquery: q, .. } => {
             check_query(q, ctx, else_count, diags);
         }
         _ => {}

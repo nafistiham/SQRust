@@ -1,5 +1,5 @@
-use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Expr, Query, Select, SelectItem, SetExpr, Statement, TableFactor, With};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule};
 
 pub struct SelectStar;
 
@@ -133,7 +133,11 @@ fn walk_expr(
 ) {
     match expr {
         Expr::Subquery(q) => check_query(q, src, rule, diags, search_from),
-        Expr::InSubquery { subquery, expr: inner, .. } => {
+        Expr::InSubquery {
+            subquery,
+            expr: inner,
+            ..
+        } => {
             walk_expr(inner, src, rule, diags, search_from);
             check_query(subquery, src, rule, diags, search_from);
         }

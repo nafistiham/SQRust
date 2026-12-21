@@ -21,8 +21,9 @@ impl Rule for UnicodeIdentifiers {
                 let (line, col) = ctx.line_col(at);
                 Diagnostic {
                     rule: self.name(),
-                    message: "Non-ASCII character found in SQL; use ASCII identifiers for portability"
-                        .to_string(),
+                    message:
+                        "Non-ASCII character found in SQL; use ASCII identifiers for portability"
+                            .to_string(),
                     line,
                     col,
                 }

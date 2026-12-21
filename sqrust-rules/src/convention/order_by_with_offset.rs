@@ -1,5 +1,5 @@
-use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Expr, Query, Select, SelectItem, SetExpr, Statement, TableFactor};
+use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 
 pub struct OrderByWithOffset;
 
@@ -97,11 +97,7 @@ fn collect_from_select(select: &Select, ctx: &FileContext, diags: &mut Vec<Diagn
     }
 }
 
-fn collect_from_table_factor(
-    factor: &TableFactor,
-    ctx: &FileContext,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn collect_from_table_factor(factor: &TableFactor, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     if let TableFactor::Derived { subquery, .. } = factor {
         collect_from_query(subquery, ctx, diags);
     }

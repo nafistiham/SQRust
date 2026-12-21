@@ -58,17 +58,15 @@ fn find_keyword(source: &str, keyword: &str, skip: &SkipMap) -> Vec<(usize, usiz
     let mut i = 0;
     while i + kw_len <= len {
         if !skip.is_skipped(i) && lower.as_bytes()[i..].starts_with(keyword.as_bytes()) {
-            let before_ok = i == 0
-                || {
-                    let b = bytes[i - 1];
-                    !b.is_ascii_alphanumeric() && b != b'_'
-                };
+            let before_ok = i == 0 || {
+                let b = bytes[i - 1];
+                !b.is_ascii_alphanumeric() && b != b'_'
+            };
             let after_pos = i + kw_len;
-            let after_ok = after_pos >= len
-                || {
-                    let b = bytes[after_pos];
-                    !b.is_ascii_alphanumeric() && b != b'_'
-                };
+            let after_ok = after_pos >= len || {
+                let b = bytes[after_pos];
+                !b.is_ascii_alphanumeric() && b != b'_'
+            };
             if before_ok && after_ok {
                 let (line, col) = line_col(source, i);
                 results.push((line, col));

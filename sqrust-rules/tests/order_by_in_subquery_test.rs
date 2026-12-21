@@ -38,9 +38,7 @@ fn top_level_order_by_no_violation() {
 
 #[test]
 fn cte_with_order_by_no_limit_one_violation() {
-    let diags = check(
-        "WITH cte AS (SELECT id FROM t ORDER BY id) SELECT * FROM cte",
-    );
+    let diags = check("WITH cte AS (SELECT id FROM t ORDER BY id) SELECT * FROM cte");
     assert_eq!(diags.len(), 1);
 }
 
@@ -48,9 +46,7 @@ fn cte_with_order_by_no_limit_one_violation() {
 
 #[test]
 fn cte_with_order_by_and_limit_no_violation() {
-    let diags = check(
-        "WITH cte AS (SELECT id FROM t ORDER BY id LIMIT 10) SELECT * FROM cte",
-    );
+    let diags = check("WITH cte AS (SELECT id FROM t ORDER BY id LIMIT 10) SELECT * FROM cte");
     assert!(diags.is_empty());
 }
 
@@ -58,9 +54,7 @@ fn cte_with_order_by_and_limit_no_violation() {
 
 #[test]
 fn cte_with_order_by_and_offset_no_violation() {
-    let diags = check(
-        "WITH cte AS (SELECT id FROM t ORDER BY id OFFSET 5) SELECT * FROM cte",
-    );
+    let diags = check("WITH cte AS (SELECT id FROM t ORDER BY id OFFSET 5) SELECT * FROM cte");
     assert!(diags.is_empty());
 }
 
@@ -68,9 +62,7 @@ fn cte_with_order_by_and_offset_no_violation() {
 
 #[test]
 fn subquery_in_from_order_by_no_limit_one_violation() {
-    let diags = check(
-        "SELECT * FROM (SELECT id FROM t ORDER BY id) AS s",
-    );
+    let diags = check("SELECT * FROM (SELECT id FROM t ORDER BY id) AS s");
     assert_eq!(diags.len(), 1);
 }
 
@@ -78,9 +70,7 @@ fn subquery_in_from_order_by_no_limit_one_violation() {
 
 #[test]
 fn subquery_in_from_order_by_with_limit_no_violation() {
-    let diags = check(
-        "SELECT * FROM (SELECT id FROM t ORDER BY id LIMIT 10) AS s",
-    );
+    let diags = check("SELECT * FROM (SELECT id FROM t ORDER BY id LIMIT 10) AS s");
     assert!(diags.is_empty());
 }
 
@@ -88,9 +78,7 @@ fn subquery_in_from_order_by_with_limit_no_violation() {
 
 #[test]
 fn subquery_in_where_order_by_one_violation() {
-    let diags = check(
-        "SELECT * FROM t WHERE id IN (SELECT id FROM u ORDER BY id)",
-    );
+    let diags = check("SELECT * FROM t WHERE id IN (SELECT id FROM u ORDER BY id)");
     assert_eq!(diags.len(), 1);
 }
 
@@ -98,9 +86,7 @@ fn subquery_in_where_order_by_one_violation() {
 
 #[test]
 fn no_order_by_in_subquery_no_violation() {
-    let diags = check(
-        "SELECT * FROM (SELECT id FROM t) AS s",
-    );
+    let diags = check("SELECT * FROM (SELECT id FROM t) AS s");
     assert!(diags.is_empty());
 }
 
@@ -118,9 +104,7 @@ fn multiple_subqueries_with_order_by_multiple_violations() {
 
 #[test]
 fn line_col_is_nonzero() {
-    let diags = check(
-        "SELECT * FROM (SELECT id FROM t ORDER BY id) AS s",
-    );
+    let diags = check("SELECT * FROM (SELECT id FROM t ORDER BY id) AS s");
     assert_eq!(diags.len(), 1);
     assert!(diags[0].line >= 1);
     assert!(diags[0].col >= 1);
@@ -130,9 +114,7 @@ fn line_col_is_nonzero() {
 
 #[test]
 fn message_format_is_correct() {
-    let diags = check(
-        "SELECT * FROM (SELECT id FROM t ORDER BY id) AS s",
-    );
+    let diags = check("SELECT * FROM (SELECT id FROM t ORDER BY id) AS s");
     assert_eq!(diags.len(), 1);
     assert_eq!(
         diags[0].message,
@@ -144,9 +126,7 @@ fn message_format_is_correct() {
 
 #[test]
 fn subquery_with_limit_is_exempt() {
-    let diags = check(
-        "SELECT * FROM (SELECT id FROM t ORDER BY id LIMIT 10) AS s",
-    );
+    let diags = check("SELECT * FROM (SELECT id FROM t ORDER BY id LIMIT 10) AS s");
     assert!(diags.is_empty());
 }
 
@@ -154,9 +134,7 @@ fn subquery_with_limit_is_exempt() {
 
 #[test]
 fn top_level_order_by_nested_no_order_by_no_violation() {
-    let diags = check(
-        "SELECT * FROM (SELECT id FROM t) AS s ORDER BY id",
-    );
+    let diags = check("SELECT * FROM (SELECT id FROM t) AS s ORDER BY id");
     assert!(diags.is_empty());
 }
 
@@ -172,7 +150,8 @@ fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
 fn order_by_that_picks_rows_no_violation() {
     let sql = "SELECT id FROM (SELECT id FROM orders ORDER BY amount DESC FETCH FIRST 1 ROW ONLY) AS top_order;";
     assert!(check_in("ansi", sql).is_empty());
-    let sql = "SELECT id FROM (SELECT DISTINCT ON (id) id, day FROM t ORDER BY id, day DESC) AS latest";
+    let sql =
+        "SELECT id FROM (SELECT DISTINCT ON (id) id, day FROM t ORDER BY id, day DESC) AS latest";
     assert!(check_in("postgres", sql).is_empty());
 }
 

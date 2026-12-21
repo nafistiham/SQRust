@@ -1,5 +1,5 @@
-use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{Expr, Query, Select, SelectItem, SetExpr, Statement, TableFactor};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct CaseWhenCount {
     /// Maximum number of WHEN clauses allowed per CASE expression.
@@ -32,7 +32,13 @@ impl Rule for CaseWhenCount {
 
         for stmt in &ctx.statements {
             if let Statement::Query(query) = stmt {
-                check_query(query, self.max_when_clauses, ctx, &mut case_occurrence, &mut diags);
+                check_query(
+                    query,
+                    self.max_when_clauses,
+                    ctx,
+                    &mut case_occurrence,
+                    &mut diags,
+                );
             }
         }
 
@@ -172,7 +178,9 @@ fn check_expr(
             check_expr(inner, max, ctx, occurrence, diags);
         }
         Expr::Subquery(q) => check_query(q, max, ctx, occurrence, diags),
-        Expr::InSubquery { subquery, expr: e, .. } => {
+        Expr::InSubquery {
+            subquery, expr: e, ..
+        } => {
             check_expr(e, max, ctx, occurrence, diags);
             check_query(subquery, max, ctx, occurrence, diags);
         }
@@ -202,7 +210,12 @@ fn check_expr(
 /// Find the `nth` occurrence (0-indexed) of a keyword (case-insensitive,
 /// word-boundary, outside strings/comments) in `source`.
 /// Returns a 1-indexed (line, col) pair. Falls back to (1, 1) if not found.
-fn find_nth_keyword_pos(source: &str, skip_map: &SkipMap, keyword: &str, nth: usize) -> (usize, usize) {
+fn find_nth_keyword_pos(
+    source: &str,
+    skip_map: &SkipMap,
+    keyword: &str,
+    nth: usize,
+) -> (usize, usize) {
     let bytes = source.as_bytes();
     let len = bytes.len();
     let kw_upper: Vec<u8> = keyword.bytes().map(|b| b.to_ascii_uppercase()).collect();

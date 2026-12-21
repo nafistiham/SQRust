@@ -68,17 +68,14 @@ fn no_join_no_violation() {
 
 #[test]
 fn two_full_outer_joins_two_violations() {
-    let diags = check(
-        "SELECT * FROM a FULL OUTER JOIN b ON a.id = b.id FULL OUTER JOIN c ON a.id = c.id",
-    );
+    let diags =
+        check("SELECT * FROM a FULL OUTER JOIN b ON a.id = b.id FULL OUTER JOIN c ON a.id = c.id");
     assert_eq!(diags.len(), 2);
 }
 
 #[test]
 fn full_outer_join_in_subquery_violation() {
-    let diags = check(
-        "SELECT * FROM (SELECT * FROM a FULL OUTER JOIN b ON a.id = b.id) sub",
-    );
+    let diags = check("SELECT * FROM (SELECT * FROM a FULL OUTER JOIN b ON a.id = b.id) sub");
     assert_eq!(diags.len(), 1);
 }
 
@@ -103,8 +100,7 @@ fn line_col_nonzero() {
 
 #[test]
 fn full_outer_join_in_cte_violation() {
-    let sql =
-        "WITH cte AS (SELECT * FROM a FULL OUTER JOIN b ON a.id = b.id) SELECT * FROM cte";
+    let sql = "WITH cte AS (SELECT * FROM a FULL OUTER JOIN b ON a.id = b.id) SELECT * FROM cte";
     let diags = check(sql);
     assert_eq!(diags.len(), 1);
 }

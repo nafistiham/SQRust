@@ -121,7 +121,11 @@ fn multiple_update_statements_each_with_duplicate_two_violations() {
 }
 
 fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
-    UpdateSetDuplicate.check(&FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect)))
+    UpdateSetDuplicate.check(&FileContext::from_source_with_dialect(
+        sql,
+        "test.sql",
+        Some(dialect),
+    ))
 }
 
 /// The line and column of each violation.
@@ -134,7 +138,10 @@ fn quoted_columns_keep_their_case() {
     let sql = "UPDATE metrics SET \"Sales\" = 1, \"sales\" = 2 WHERE id = 1;";
     assert!(check_in("postgres", sql).is_empty());
     assert_eq!(check_in("duckdb", sql).len(), 1);
-    assert_eq!(check_in("postgres", "UPDATE t SET Sales = 1, \"sales\" = 2").len(), 1);
+    assert_eq!(
+        check_in("postgres", "UPDATE t SET Sales = 1, \"sales\" = 2").len(),
+        1
+    );
 }
 
 #[test]

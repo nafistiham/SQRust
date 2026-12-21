@@ -17,10 +17,31 @@ impl Rule for ExplicitAlias {
 
         // SQL keywords that can follow a table reference (not an alias)
         let non_alias_keywords: &[&[u8]] = &[
-            b"WHERE", b"ON", b"SET", b"GROUP", b"ORDER", b"HAVING", b"LIMIT",
-            b"UNION", b"INTERSECT", b"EXCEPT", b"JOIN", b"INNER", b"LEFT",
-            b"RIGHT", b"FULL", b"OUTER", b"CROSS", b"LATERAL", b"USING",
-            b"FETCH", b"OFFSET", b"FOR", b"INTO", b"VALUES", b"RETURNING",
+            b"WHERE",
+            b"ON",
+            b"SET",
+            b"GROUP",
+            b"ORDER",
+            b"HAVING",
+            b"LIMIT",
+            b"UNION",
+            b"INTERSECT",
+            b"EXCEPT",
+            b"JOIN",
+            b"INNER",
+            b"LEFT",
+            b"RIGHT",
+            b"FULL",
+            b"OUTER",
+            b"CROSS",
+            b"LATERAL",
+            b"USING",
+            b"FETCH",
+            b"OFFSET",
+            b"FOR",
+            b"INTO",
+            b"VALUES",
+            b"RETURNING",
         ];
 
         let mut i = 0;
@@ -53,7 +74,12 @@ impl Rule for ExplicitAlias {
             if is_from || is_join {
                 // Skip whitespace after FROM/JOIN
                 let mut j = we;
-                while j < len && (bytes[j] == b' ' || bytes[j] == b'\t' || bytes[j] == b'\n' || bytes[j] == b'\r') {
+                while j < len
+                    && (bytes[j] == b' '
+                        || bytes[j] == b'\t'
+                        || bytes[j] == b'\n'
+                        || bytes[j] == b'\r')
+                {
                     j += 1;
                 }
                 if j >= len || !skip.is_code(j) {
@@ -68,10 +94,14 @@ impl Rule for ExplicitAlias {
                     let mut k = j;
                     while k < len {
                         if skip.is_code(k) {
-                            if bytes[k] == b'(' { depth += 1; }
-                            else if bytes[k] == b')' {
+                            if bytes[k] == b'(' {
+                                depth += 1;
+                            } else if bytes[k] == b')' {
                                 depth -= 1;
-                                if depth == 0 { k += 1; break; }
+                                if depth == 0 {
+                                    k += 1;
+                                    break;
+                                }
                             }
                         }
                         k += 1;
@@ -93,12 +123,24 @@ impl Rule for ExplicitAlias {
 
                 // Skip whitespace after table/subquery
                 let mut k = table_end;
-                while k < len && (bytes[k] == b' ' || bytes[k] == b'\t' || bytes[k] == b'\n' || bytes[k] == b'\r') {
+                while k < len
+                    && (bytes[k] == b' '
+                        || bytes[k] == b'\t'
+                        || bytes[k] == b'\n'
+                        || bytes[k] == b'\r')
+                {
                     k += 1;
                 }
 
                 // Check what's next
-                if k >= len || !skip.is_code(k) || bytes[k] == b'\n' || bytes[k] == b'\r' || bytes[k] == b',' || bytes[k] == b')' || bytes[k] == b';' {
+                if k >= len
+                    || !skip.is_code(k)
+                    || bytes[k] == b'\n'
+                    || bytes[k] == b'\r'
+                    || bytes[k] == b','
+                    || bytes[k] == b')'
+                    || bytes[k] == b';'
+                {
                     i = we;
                     continue;
                 }
@@ -119,7 +161,9 @@ impl Rule for ExplicitAlias {
                     }
 
                     // Check if it's a non-alias keyword
-                    let is_non_alias = non_alias_keywords.iter().any(|kw| next_word.eq_ignore_ascii_case(kw));
+                    let is_non_alias = non_alias_keywords
+                        .iter()
+                        .any(|kw| next_word.eq_ignore_ascii_case(kw));
                     if is_non_alias {
                         i = we;
                         continue;

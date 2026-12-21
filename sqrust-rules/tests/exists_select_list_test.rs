@@ -73,9 +73,8 @@ fn exists_in_subquery_one_violation() {
 
 #[test]
 fn exists_in_cte_one_violation() {
-    let diags = check(
-        "WITH c AS (SELECT * FROM t WHERE EXISTS (SELECT col FROM s)) SELECT * FROM c",
-    );
+    let diags =
+        check("WITH c AS (SELECT * FROM t WHERE EXISTS (SELECT col FROM s)) SELECT * FROM c");
     assert_eq!(diags.len(), 1);
 }
 
@@ -91,8 +90,7 @@ fn parse_error_returns_no_violations() {
 
 #[test]
 fn exists_with_qualified_col_ref_one_violation() {
-    let diags =
-        check("SELECT * FROM t WHERE EXISTS (SELECT s.id FROM s WHERE s.id = t.id)");
+    let diags = check("SELECT * FROM t WHERE EXISTS (SELECT s.id FROM s WHERE s.id = t.id)");
     assert_eq!(diags.len(), 1);
 }
 

@@ -15,7 +15,10 @@ fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
 
 #[test]
 fn rule_name_is_correct() {
-    assert_eq!(DuplicateGroupByColumn.name(), "Structure/DuplicateGroupByColumn");
+    assert_eq!(
+        DuplicateGroupByColumn.name(),
+        "Structure/DuplicateGroupByColumn"
+    );
 }
 
 // ── violations ───────────────────────────────────────────────────────────────
@@ -42,7 +45,11 @@ fn three_columns_one_duplicate_violation() {
 fn violation_message_contains_column_name() {
     let diags = check("SELECT a, COUNT(*) FROM t GROUP BY a, b, a");
     assert_eq!(diags.len(), 1);
-    assert!(diags[0].message.contains('a'), "message should mention 'a': {}", diags[0].message);
+    assert!(
+        diags[0].message.contains('a'),
+        "message should mention 'a': {}",
+        diags[0].message
+    );
 }
 
 #[test]
@@ -81,9 +88,8 @@ fn group_by_1_no_violation() {
 
 #[test]
 fn two_tables_no_violation() {
-    let diags = check(
-        "SELECT a, COUNT(*) FROM t1 GROUP BY a; SELECT b, COUNT(*) FROM t2 GROUP BY b",
-    );
+    let diags =
+        check("SELECT a, COUNT(*) FROM t1 GROUP BY a; SELECT b, COUNT(*) FROM t2 GROUP BY b");
     assert!(diags.is_empty());
 }
 

@@ -42,8 +42,23 @@ enum Place {
 
 /// Words that end the condition of a join. After JOIN a new one can start.
 const CLAUSES: &[&str] = &[
-    "APPLY", "WHERE", "GROUP", "HAVING", "QUALIFY", "WINDOW", "ORDER", "LIMIT", "OFFSET", "UNION",
-    "INTERSECT", "EXCEPT", "SET", "CONFLICT", "DUPLICATE", "RETURNING", "SELECT",
+    "APPLY",
+    "WHERE",
+    "GROUP",
+    "HAVING",
+    "QUALIFY",
+    "WINDOW",
+    "ORDER",
+    "LIMIT",
+    "OFFSET",
+    "UNION",
+    "INTERSECT",
+    "EXCEPT",
+    "SET",
+    "CONFLICT",
+    "DUPLICATE",
+    "RETURNING",
+    "SELECT",
 ];
 
 /// The first word of every subquery in a JOIN ... ON condition, however deep in

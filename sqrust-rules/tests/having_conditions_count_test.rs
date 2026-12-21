@@ -82,10 +82,7 @@ fn three_conditions_default_max_no_violation() {
 fn five_conditions_at_default_max_no_violation() {
     // 5 conditions = 4 AND ops; 5 == max=5 — no flag
     let diags = check(&make_having(5));
-    assert!(
-        diags.is_empty(),
-        "5 conditions at max=5 should not trigger"
-    );
+    assert!(diags.is_empty(), "5 conditions at max=5 should not trigger");
 }
 
 // ── default max: 6 conditions (5 AND ops) — over max — 1 violation ───────────
@@ -192,5 +189,8 @@ fn mixed_and_or_counted() {
 fn single_having_condition_no_violation() {
     // HAVING count(*) > 0 — 1 condition, 0 AND/OR ops; 1 <= max=5 — no flag
     let diags = check("SELECT id FROM t GROUP BY id HAVING count(*) > 0");
-    assert!(diags.is_empty(), "A single HAVING condition should not flag");
+    assert!(
+        diags.is_empty(),
+        "A single HAVING condition should not flag"
+    );
 }

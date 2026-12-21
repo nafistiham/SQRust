@@ -1,5 +1,5 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Query, SetExpr, Statement, TableFactor};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 use std::collections::HashMap;
 
 pub struct DuplicateCteNames;

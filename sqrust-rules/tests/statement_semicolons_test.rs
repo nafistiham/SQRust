@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::layout::statement_semicolons::StatementSemicolons;
 use sqrust_core::Rule;
+use sqrust_rules::layout::statement_semicolons::StatementSemicolons;
 
 fn ctx(src: &str) -> FileContext {
     FileContext::from_source(src, "test.sql")
@@ -117,19 +117,26 @@ fn violation_on_multiline_points_to_last_non_empty_line() {
 #[test]
 fn correct_message_text() {
     let diags = StatementSemicolons.check(&ctx("SELECT 1"));
-    assert_eq!(diags[0].message, "SQL statement is missing a trailing semicolon");
+    assert_eq!(
+        diags[0].message,
+        "SQL statement is missing a trailing semicolon"
+    );
 }
 
 #[test]
 fn comment_after_the_semicolon_produces_no_violation() {
     let sql = "-- load users; dedupe later\nSELECT id\nFROM users;\n-- end of file\n";
     assert!(StatementSemicolons.check(&ctx(sql)).is_empty());
-    assert!(StatementSemicolons.check(&ctx("SELECT 1; /* end */")).is_empty());
+    assert!(StatementSemicolons
+        .check(&ctx("SELECT 1; /* end */"))
+        .is_empty());
 }
 
 #[test]
 fn file_with_only_comments_produces_no_violation() {
-    assert!(StatementSemicolons.check(&ctx("-- nothing here\n/* yet */\n")).is_empty());
+    assert!(StatementSemicolons
+        .check(&ctx("-- nothing here\n/* yet */\n"))
+        .is_empty());
 }
 
 #[test]

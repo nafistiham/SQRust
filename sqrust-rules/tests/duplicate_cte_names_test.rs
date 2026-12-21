@@ -64,7 +64,8 @@ fn three_ctes_all_same_name_one_violation() {
 
 #[test]
 fn two_different_duplicate_names_two_violations() {
-    let sql = "WITH a AS (SELECT 1), b AS (SELECT 2), a AS (SELECT 3), b AS (SELECT 4) SELECT * FROM a";
+    let sql =
+        "WITH a AS (SELECT 1), b AS (SELECT 2), a AS (SELECT 3), b AS (SELECT 4) SELECT * FROM a";
     let diags = check(sql);
     assert_eq!(diags.len(), 2);
 }

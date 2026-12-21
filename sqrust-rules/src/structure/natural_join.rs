@@ -1,5 +1,5 @@
-use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Join, JoinConstraint, JoinOperator, Query, SetExpr, Statement, TableFactor};
+use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 
 pub struct NaturalJoin;
 
@@ -83,7 +83,9 @@ fn check_join(join: &Join, source: &str, rule: &'static str, diags: &mut Vec<Dia
         let (line, col) = find_keyword_pos(source, "NATURAL");
         diags.push(Diagnostic {
             rule,
-            message: "NATURAL JOIN depends on column naming conventions; use explicit JOIN ON instead".to_string(),
+            message:
+                "NATURAL JOIN depends on column naming conventions; use explicit JOIN ON instead"
+                    .to_string(),
             line,
             col,
         });

@@ -1,6 +1,6 @@
 use super::wildcard_in_union::wildcard_position;
-use sqrust_core::{Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Query, SetExpr, Statement, TableFactor};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct SelectStarInCTE;
 
@@ -30,11 +30,7 @@ impl Rule for SelectStarInCTE {
 
 /// Walk the query. If it has a WITH clause, check each CTE body for SELECT *.
 /// The main query body is NOT checked — only CTE bodies.
-fn check_query_for_cte_stars(
-    query: &Query,
-    rule: &'static str,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_query_for_cte_stars(query: &Query, rule: &'static str, diags: &mut Vec<Diagnostic>) {
     if let Some(with) = &query.with {
         for cte in &with.cte_tables {
             let cte_name = cte.alias.name.value.as_str();
@@ -44,12 +40,7 @@ fn check_query_for_cte_stars(
             if let Some(inner_with) = &cte.query.with {
                 for inner_cte in &inner_with.cte_tables {
                     let inner_name = inner_cte.alias.name.value.as_str();
-                    check_set_expr_for_stars(
-                        &inner_cte.query.body,
-                        inner_name,
-                        rule,
-                        diags,
-                    );
+                    check_set_expr_for_stars(&inner_cte.query.body, inner_name, rule, diags);
                 }
             }
         }
@@ -87,12 +78,7 @@ fn check_set_expr_for_stars(
             for twj in &sel.from {
                 check_table_factor_for_stars(&twj.relation, cte_name, rule, diags);
                 for join in &twj.joins {
-                    check_table_factor_for_stars(
-                        &join.relation,
-                        cte_name,
-                        rule,
-                        diags,
-                    );
+                    check_table_factor_for_stars(&join.relation, cte_name, rule, diags);
                 }
             }
         }
@@ -110,21 +96,13 @@ fn check_set_expr_for_stars(
 /// Walk a SetExpr that is part of the MAIN query body, looking only for nested
 /// subqueries that themselves introduce CTEs. CTE bodies inside those nested
 /// subqueries are also checked.
-fn check_set_expr_for_nested_ctes(
-    body: &SetExpr,
-    rule: &'static str,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_set_expr_for_nested_ctes(body: &SetExpr, rule: &'static str, diags: &mut Vec<Diagnostic>) {
     match body {
         SetExpr::Select(sel) => {
             for twj in &sel.from {
                 check_table_factor_for_nested_ctes(&twj.relation, rule, diags);
                 for join in &twj.joins {
-                    check_table_factor_for_nested_ctes(
-                        &join.relation,
-                        rule,
-                        diags,
-                    );
+                    check_table_factor_for_nested_ctes(&join.relation, rule, diags);
                 }
             }
         }

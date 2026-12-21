@@ -1,6 +1,8 @@
+use sqlparser::ast::{
+    Join, JoinConstraint, JoinOperator, Query, Select, SetExpr, Statement, TableFactor,
+    TableWithJoins,
+};
 use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule};
-use sqlparser::ast::{Join, JoinConstraint, JoinOperator, Query, Select, SetExpr, Statement,
-    TableFactor, TableWithJoins};
 
 pub struct NoUsingClause;
 

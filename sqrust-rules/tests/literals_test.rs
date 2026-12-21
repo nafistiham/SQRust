@@ -26,10 +26,7 @@ fn lowercase_true_flagged() {
     let diags = check("SELECT * FROM t WHERE active = true");
     assert_eq!(diags.len(), 1);
     assert_eq!(diags[0].rule, "Capitalisation/Literals");
-    assert_eq!(
-        diags[0].message,
-        "Literal 'true' should be 'TRUE'"
-    );
+    assert_eq!(diags[0].message, "Literal 'true' should be 'TRUE'");
     assert_eq!(diags[0].line, 1);
     assert_eq!(diags[0].col, 32);
 }
@@ -124,7 +121,10 @@ fn mixed_violations_null_and_false() {
 #[test]
 fn fix_lowercase_true() {
     let fixed = fix("SELECT * FROM t WHERE active = true");
-    assert_eq!(fixed, Some("SELECT * FROM t WHERE active = TRUE".to_string()));
+    assert_eq!(
+        fixed,
+        Some("SELECT * FROM t WHERE active = TRUE".to_string())
+    );
 }
 
 #[test]

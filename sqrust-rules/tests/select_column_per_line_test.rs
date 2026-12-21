@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::layout::select_column_per_line::SelectColumnPerLine;
 use sqrust_core::Rule;
+use sqrust_rules::layout::select_column_per_line::SelectColumnPerLine;
 
 fn ctx(src: &str) -> FileContext {
     FileContext::from_source(src, "test.sql")
@@ -193,8 +193,18 @@ fn list_goes_on_after_except_and_is_distinct_from() {
 
 #[test]
 fn quoted_columns_count_as_columns() {
-    assert_eq!(SelectColumnPerLine.check(&ctx("SELECT\n  a, 'x'\nFROM t")).len(), 1);
-    assert_eq!(SelectColumnPerLine.check(&ctx("SELECT\n  a, \"b\"\nFROM t")).len(), 1);
+    assert_eq!(
+        SelectColumnPerLine
+            .check(&ctx("SELECT\n  a, 'x'\nFROM t"))
+            .len(),
+        1
+    );
+    assert_eq!(
+        SelectColumnPerLine
+            .check(&ctx("SELECT\n  a, \"b\"\nFROM t"))
+            .len(),
+        1
+    );
 }
 
 #[test]

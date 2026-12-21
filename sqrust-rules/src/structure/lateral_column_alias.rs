@@ -1,10 +1,10 @@
 use std::collections::HashSet;
 
 use super::{any_expr, start_of};
-use sqrust_core::{Diagnostic, FileContext, Rule};
 use sqlparser::ast::{
     Expr, GroupByExpr, Ident, Query, Select, SelectItem, SetExpr, Statement, TableFactor,
 };
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct LateralColumnAlias;
 
@@ -32,11 +32,7 @@ impl Rule for LateralColumnAlias {
 
 // ── AST walking ───────────────────────────────────────────────────────────────
 
-fn check_query(
-    query: &Query,
-    rule: &'static str,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_query(query: &Query, rule: &'static str, diags: &mut Vec<Diagnostic>) {
     if let Some(with) = &query.with {
         for cte in &with.cte_tables {
             check_query(&cte.query, rule, diags);
@@ -46,11 +42,7 @@ fn check_query(
     check_set_expr(&query.body, rule, diags);
 }
 
-fn check_set_expr(
-    expr: &SetExpr,
-    rule: &'static str,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_set_expr(expr: &SetExpr, rule: &'static str, diags: &mut Vec<Diagnostic>) {
     match expr {
         SetExpr::Select(sel) => {
             check_select(sel, rule, diags);
@@ -66,11 +58,7 @@ fn check_set_expr(
     }
 }
 
-fn check_select(
-    sel: &Select,
-    rule: &'static str,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_select(sel: &Select, rule: &'static str, diags: &mut Vec<Diagnostic>) {
     // Collect all aliases defined in the SELECT projection. The status in
     // `SELECT UPPER(status) AS status ... WHERE status = 'x'` is the column.
     let aliases: HashSet<String> = sel
@@ -113,11 +101,7 @@ fn check_select(
     recurse_from(sel, rule, diags);
 }
 
-fn recurse_from(
-    sel: &Select,
-    rule: &'static str,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn recurse_from(sel: &Select, rule: &'static str, diags: &mut Vec<Diagnostic>) {
     for twj in &sel.from {
         recurse_table_factor(&twj.relation, rule, diags);
         for join in &twj.joins {
@@ -126,11 +110,7 @@ fn recurse_from(
     }
 }
 
-fn recurse_table_factor(
-    tf: &TableFactor,
-    rule: &'static str,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn recurse_table_factor(tf: &TableFactor, rule: &'static str, diags: &mut Vec<Diagnostic>) {
     if let TableFactor::Derived { subquery, .. } = tf {
         check_query(subquery, rule, diags);
     }

@@ -69,7 +69,10 @@ fn find_matches(source: &str, skip: &[bool]) -> Vec<Match> {
                 if k < len && bytes[k] == b'(' && !skip[k] {
                     if let Some(m) = check_paren_null(bytes, skip, k) {
                         if m {
-                            matches.push(Match { in_offset, is_not_in: true });
+                            matches.push(Match {
+                                in_offset,
+                                is_not_in: true,
+                            });
                             i = k + 1;
                             continue;
                         }
@@ -88,7 +91,10 @@ fn find_matches(source: &str, skip: &[bool]) -> Vec<Match> {
             if j < len && bytes[j] == b'(' && !skip[j] {
                 if let Some(m) = check_paren_null(bytes, skip, j) {
                     if m {
-                        matches.push(Match { in_offset, is_not_in: false });
+                        matches.push(Match {
+                            in_offset,
+                            is_not_in: false,
+                        });
                         i = j + 1;
                         continue;
                     }

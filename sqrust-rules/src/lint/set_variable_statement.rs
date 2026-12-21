@@ -22,17 +22,15 @@ impl Rule for SetVariableStatement {
         let mut i = 0;
         while i + kw_len <= len {
             if !skip.is_skipped(i) && bytes[i..i + kw_len] == *keyword {
-                let before_ok = i == 0
-                    || {
-                        let b = bytes[i - 1];
-                        !b.is_ascii_alphanumeric() && b != b'_'
-                    };
+                let before_ok = i == 0 || {
+                    let b = bytes[i - 1];
+                    !b.is_ascii_alphanumeric() && b != b'_'
+                };
                 let after_pos = i + kw_len;
-                let after_ok = after_pos >= len
-                    || {
-                        let b = bytes[after_pos];
-                        !b.is_ascii_alphanumeric() && b != b'_'
-                    };
+                let after_ok = after_pos >= len || {
+                    let b = bytes[after_pos];
+                    !b.is_ascii_alphanumeric() && b != b'_'
+                };
 
                 if before_ok && after_ok {
                     // Skip whitespace after SET keyword

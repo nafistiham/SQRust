@@ -19,21 +19,30 @@ fn end_not_on_new_line_violation() {
     // END appears on the same line as ELSE content.
     let sql = "SELECT\nCASE WHEN x=1 THEN 'a'\nELSE 'b' END\nFROM t";
     let diags = CaseEndNewLine.check(&ctx(sql));
-    assert!(!diags.is_empty(), "expected violation when END is not on its own line");
+    assert!(
+        !diags.is_empty(),
+        "expected violation when END is not on its own line"
+    );
 }
 
 #[test]
 fn end_immediately_after_then_violation() {
     let sql = "SELECT\nCASE\nWHEN x > 0 THEN 'val' END\nFROM t";
     let diags = CaseEndNewLine.check(&ctx(sql));
-    assert!(!diags.is_empty(), "expected violation: THEN 'val' END on same line");
+    assert!(
+        !diags.is_empty(),
+        "expected violation: THEN 'val' END on same line"
+    );
 }
 
 #[test]
 fn else_null_end_violation() {
     let sql = "SELECT\nCASE WHEN x IS NULL THEN 0\nELSE NULL END\nFROM t";
     let diags = CaseEndNewLine.check(&ctx(sql));
-    assert!(!diags.is_empty(), "expected violation: ELSE NULL END on same line");
+    assert!(
+        !diags.is_empty(),
+        "expected violation: ELSE NULL END on same line"
+    );
 }
 
 #[test]
@@ -131,10 +140,7 @@ fn end_with_leading_whitespace_no_violation() {
 fn end_at_line_start_no_violation() {
     let sql = "SELECT\n  CASE\n    WHEN score > 90 THEN 'A'\n    ELSE 'B'\nEND\nFROM t";
     let diags = CaseEndNewLine.check(&ctx(sql));
-    assert!(
-        diags.is_empty(),
-        "expected no violations, END at column 1"
-    );
+    assert!(diags.is_empty(), "expected no violations, END at column 1");
 }
 
 #[test]

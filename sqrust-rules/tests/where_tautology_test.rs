@@ -141,7 +141,11 @@ fn no_where_clause_no_violation() {
 }
 
 fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
-    WhereTautology.check(&FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect)))
+    WhereTautology.check(&FileContext::from_source_with_dialect(
+        sql,
+        "test.sql",
+        Some(dialect),
+    ))
 }
 
 /// The line and column of each violation.
@@ -167,7 +171,15 @@ fn a_condition_that_only_starts_with_true() {
 
 #[test]
 fn a_whole_condition_that_is_true() {
-    for rest in [";", " AND active", " OR active", " GROUP BY id", " LIMIT 1", " -- all", " UNION SELECT 1"] {
+    for rest in [
+        ";",
+        " AND active",
+        " OR active",
+        " GROUP BY id",
+        " LIMIT 1",
+        " -- all",
+        " UNION SELECT 1",
+    ] {
         let sql = format!("SELECT id FROM users WHERE TRUE{rest}");
         assert_eq!(places(&check(&sql)), [(1, 22)], "{sql}");
     }

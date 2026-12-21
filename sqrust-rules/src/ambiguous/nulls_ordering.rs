@@ -1,5 +1,5 @@
-use super::group_by_position::by_lists;
 use super::diagnostics;
+use super::group_by_position::by_lists;
 use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct NullsOrdering;

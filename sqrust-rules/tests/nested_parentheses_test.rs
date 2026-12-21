@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::layout::nested_parentheses::NestedParentheses;
 use sqrust_core::Rule;
+use sqrust_rules::layout::nested_parentheses::NestedParentheses;
 
 fn ctx(src: &str) -> FileContext {
     FileContext::from_source(src, "test.sql")
@@ -18,7 +18,10 @@ fn check_with_max(sql: &str, max_depth: usize) -> Vec<sqrust_core::Diagnostic> {
 
 #[test]
 fn rule_name_is_correct() {
-    assert_eq!(NestedParentheses::default().name(), "Layout/NestedParentheses");
+    assert_eq!(
+        NestedParentheses::default().name(),
+        "Layout/NestedParentheses"
+    );
 }
 
 #[test]
@@ -51,7 +54,10 @@ fn no_parens_no_violation() {
 fn parens_in_string_no_violation() {
     // Five opening parens inside a string — should not be counted
     let diags = check("SELECT '(((((', 1 FROM t");
-    assert!(diags.is_empty(), "parens inside strings should not be counted");
+    assert!(
+        diags.is_empty(),
+        "parens inside strings should not be counted"
+    );
 }
 
 #[test]
@@ -104,7 +110,10 @@ fn violation_at_opening_paren() {
     let diags = check("SELECT ((((((x)))))) FROM t");
     assert_eq!(diags.len(), 1);
     assert_eq!(diags[0].line, 1);
-    assert_eq!(diags[0].col, 13, "violation should be at the 6th '(' (col 13)");
+    assert_eq!(
+        diags[0].col, 13,
+        "violation should be at the 6th '(' (col 13)"
+    );
 }
 
 #[test]
@@ -118,5 +127,9 @@ fn sql_function_call_depth_violation() {
 fn parse_error_still_checks_source() {
     // Invalid SQL — parser will fail, but text-based check still works
     let diags = check("THIS IS NOT SQL ((((((x))))))");
-    assert_eq!(diags.len(), 1, "text-based rule should work despite parse errors");
+    assert_eq!(
+        diags.len(),
+        1,
+        "text-based rule should work despite parse errors"
+    );
 }

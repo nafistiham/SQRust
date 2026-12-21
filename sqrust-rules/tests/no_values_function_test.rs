@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::convention::no_values_function::NoValuesFunction;
 use sqrust_core::Rule;
+use sqrust_rules::convention::no_values_function::NoValuesFunction;
 
 fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
     let ctx = FileContext::from_source(sql, "test.sql");
@@ -14,9 +14,8 @@ fn rule_name_is_correct() {
 
 #[test]
 fn values_function_in_on_duplicate_violation() {
-    let diags = check(
-        "INSERT INTO t (id, val) VALUES (1, 2) ON DUPLICATE KEY UPDATE val = VALUES(val)",
-    );
+    let diags =
+        check("INSERT INTO t (id, val) VALUES (1, 2) ON DUPLICATE KEY UPDATE val = VALUES(val)");
     assert_eq!(diags.len(), 1);
 }
 
@@ -34,9 +33,8 @@ fn values_function_in_set_violation() {
 
 #[test]
 fn values_function_case_insensitive() {
-    let diags = check(
-        "INSERT INTO t (id, val) VALUES (1, 2) ON DUPLICATE KEY UPDATE val = values(val)",
-    );
+    let diags =
+        check("INSERT INTO t (id, val) VALUES (1, 2) ON DUPLICATE KEY UPDATE val = values(val)");
     assert_eq!(diags.len(), 1);
 }
 
@@ -48,31 +46,29 @@ fn select_values_no_violation() {
 
 #[test]
 fn values_keyword_in_cte_no_violation() {
-    let diags = check(
-        "WITH c AS (SELECT a FROM t) INSERT INTO s VALUES (1)",
-    );
+    let diags = check("WITH c AS (SELECT a FROM t) INSERT INTO s VALUES (1)");
     assert!(diags.is_empty());
 }
 
 #[test]
 fn values_function_message_content() {
-    let diags = check(
-        "INSERT INTO t (id, val) VALUES (1, 2) ON DUPLICATE KEY UPDATE val = VALUES(val)",
-    );
+    let diags =
+        check("INSERT INTO t (id, val) VALUES (1, 2) ON DUPLICATE KEY UPDATE val = VALUES(val)");
     assert!(!diags.is_empty());
     let msg = &diags[0].message;
     let upper = msg.to_uppercase();
     assert!(
-        upper.contains("MYSQL") || upper.contains("MYSQL-SPECIFIC") || msg.to_lowercase().contains("mysql"),
+        upper.contains("MYSQL")
+            || upper.contains("MYSQL-SPECIFIC")
+            || msg.to_lowercase().contains("mysql"),
         "message should mention MySQL, got: {msg}"
     );
 }
 
 #[test]
 fn line_col_nonzero() {
-    let diags = check(
-        "INSERT INTO t (id, val) VALUES (1, 2) ON DUPLICATE KEY UPDATE val = VALUES(val)",
-    );
+    let diags =
+        check("INSERT INTO t (id, val) VALUES (1, 2) ON DUPLICATE KEY UPDATE val = VALUES(val)");
     assert!(!diags.is_empty());
     assert!(diags[0].line >= 1);
     assert!(diags[0].col >= 1);

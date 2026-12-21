@@ -1,11 +1,11 @@
 mod config_edit;
 
 use clap::{Parser, Subcommand};
-use serde::Serialize;
 use rayon::prelude::*;
+use serde::Serialize;
+use sqrust_core::Config;
 use sqrust_core::{FileContext, Rule};
 use sqrust_rules::rules;
-use sqrust_core::Config;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process;
@@ -96,7 +96,6 @@ fn validate_dialect(dialect: &str) -> Result<(), String> {
     }
 }
 
-
 /// True for dot-directories and dot-files below the walk root (`.git`,
 /// `.claude`, ...). The root itself is never hidden, so `sqrust check .`
 /// still works.
@@ -185,10 +184,7 @@ fn matches_any_glob(path: &Path, patterns: &[String]) -> bool {
     let path_str = path
         .to_string_lossy()
         .replace(std::path::MAIN_SEPARATOR, "/");
-    let suffix_starts: Vec<usize> = path_str
-        .match_indices('/')
-        .map(|(i, _)| i + 1)
-        .collect();
+    let suffix_starts: Vec<usize> = path_str.match_indices('/').map(|(i, _)| i + 1).collect();
 
     for pattern_str in patterns {
         let Ok(pattern) = glob::Pattern::new(pattern_str) else {
@@ -236,7 +232,9 @@ fn print_output(text: &str) {
 fn parse_error_position(message: &str) -> (usize, usize) {
     let number_after = |label: &str| {
         let rest = &message[message.rfind(label)? + label.len()..];
-        let end = rest.find(|c: char| !c.is_ascii_digit()).unwrap_or(rest.len());
+        let end = rest
+            .find(|c: char| !c.is_ascii_digit())
+            .unwrap_or(rest.len());
         rest[..end].parse().ok().filter(|&n| n > 0)
     };
     match (number_after("Line: "), number_after("Column: ")) {
@@ -289,7 +287,10 @@ fn main() {
     match cli.command {
         Commands::Check { ref paths, .. } | Commands::Fmt { ref paths, .. } => {
             // Load config from first path arg, or current dir.
-            let config_start = paths.first().map(PathBuf::as_path).unwrap_or(Path::new("."));
+            let config_start = paths
+                .first()
+                .map(PathBuf::as_path)
+                .unwrap_or(Path::new("."));
             let config = match Config::load(config_start) {
                 Ok(c) => c,
                 Err(e) => {
@@ -309,8 +310,7 @@ fn main() {
             }
 
             // --dialect flag overrides sqrust.toml dialect.
-            let effective_dialect: Option<&str> =
-                cli_dialect.or(config.sqrust.dialect.as_deref());
+            let effective_dialect: Option<&str> = cli_dialect.or(config.sqrust.dialect.as_deref());
 
             let all_rules = rules();
             for warning in config.warnings(&all_rules) {
@@ -356,29 +356,39 @@ fn main() {
                                     return Vec::new();
                                 }
                             };
-                            let ctx = FileContext::from_source_with_dialect(&source, &path.to_string_lossy(), effective_dialect);
-                            let mut diags: Vec<JsonViolation> = ctx.parse_errors.iter().map(|e| {
-                                let (line, col) = parse_error_position(e);
-                                JsonViolation {
-                                    file: path.display().to_string(),
-                                    line,
-                                    col,
-                                    rule: "Parse/Error".to_string(),
-                                    message: ctx.restore_tags(e.clone()),
-                                    severity: "error",
-                                }
-                            }).collect();
-                            diags.extend(active_rules
+                            let ctx = FileContext::from_source_with_dialect(
+                                &source,
+                                &path.to_string_lossy(),
+                                effective_dialect,
+                            );
+                            let mut diags: Vec<JsonViolation> = ctx
+                                .parse_errors
                                 .iter()
-                                .flat_map(|rule| rule.check(&ctx))
-                                .map(|d| JsonViolation {
-                                    file: path.display().to_string(),
-                                    line: d.line,
-                                    col: d.col,
-                                    rule: d.rule.to_string(),
-                                    message: ctx.restore_tags(d.message),
-                                    severity: "warning",
-                                }));
+                                .map(|e| {
+                                    let (line, col) = parse_error_position(e);
+                                    JsonViolation {
+                                        file: path.display().to_string(),
+                                        line,
+                                        col,
+                                        rule: "Parse/Error".to_string(),
+                                        message: ctx.restore_tags(e.clone()),
+                                        severity: "error",
+                                    }
+                                })
+                                .collect();
+                            diags.extend(
+                                active_rules
+                                    .iter()
+                                    .flat_map(|rule| rule.check(&ctx))
+                                    .map(|d| JsonViolation {
+                                        file: path.display().to_string(),
+                                        line: d.line,
+                                        col: d.col,
+                                        rule: d.rule.to_string(),
+                                        message: ctx.restore_tags(d.message),
+                                        severity: "warning",
+                                    }),
+                            );
                             diags
                         })
                         .collect();
@@ -401,7 +411,10 @@ fn main() {
                         let text: String = violations
                             .iter()
                             .map(|v| {
-                                format!("{}:{}:{}: [{}] {}\n", v.file, v.line, v.col, v.rule, v.message)
+                                format!(
+                                    "{}:{}:{}: [{}] {}\n",
+                                    v.file, v.line, v.col, v.rule, v.message
+                                )
                             })
                             .collect();
                         print_output(&text);
@@ -534,7 +547,11 @@ fn main() {
             }
         }
 
-        Commands::Rules { category, enable, disable } => {
+        Commands::Rules {
+            category,
+            enable,
+            disable,
+        } => {
             if let Some(rule) = enable {
                 set_rule(&rule, true);
                 return;

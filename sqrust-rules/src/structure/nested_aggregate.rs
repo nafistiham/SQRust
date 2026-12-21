@@ -1,9 +1,9 @@
 use super::start_of;
-use sqrust_core::{Diagnostic, FileContext, Rule};
 use sqlparser::ast::{
     Expr, Function, FunctionArg, FunctionArgExpr, FunctionArguments, Query, Select, SelectItem,
     SetExpr, Spanned, Statement, TableFactor,
 };
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct NestedAggregate;
 
@@ -30,10 +30,7 @@ impl Rule for NestedAggregate {
 
 // ── AST walking ───────────────────────────────────────────────────────────────
 
-fn check_query(
-    query: &Query,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_query(query: &Query, diags: &mut Vec<Diagnostic>) {
     if let Some(with) = &query.with {
         for cte in &with.cte_tables {
             check_query(&cte.query, diags);
@@ -42,10 +39,7 @@ fn check_query(
     check_set_expr(&query.body, diags);
 }
 
-fn check_set_expr(
-    expr: &SetExpr,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_set_expr(expr: &SetExpr, diags: &mut Vec<Diagnostic>) {
     match expr {
         SetExpr::Select(sel) => {
             check_select(sel, diags);
@@ -61,10 +55,7 @@ fn check_set_expr(
     }
 }
 
-fn check_select(
-    select: &Select,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_select(select: &Select, diags: &mut Vec<Diagnostic>) {
     // SELECT projection.
     for item in &select.projection {
         match item {
@@ -89,10 +80,7 @@ fn check_select(
     }
 }
 
-fn recurse_table_factor(
-    tf: &TableFactor,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn recurse_table_factor(tf: &TableFactor, diags: &mut Vec<Diagnostic>) {
     if let TableFactor::Derived { subquery, .. } = tf {
         check_query(subquery, diags);
     }
@@ -101,10 +89,7 @@ fn recurse_table_factor(
 /// Walk an expression, looking for aggregate functions that contain aggregate
 /// function calls in their arguments. Reports one violation per outer aggregate
 /// that has at least one nested aggregate in its args.
-fn walk_expr(
-    expr: &Expr,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn walk_expr(expr: &Expr, diags: &mut Vec<Diagnostic>) {
     match expr {
         Expr::Function(func) => {
             let outer_name = func
@@ -168,10 +153,7 @@ fn walk_expr(
 }
 
 /// Walk the args of a function, calling `walk_expr` on each.
-fn walk_func_args(
-    func: &Function,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn walk_func_args(func: &Function, diags: &mut Vec<Diagnostic>) {
     let args = match &func.args {
         FunctionArguments::List(list) => list.args.as_slice(),
         _ => return,
@@ -194,7 +176,8 @@ fn walk_func_args(
 fn is_aggregate(name: &str) -> bool {
     matches!(
         name,
-        "sum" | "count"
+        "sum"
+            | "count"
             | "avg"
             | "min"
             | "max"
@@ -245,9 +228,7 @@ fn contains_aggregate(expr: &Expr) -> bool {
             // Check inside this function's args too.
             args_contain_aggregate(f)
         }
-        Expr::BinaryOp { left, right, .. } => {
-            contains_aggregate(left) || contains_aggregate(right)
-        }
+        Expr::BinaryOp { left, right, .. } => contains_aggregate(left) || contains_aggregate(right),
         Expr::UnaryOp { expr: inner, .. } => contains_aggregate(inner),
         Expr::Nested(inner) => contains_aggregate(inner),
         _ => false,

@@ -138,7 +138,10 @@ fn message_contains_cte_or_refactor_hint() {
     assert_eq!(diags.len(), 1);
     let msg = diags[0].message.to_lowercase();
     assert!(
-        msg.contains("cte") || msg.contains("refactor") || msg.contains("derived") || msg.contains("maintainability"),
+        msg.contains("cte")
+            || msg.contains("refactor")
+            || msg.contains("derived")
+            || msg.contains("maintainability"),
         "expected message to mention refactoring, got: {}",
         diags[0].message
     );
@@ -159,7 +162,8 @@ fn line_col_nonzero() {
 #[test]
 fn mixed_union_intersect_except_counts_toward_threshold() {
     // 3 UNION + 1 INTERSECT + 1 EXCEPT = 5 total → flag
-    let sql = "SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 INTERSECT SELECT 5 EXCEPT SELECT 6";
+    let sql =
+        "SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 INTERSECT SELECT 5 EXCEPT SELECT 6";
     // This may not parse cleanly depending on precedence, so handle parse failure gracefully
     let ctx = FileContext::from_source(sql, "test.sql");
     if ctx.parse_errors.is_empty() {

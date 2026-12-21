@@ -1,8 +1,8 @@
 use super::{any_expr, start_of};
-use sqrust_core::{Diagnostic, FileContext, Rule};
 use sqlparser::ast::{
     Expr, GroupByExpr, Query, Select, SelectItem, SetExpr, Statement, TableFactor,
 };
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct MixedAggregateAndColumns;
 

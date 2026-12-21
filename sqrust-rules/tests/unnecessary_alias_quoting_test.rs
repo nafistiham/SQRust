@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::layout::unnecessary_alias_quoting::UnnecessaryAliasQuoting;
 use sqrust_core::Rule;
+use sqrust_rules::layout::unnecessary_alias_quoting::UnnecessaryAliasQuoting;
 
 fn ctx(src: &str) -> FileContext {
     FileContext::from_source(src, "test.sql")
@@ -10,7 +10,10 @@ fn ctx(src: &str) -> FileContext {
 
 #[test]
 fn rule_name_is_correct() {
-    assert_eq!(UnnecessaryAliasQuoting.name(), "Layout/UnnecessaryAliasQuoting");
+    assert_eq!(
+        UnnecessaryAliasQuoting.name(),
+        "Layout/UnnecessaryAliasQuoting"
+    );
 }
 
 // ── Violations (unnecessary quoting) ─────────────────────────────────────────
@@ -42,17 +45,17 @@ fn double_quoted_upper_name_produces_no_violations() {
 
 #[test]
 fn multiple_unnecessary_quotes_produces_correct_count() {
-    let diags = UnnecessaryAliasQuoting.check(
-        &ctx(r#"SELECT col AS "first_col", col2 AS "second_col" FROM t"#),
-    );
+    let diags = UnnecessaryAliasQuoting.check(&ctx(
+        r#"SELECT col AS "first_col", col2 AS "second_col" FROM t"#,
+    ));
     assert_eq!(diags.len(), 2);
 }
 
 #[test]
 fn subquery_unnecessary_quote_produces_one_violation() {
-    let diags = UnnecessaryAliasQuoting.check(
-        &ctx(r#"SELECT a FROM (SELECT col AS "renamed" FROM t) sub"#),
-    );
+    let diags = UnnecessaryAliasQuoting.check(&ctx(
+        r#"SELECT a FROM (SELECT col AS "renamed" FROM t) sub"#,
+    ));
     assert_eq!(diags.len(), 1);
 }
 
@@ -103,7 +106,11 @@ fn parse_error_produces_zero_violations() {
     let file_ctx = FileContext::from_source(sql, "test.sql");
     if !file_ctx.parse_errors.is_empty() {
         let diags = UnnecessaryAliasQuoting.check(&file_ctx);
-        assert!(diags.is_empty(), "expected 0 violations on parse error, got {}", diags.len());
+        assert!(
+            diags.is_empty(),
+            "expected 0 violations on parse error, got {}",
+            diags.len()
+        );
     }
     // If the parser accepted it, we simply don't assert (no panic = pass).
 }
@@ -115,10 +122,7 @@ fn message_mentions_alias_name() {
     let diags = UnnecessaryAliasQuoting.check(&ctx(r#"SELECT col AS "simple_name" FROM t"#));
     assert_eq!(diags.len(), 1);
     let msg = &diags[0].message;
-    assert!(
-        msg.contains("simple_name"),
-        "message was: {msg}"
-    );
+    assert!(msg.contains("simple_name"), "message was: {msg}");
 }
 
 fn count(sql: &str, dialect: &str) -> usize {

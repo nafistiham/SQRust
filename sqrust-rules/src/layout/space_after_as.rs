@@ -14,7 +14,10 @@ impl Rule for SpaceAfterAs {
             .windows(2)
             .filter(|pair| {
                 pair[0].is_word(&ctx.source, "AS")
-                    && matches!(pair[1].kind, TokenKind::QuotedIdentifier | TokenKind::String)
+                    && matches!(
+                        pair[1].kind,
+                        TokenKind::QuotedIdentifier | TokenKind::String
+                    )
                     && pair[0].end == pair[1].start
             })
             .map(|pair| {

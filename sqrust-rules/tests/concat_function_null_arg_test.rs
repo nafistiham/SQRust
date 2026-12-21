@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::ambiguous::concat_function_null_arg::ConcatFunctionNullArg;
 use sqrust_core::Rule;
+use sqrust_rules::ambiguous::concat_function_null_arg::ConcatFunctionNullArg;
 
 fn ctx(src: &str) -> FileContext {
     FileContext::from_source(src, "test.sql")
@@ -12,7 +12,10 @@ fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
 
 #[test]
 fn rule_name_is_correct() {
-    assert_eq!(ConcatFunctionNullArg.name(), "Ambiguous/ConcatFunctionNullArg");
+    assert_eq!(
+        ConcatFunctionNullArg.name(),
+        "Ambiguous/ConcatFunctionNullArg"
+    );
 }
 
 #[test]

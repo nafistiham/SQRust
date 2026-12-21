@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::convention::no_nvl2::NoNvl2;
 use sqrust_core::Rule;
+use sqrust_rules::convention::no_nvl2::NoNvl2;
 
 fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
     let ctx = FileContext::from_source(sql, "test.sql");

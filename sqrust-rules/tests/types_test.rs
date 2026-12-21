@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::capitalisation::types::Types;
 use sqrust_core::Rule;
+use sqrust_rules::capitalisation::types::Types;
 
 fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
     let ctx = FileContext::from_source(sql, "test.sql");
@@ -93,7 +93,10 @@ fn correct_col_number_for_violation() {
 fn lowercase_timestamp_flagged_with_correct_message() {
     let diags = check("CREATE TABLE t (created_at timestamp)");
     assert_eq!(diags.len(), 1);
-    assert_eq!(diags[0].message, "Data type 'timestamp' should be 'TIMESTAMP'");
+    assert_eq!(
+        diags[0].message,
+        "Data type 'timestamp' should be 'TIMESTAMP'"
+    );
 }
 
 #[test]

@@ -38,9 +38,7 @@ fn plain_update_with_where_no_violation() {
 
 #[test]
 fn update_with_correlated_subquery_no_violation() {
-    let diags = check(
-        "UPDATE t SET col = (SELECT val FROM s WHERE s.id = t.id) WHERE t.id = 1",
-    );
+    let diags = check("UPDATE t SET col = (SELECT val FROM s WHERE s.id = t.id) WHERE t.id = 1");
     assert!(diags.is_empty());
 }
 
@@ -64,9 +62,7 @@ fn update_from_no_join_one_violation() {
 
 #[test]
 fn update_from_with_join_one_violation() {
-    let diags = check(
-        "UPDATE t SET t.col = u.val FROM s JOIN u ON s.id = u.id WHERE t.id = s.id",
-    );
+    let diags = check("UPDATE t SET t.col = u.val FROM s JOIN u ON s.id = u.id WHERE t.id = s.id");
     assert_eq!(diags.len(), 1);
 }
 
@@ -96,10 +92,7 @@ fn message_contains_expected_text() {
         "message should mention UPDATE"
     );
     assert!(
-        diags[0]
-            .message
-            .to_lowercase()
-            .contains("portab"),
+        diags[0].message.to_lowercase().contains("portab"),
         "message should mention portability"
     );
 }
@@ -126,7 +119,8 @@ fn update_without_where_and_no_from_no_violation_for_this_rule() {
 
 #[test]
 fn multiple_stmts_one_with_from_one_without() {
-    let sql = "UPDATE t SET col = 1 WHERE id = 1; UPDATE t SET col = s.val FROM s WHERE t.id = s.id";
+    let sql =
+        "UPDATE t SET col = 1 WHERE id = 1; UPDATE t SET col = s.val FROM s WHERE t.id = s.id";
     let diags = check(sql);
     assert_eq!(diags.len(), 1);
 }

@@ -15,13 +15,19 @@ fn rule_name_is_correct() {
 fn single_line_query_no_violation() {
     // No newlines — single-line query is always fine
     let diags = check("SELECT id FROM t WHERE id = 1");
-    assert!(diags.is_empty(), "single-line query should produce no violations");
+    assert!(
+        diags.is_empty(),
+        "single-line query should produce no violations"
+    );
 }
 
 #[test]
 fn multiline_from_on_own_line_no_violation() {
     let diags = check("SELECT id\nFROM t");
-    assert!(diags.is_empty(), "FROM on its own line should not be flagged");
+    assert!(
+        diags.is_empty(),
+        "FROM on its own line should not be flagged"
+    );
 }
 
 #[test]
@@ -61,7 +67,11 @@ fn order_by_on_own_line_no_violation() {
 #[test]
 fn order_by_mid_line_one_violation() {
     let diags = check("SELECT id\nFROM t ORDER BY id");
-    assert_eq!(diags.len(), 1, "ORDER BY mid-line should produce 1 violation");
+    assert_eq!(
+        diags.len(),
+        1,
+        "ORDER BY mid-line should produce 1 violation"
+    );
     assert!(
         diags[0].message.contains("ORDER BY"),
         "violation message should mention ORDER BY"
@@ -126,7 +136,9 @@ fn col_nonzero() {
 fn single_line_query_with_a_final_newline_no_violation() {
     assert!(check("SELECT id FROM users;\n").is_empty());
     assert!(check("-- all users\nSELECT id FROM users;\n\nSELECT 1\n;\n").is_empty());
-    assert!(check("{{ config(materialized='view') }}\nSELECT id FROM {{ ref('users') }}\n").is_empty());
+    assert!(
+        check("{{ config(materialized='view') }}\nSELECT id FROM {{ ref('users') }}\n").is_empty()
+    );
 }
 
 #[test]
@@ -156,7 +168,10 @@ fn join_with_any_words_before_it_no_violation() {
         "LEFT SEMI JOIN",
         "cross join",
     ] {
-        assert!(check(&format!("SELECT a\nFROM b\n{join} c")).is_empty(), "{join}");
+        assert!(
+            check(&format!("SELECT a\nFROM b\n{join} c")).is_empty(),
+            "{join}"
+        );
     }
 }
 
@@ -165,7 +180,11 @@ fn join_in_the_middle_of_a_line_violation() {
     let diags = check("SELECT a\nFROM b LEFT OUTER JOIN c\n  ON b.x = c.x");
     assert_eq!(diags.len(), 1);
     assert_eq!((diags[0].line, diags[0].col), (2, 8));
-    assert!(diags[0].message.contains("'LEFT OUTER JOIN'"), "{}", diags[0].message);
+    assert!(
+        diags[0].message.contains("'LEFT OUTER JOIN'"),
+        "{}",
+        diags[0].message
+    );
 }
 
 #[test]

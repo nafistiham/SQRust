@@ -1,5 +1,5 @@
-use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Expr, Query, Select, SelectItem, SetExpr, Statement, TableFactor};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule};
 
 pub struct TooManyOrderByColumns {
     /// Maximum number of ORDER BY columns allowed per query.
@@ -37,12 +37,7 @@ impl Rule for TooManyOrderByColumns {
 
 // ── AST walking ───────────────────────────────────────────────────────────────
 
-fn check_query(
-    query: &Query,
-    max_columns: usize,
-    ctx: &FileContext,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_query(query: &Query, max_columns: usize, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     // Visit CTEs.
     if let Some(with) = &query.with {
         for cte in &with.cte_tables {
@@ -93,12 +88,7 @@ fn check_set_expr(
     }
 }
 
-fn check_select(
-    sel: &Select,
-    max_columns: usize,
-    ctx: &FileContext,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_select(sel: &Select, max_columns: usize, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     // Recurse into subqueries in the FROM clause (derived tables).
     for twj in &sel.from {
         check_table_factor(&twj.relation, max_columns, ctx, diags);
@@ -183,7 +173,9 @@ fn find_order_by_pos(source: &str) -> (usize, usize) {
 
             // Skip whitespace.
             let mut j = after_order;
-            while j < len && (bytes[j] == b' ' || bytes[j] == b'\t' || bytes[j] == b'\n' || bytes[j] == b'\r') {
+            while j < len
+                && (bytes[j] == b' ' || bytes[j] == b'\t' || bytes[j] == b'\n' || bytes[j] == b'\r')
+            {
                 j += 1;
             }
 

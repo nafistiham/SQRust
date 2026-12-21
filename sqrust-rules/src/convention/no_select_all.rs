@@ -84,8 +84,9 @@ impl Rule for NoSelectAll {
             let (line, col) = line_col(source, select_start);
             diags.push(Diagnostic {
                 rule: self.name(),
-                message: "SELECT ALL is redundant; ALL is the default behavior, use SELECT without ALL"
-                    .to_string(),
+                message:
+                    "SELECT ALL is redundant; ALL is the default behavior, use SELECT without ALL"
+                        .to_string(),
                 line,
                 col,
             });
@@ -111,9 +112,8 @@ fn matches_keyword_at(
     if pos + kw_len > len {
         return false;
     }
-    (0..kw_len).all(|k| {
-        skip_map.is_code(pos + k) && bytes[pos + k].eq_ignore_ascii_case(&keyword[k])
-    })
+    (0..kw_len)
+        .all(|k| skip_map.is_code(pos + k) && bytes[pos + k].eq_ignore_ascii_case(&keyword[k]))
 }
 
 #[inline]

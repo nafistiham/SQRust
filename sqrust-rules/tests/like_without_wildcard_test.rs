@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::convention::like_without_wildcard::LikeWithoutWildcard;
 use sqrust_core::Rule;
+use sqrust_rules::convention::like_without_wildcard::LikeWithoutWildcard;
 
 fn ctx(src: &str) -> FileContext {
     FileContext::from_source(src, "test.sql")
@@ -92,9 +92,7 @@ fn line_col_nonzero() {
 
 #[test]
 fn two_like_without_wildcard_two_violations() {
-    let diags = check(
-        "SELECT * FROM t WHERE name LIKE 'foo' AND email LIKE 'bar'",
-    );
+    let diags = check("SELECT * FROM t WHERE name LIKE 'foo' AND email LIKE 'bar'");
     assert_eq!(diags.len(), 2);
 }
 

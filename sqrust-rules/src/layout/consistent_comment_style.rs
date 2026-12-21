@@ -67,7 +67,7 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
         if i + 1 < len && byte == b'/' && bytes[i + 1] == b'*' {
             occurrences.push((CommentStyle::Block, i));
             i += 2; // move past /*
-            // Advance past block comment body
+                    // Advance past block comment body
             while i < len {
                 if i + 1 < len && bytes[i] == b'*' && bytes[i + 1] == b'/' {
                     i += 2; // move past */
@@ -86,8 +86,14 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
     }
 
     // Count each style
-    let line_count = occurrences.iter().filter(|(s, _)| *s == CommentStyle::Line).count();
-    let block_count = occurrences.iter().filter(|(s, _)| *s == CommentStyle::Block).count();
+    let line_count = occurrences
+        .iter()
+        .filter(|(s, _)| *s == CommentStyle::Line)
+        .count();
+    let block_count = occurrences
+        .iter()
+        .filter(|(s, _)| *s == CommentStyle::Block)
+        .count();
 
     // If only one style is used, no violation
     if line_count == 0 || block_count == 0 {

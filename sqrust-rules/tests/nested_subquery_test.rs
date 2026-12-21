@@ -50,9 +50,7 @@ fn one_subquery_no_violation() {
 
 #[test]
 fn two_subqueries_at_max_no_violation() {
-    let diags = check(
-        "SELECT * FROM (SELECT * FROM (SELECT * FROM t) s1) s2",
-    );
+    let diags = check("SELECT * FROM (SELECT * FROM (SELECT * FROM t) s1) s2");
     assert!(diags.is_empty());
 }
 
@@ -60,9 +58,7 @@ fn two_subqueries_at_max_no_violation() {
 
 #[test]
 fn three_subqueries_over_max_one_violation() {
-    let diags = check(
-        "SELECT * FROM (SELECT * FROM (SELECT * FROM (SELECT * FROM t) s1) s2) s3",
-    );
+    let diags = check("SELECT * FROM (SELECT * FROM (SELECT * FROM (SELECT * FROM t) s1) s2) s3");
     assert_eq!(diags.len(), 1);
 }
 
@@ -70,15 +66,21 @@ fn three_subqueries_over_max_one_violation() {
 
 #[test]
 fn violation_message_contains_depth_and_max() {
-    let diags = check(
-        "SELECT * FROM (SELECT * FROM (SELECT * FROM (SELECT * FROM t) s1) s2) s3",
-    );
+    let diags = check("SELECT * FROM (SELECT * FROM (SELECT * FROM (SELECT * FROM t) s1) s2) s3");
     assert_eq!(diags.len(), 1);
     // depth = 3, max = 2
-    assert!(diags[0].message.contains('3'), "message should contain the depth count");
-    assert!(diags[0].message.contains('2'), "message should contain the max");
-    assert!(diags[0].message.contains("CTE") || diags[0].message.contains("cte"),
-        "message should mention CTEs as the suggested alternative");
+    assert!(
+        diags[0].message.contains('3'),
+        "message should contain the depth count"
+    );
+    assert!(
+        diags[0].message.contains('2'),
+        "message should contain the max"
+    );
+    assert!(
+        diags[0].message.contains("CTE") || diags[0].message.contains("cte"),
+        "message should mention CTEs as the suggested alternative"
+    );
 }
 
 // ── custom max_depth ─────────────────────────────────────────────────────────
@@ -86,10 +88,7 @@ fn violation_message_contains_depth_and_max() {
 #[test]
 fn custom_max_depth_one_two_subqueries_is_violation() {
     // max_depth = 1 → 2 subqueries triggers
-    let diags = check_with(
-        "SELECT * FROM (SELECT * FROM (SELECT * FROM t) s1) s2",
-        1,
-    );
+    let diags = check_with("SELECT * FROM (SELECT * FROM (SELECT * FROM t) s1) s2", 1);
     assert_eq!(diags.len(), 1);
 }
 
@@ -113,9 +112,7 @@ fn custom_max_depth_three_three_subqueries_no_violation() {
 #[test]
 fn select_in_line_comment_not_counted() {
     // The comment contains '(SELECT' but it must not be counted
-    let diags = check(
-        "SELECT col FROM t -- (SELECT * FROM (SELECT * FROM (SELECT x FROM z) a) b)",
-    );
+    let diags = check("SELECT col FROM t -- (SELECT * FROM (SELECT * FROM (SELECT x FROM z) a) b)");
     assert!(diags.is_empty());
 }
 
@@ -123,9 +120,7 @@ fn select_in_line_comment_not_counted() {
 
 #[test]
 fn select_in_string_literal_not_counted() {
-    let diags = check(
-        "SELECT '(SELECT * FROM (SELECT * FROM (SELECT x FROM z) a) b)' FROM t",
-    );
+    let diags = check("SELECT '(SELECT * FROM (SELECT * FROM (SELECT x FROM z) a) b)' FROM t");
     assert!(diags.is_empty());
 }
 
@@ -133,9 +128,7 @@ fn select_in_string_literal_not_counted() {
 
 #[test]
 fn exactly_one_diagnostic_for_three_deep_nesting() {
-    let diags = check(
-        "SELECT * FROM (SELECT * FROM (SELECT * FROM (SELECT * FROM t) s1) s2) s3",
-    );
+    let diags = check("SELECT * FROM (SELECT * FROM (SELECT * FROM (SELECT * FROM t) s1) s2) s3");
     assert_eq!(diags.len(), 1);
     assert_eq!(diags[0].rule, "Structure/NestedSubquery");
 }

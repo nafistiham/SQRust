@@ -109,7 +109,11 @@ fn col_nonzero() {
 }
 
 fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
-    AlterTableAddNotNullWithoutDefault.check(&FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect)))
+    AlterTableAddNotNullWithoutDefault.check(&FileContext::from_source_with_dialect(
+        sql,
+        "test.sql",
+        Some(dialect),
+    ))
 }
 
 /// The line and column of each violation.

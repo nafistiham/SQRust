@@ -90,11 +90,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
 
     for i in 0..len {
         // Space after opening parenthesis: `(` immediately followed by ` `
-        if i + 1 < len
-            && bytes[i] == b'('
-            && bytes[i + 1] == b' '
-            && !skip[i + 1]
-        {
+        if i + 1 < len && bytes[i] == b'(' && bytes[i + 1] == b' ' && !skip[i + 1] {
             let (line, col) = line_col(source, i + 1);
             diags.push(Diagnostic {
                 rule: rule_name,

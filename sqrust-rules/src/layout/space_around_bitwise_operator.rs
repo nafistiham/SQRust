@@ -19,7 +19,9 @@ impl Rule for SpaceAroundBitwiseOperator {
         let tokens = ctx.tokens();
         (0..tokens.len())
             .filter(|&i| {
-                BITWISE_OPERATORS.iter().any(|&c| tokens[i].is_symbol(&ctx.source, c))
+                BITWISE_OPERATORS
+                    .iter()
+                    .any(|&c| tokens[i].is_symbol(&ctx.source, c))
                     && !touches_symbol(ctx, i, OPERATORS)
                     && has_operand_before(ctx, i)
                     && !has_spaces_around(&ctx.source, tokens[i].start, tokens[i].end)

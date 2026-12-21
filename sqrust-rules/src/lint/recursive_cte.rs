@@ -1,5 +1,5 @@
-use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Expr, Query, Select, SelectItem, SetExpr, Statement, TableFactor};
+use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 
 pub struct RecursiveCte;
 
@@ -21,7 +21,14 @@ impl Rule for RecursiveCte {
 
         for stmt in &ctx.statements {
             if let Statement::Query(q) = stmt {
-                collect_from_query(q, source, &source_upper, &mut search_from, self.name(), &mut diags);
+                collect_from_query(
+                    q,
+                    source,
+                    &source_upper,
+                    &mut search_from,
+                    self.name(),
+                    &mut diags,
+                );
             }
         }
 
@@ -57,12 +64,26 @@ fn collect_from_query(
 
         // Walk each CTE's inner query for nested recursive CTEs.
         for cte in &with.cte_tables {
-            collect_from_query(&cte.query, source, source_upper, search_from, rule_name, diags);
+            collect_from_query(
+                &cte.query,
+                source,
+                source_upper,
+                search_from,
+                rule_name,
+                diags,
+            );
         }
     }
 
     // Walk the body of the query (may contain subqueries / derived tables).
-    collect_from_set_expr(&query.body, source, source_upper, search_from, rule_name, diags);
+    collect_from_set_expr(
+        &query.body,
+        source,
+        source_upper,
+        search_from,
+        rule_name,
+        diags,
+    );
 }
 
 fn collect_from_set_expr(
@@ -98,9 +119,23 @@ fn collect_from_select(
 ) {
     // Walk FROM clause — derived tables may contain WITH RECURSIVE.
     for twj in &select.from {
-        collect_from_table_factor(&twj.relation, source, source_upper, search_from, rule_name, diags);
+        collect_from_table_factor(
+            &twj.relation,
+            source,
+            source_upper,
+            search_from,
+            rule_name,
+            diags,
+        );
         for join in &twj.joins {
-            collect_from_table_factor(&join.relation, source, source_upper, search_from, rule_name, diags);
+            collect_from_table_factor(
+                &join.relation,
+                source,
+                source_upper,
+                search_from,
+                rule_name,
+                diags,
+            );
         }
     }
 
@@ -118,7 +153,14 @@ fn collect_from_select(
 
     // Walk WHERE.
     if let Some(selection) = &select.selection {
-        collect_from_expr(selection, source, source_upper, search_from, rule_name, diags);
+        collect_from_expr(
+            selection,
+            source,
+            source_upper,
+            search_from,
+            rule_name,
+            diags,
+        );
     }
 }
 
@@ -131,7 +173,14 @@ fn collect_from_table_factor(
     diags: &mut Vec<Diagnostic>,
 ) {
     if let TableFactor::Derived { subquery, .. } = factor {
-        collect_from_query(subquery, source, source_upper, search_from, rule_name, diags);
+        collect_from_query(
+            subquery,
+            source,
+            source_upper,
+            search_from,
+            rule_name,
+            diags,
+        );
     }
 }
 
@@ -144,7 +193,9 @@ fn collect_from_expr(
     diags: &mut Vec<Diagnostic>,
 ) {
     match expr {
-        Expr::Subquery(q) | Expr::InSubquery { subquery: q, .. } | Expr::Exists { subquery: q, .. } => {
+        Expr::Subquery(q)
+        | Expr::InSubquery { subquery: q, .. }
+        | Expr::Exists { subquery: q, .. } => {
             collect_from_query(q, source, source_upper, search_from, rule_name, diags);
         }
         _ => {}
@@ -167,12 +218,7 @@ fn find_keyword_position(
 
 /// Advance `search_from` past the next word-boundary occurrence of `keyword`
 /// without emitting a diagnostic.
-fn advance_past_keyword(
-    source: &str,
-    source_upper: &str,
-    keyword: &str,
-    search_from: &mut usize,
-) {
+fn advance_past_keyword(source: &str, source_upper: &str, keyword: &str, search_from: &mut usize) {
     let (_, _, new_from) = find_keyword_inner(source, source_upper, keyword, *search_from);
     *search_from = new_from;
 }
@@ -197,18 +243,16 @@ fn find_keyword_inner(
         let abs = pos + rel;
 
         // Word-boundary check: character before keyword.
-        let before_ok = abs == 0
-            || {
-                let b = bytes[abs - 1];
-                !b.is_ascii_alphanumeric() && b != b'_'
-            };
+        let before_ok = abs == 0 || {
+            let b = bytes[abs - 1];
+            !b.is_ascii_alphanumeric() && b != b'_'
+        };
         // Word-boundary check: character after keyword.
         let after = abs + kw_len;
-        let after_ok = after >= text_len
-            || {
-                let b = bytes[after];
-                !b.is_ascii_alphanumeric() && b != b'_'
-            };
+        let after_ok = after >= text_len || {
+            let b = bytes[after];
+            !b.is_ascii_alphanumeric() && b != b'_'
+        };
 
         if before_ok && after_ok {
             let (line, col) = line_col(source, abs);

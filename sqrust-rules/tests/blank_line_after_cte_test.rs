@@ -16,7 +16,10 @@ fn main_query_right_after_the_cte_flagged() {
     assert_eq!(d.len(), 1);
     assert_eq!((d[0].line, d[0].col), (4, 1));
     assert_eq!(d[0].rule, "Layout/BlankLineAfterCte");
-    assert_eq!(d[0].message, "Missing blank line between the last CTE and the main query");
+    assert_eq!(
+        d[0].message,
+        "Missing blank line between the last CTE and the main query"
+    );
 }
 
 #[test]
@@ -33,9 +36,11 @@ fn no_cte_no_violation() {
 #[test]
 fn only_the_gap_after_the_last_cte_counts() {
     // `BlankLineBetweenCTEs` checks the gaps between CTEs.
-    let between = "WITH a AS (\n    SELECT 1\n),\nb AS (\n    SELECT 2\n)\n\nSELECT * FROM a JOIN b ON 1=1";
+    let between =
+        "WITH a AS (\n    SELECT 1\n),\nb AS (\n    SELECT 2\n)\n\nSELECT * FROM a JOIN b ON 1=1";
     assert!(check(between).is_empty());
-    let after = "WITH a AS (\n    SELECT 1\n),\n\nb AS (\n    SELECT 2\n)\nSELECT * FROM a JOIN b ON 1=1";
+    let after =
+        "WITH a AS (\n    SELECT 1\n),\n\nb AS (\n    SELECT 2\n)\nSELECT * FROM a JOIN b ON 1=1";
     assert_eq!(check(after).len(), 1);
 }
 
@@ -43,13 +48,18 @@ fn only_the_gap_after_the_last_cte_counts() {
 fn comment_before_the_main_query() {
     assert!(check("WITH a AS (\n    SELECT 1\n)\n\n-- all of it\nSELECT * FROM a").is_empty());
     assert!(check("WITH a AS (\n    SELECT 1\n)\n-- end\n\nSELECT * FROM a").is_empty());
-    assert_eq!(check("WITH a AS (\n    SELECT 1\n)\n-- all of it\nSELECT * FROM a").len(), 1);
+    assert_eq!(
+        check("WITH a AS (\n    SELECT 1\n)\n-- all of it\nSELECT * FROM a").len(),
+        1
+    );
 }
 
 #[test]
 fn statement_on_one_line_no_violation() {
     assert!(check("WITH a AS (SELECT 1) SELECT * FROM a").is_empty());
-    assert!(check("WITH a AS (SELECT 1), b AS (SELECT 2) SELECT * FROM a;\n\nSELECT 1;\n").is_empty());
+    assert!(
+        check("WITH a AS (SELECT 1), b AS (SELECT 2) SELECT * FROM a;\n\nSELECT 1;\n").is_empty()
+    );
 }
 
 #[test]
@@ -69,12 +79,20 @@ fn cte_in_a_subquery_is_checked() {
 #[test]
 fn comma_after_the_last_cte() {
     assert!(check("WITH a AS (\n    SELECT 1\n),\n\nSELECT * FROM a").is_empty());
-    assert_eq!(check("WITH a AS (\n    SELECT 1\n),\nSELECT * FROM a").len(), 1);
+    assert_eq!(
+        check("WITH a AS (\n    SELECT 1\n),\nSELECT * FROM a").len(),
+        1
+    );
 }
 
 #[test]
 fn incomplete_statement_no_violation() {
-    for sql in ["WITH", "WITH a AS (\n SELECT 1", "WITH a AS (\n SELECT 1\n)", "WITH a AS (\n SELECT 1\n)\n;"] {
+    for sql in [
+        "WITH",
+        "WITH a AS (\n SELECT 1",
+        "WITH a AS (\n SELECT 1\n)",
+        "WITH a AS (\n SELECT 1\n)\n;",
+    ] {
         assert!(check(sql).is_empty(), "{sql}");
     }
 }
@@ -87,7 +105,9 @@ fn with_that_starts_no_cte_no_violation() {
 
 #[test]
 fn cte_in_a_dbt_model() {
-    let model = |gap| format!("{{{{ config(a='b') }}}}\n\nWITH a AS (\n    SELECT * FROM {{{{ ref('t') }}}}\n){gap}SELECT * FROM a\n");
+    let model = |gap| {
+        format!("{{{{ config(a='b') }}}}\n\nWITH a AS (\n    SELECT * FROM {{{{ ref('t') }}}}\n){gap}SELECT * FROM a\n")
+    };
     assert!(check(&model("\n\n")).is_empty());
     assert_eq!(check(&model("\n")).len(), 1);
 }

@@ -1,5 +1,5 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Expr, SelectItem, SetExpr, Statement};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct SelectWithoutFrom;
 
@@ -41,9 +41,8 @@ fn check_set_expr(expr: &SetExpr, rule_name: &'static str, diags: &mut Vec<Diagn
                 if has_non_literal {
                     diags.push(Diagnostic {
                         rule: rule_name,
-                        message:
-                            "SELECT references columns or functions without a FROM clause"
-                                .to_string(),
+                        message: "SELECT references columns or functions without a FROM clause"
+                            .to_string(),
                         line: 1,
                         col: 1,
                     });

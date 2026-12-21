@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::layout::trailing_blank_lines::TrailingBlankLines;
 use sqrust_core::Rule;
+use sqrust_rules::layout::trailing_blank_lines::TrailingBlankLines;
 
 fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
     let ctx = FileContext::from_source(sql, "test.sql");
@@ -67,7 +67,9 @@ fn blank_lines_between_statements_not_violations() {
 #[test]
 fn fix_removes_trailing_blank_line() {
     let ctx = FileContext::from_source("SELECT 1\n\n", "test.sql");
-    let fixed = TrailingBlankLines.fix(&ctx).expect("fix should return Some");
+    let fixed = TrailingBlankLines
+        .fix(&ctx)
+        .expect("fix should return Some");
     assert_eq!(fixed, "SELECT 1\n");
 }
 

@@ -1,7 +1,7 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{
     Delete, FromTable, Query, Select, SetExpr, Statement, TableFactor, TableWithJoins,
 };
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 
 pub struct CrossDatabaseReference;
 
@@ -33,8 +33,7 @@ impl Rule for CrossDatabaseReference {
                             .map(|i| i.value.as_str())
                             .collect::<Vec<_>>()
                             .join(".");
-                        let (line, col) =
-                            find_name_position(ctx.sql(), &name_str);
+                        let (line, col) = find_name_position(ctx.sql(), &name_str);
                         diags.push(make_diagnostic(ctx, name_str, line, col));
                     }
                 }
@@ -90,11 +89,7 @@ fn check_select(sel: &Select, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     }
 }
 
-fn check_table_with_joins(
-    twj: &TableWithJoins,
-    ctx: &FileContext,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_table_with_joins(twj: &TableWithJoins, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     check_table_factor(&twj.relation, ctx, diags);
     for join in &twj.joins {
         check_table_factor(&join.relation, ctx, diags);
@@ -116,12 +111,7 @@ fn check_table_factor(tf: &TableFactor, ctx: &FileContext, diags: &mut Vec<Diagn
     }
 }
 
-fn make_diagnostic(
-    _ctx: &FileContext,
-    name_str: String,
-    line: usize,
-    col: usize,
-) -> Diagnostic {
+fn make_diagnostic(_ctx: &FileContext, name_str: String, line: usize, col: usize) -> Diagnostic {
     Diagnostic {
         rule: "Lint/CrossDatabaseReference",
         message: format!(

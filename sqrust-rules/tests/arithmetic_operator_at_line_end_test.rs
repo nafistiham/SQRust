@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::layout::arithmetic_operator_at_line_end::ArithmeticOperatorAtLineEnd;
 use sqrust_core::Rule;
+use sqrust_rules::layout::arithmetic_operator_at_line_end::ArithmeticOperatorAtLineEnd;
 
 fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
     let ctx = FileContext::from_source(sql, "test.sql");

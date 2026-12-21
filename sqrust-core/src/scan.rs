@@ -575,10 +575,7 @@ mod tests {
     #[test]
     fn dollar_quotes_with_and_without_a_tag() {
         assert_eq!(masked("$$a 'b$$ c", Some("postgres")), "~~~~~~~~ c");
-        assert_eq!(
-            masked("$t$a $$ b$t$ c", Some("postgres")),
-            "~~~~~~~~~~~~ c"
-        );
+        assert_eq!(masked("$t$a $$ b$t$ c", Some("postgres")), "~~~~~~~~~~~~ c");
     }
 
     #[test]
@@ -590,10 +587,7 @@ mod tests {
 
     #[test]
     fn bigquery_triple_quotes() {
-        assert_eq!(
-            masked("'''it's a''' x", Some("bigquery")),
-            "~~~~~~~~~~~~ x"
-        );
+        assert_eq!(masked("'''it's a''' x", Some("bigquery")), "~~~~~~~~~~~~ x");
         assert_eq!(
             masked("\"\"\"a \"b\" c\"\"\" x", Some("bigquery")),
             "~~~~~~~~~~~~~ x"

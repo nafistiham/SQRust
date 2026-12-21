@@ -38,7 +38,10 @@ fn the_counts_are_right() {
     }
     for (category, count) in counts {
         let heading = format!("## {category} ({count} rules)");
-        assert!(catalog.contains(&heading), "docs/rules.md needs '{heading}'");
+        assert!(
+            catalog.contains(&heading),
+            "docs/rules.md needs '{heading}'"
+        );
     }
     let total = format!("{} rules across", rules.len());
     assert!(catalog.contains(&total), "docs/rules.md needs '{total}'");

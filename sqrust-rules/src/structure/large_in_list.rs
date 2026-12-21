@@ -1,5 +1,5 @@
-use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{Expr, Query, Select, SelectItem, SetExpr, Statement, TableFactor};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct LargeInList {
     /// Maximum number of values allowed in an IN list.
@@ -122,7 +122,9 @@ fn check_expr(
     diags: &mut Vec<Diagnostic>,
 ) {
     match expr {
-        Expr::InList { expr: inner, list, .. } => {
+        Expr::InList {
+            expr: inner, list, ..
+        } => {
             // Consume one IN occurrence.
             let occ = *occurrence;
             *occurrence += 1;
@@ -132,9 +134,7 @@ fn check_expr(
                 let (line, col) = find_nth_keyword_pos(ctx.sql(), ctx.skip_map(), "IN", occ);
                 diags.push(Diagnostic {
                     rule: "Structure/LargeInList",
-                    message: format!(
-                        "IN list has {n} values, exceeding the maximum of {max}"
-                    ),
+                    message: format!("IN list has {n} values, exceeding the maximum of {max}"),
                     line,
                     col,
                 });
@@ -155,7 +155,9 @@ fn check_expr(
             check_expr(inner, max, ctx, occurrence, diags);
         }
         Expr::Subquery(q) => check_query(q, max, ctx, occurrence, diags),
-        Expr::InSubquery { subquery, expr: e, .. } => {
+        Expr::InSubquery {
+            subquery, expr: e, ..
+        } => {
             check_expr(e, max, ctx, occurrence, diags);
             check_query(subquery, max, ctx, occurrence, diags);
         }
@@ -204,7 +206,12 @@ fn check_expr(
 /// Find the `nth` occurrence (0-indexed) of a keyword (case-insensitive,
 /// word-boundary, outside strings/comments) in `source`.
 /// Returns a 1-indexed (line, col) pair. Falls back to (1, 1) if not found.
-fn find_nth_keyword_pos(source: &str, skip_map: &SkipMap, keyword: &str, nth: usize) -> (usize, usize) {
+fn find_nth_keyword_pos(
+    source: &str,
+    skip_map: &SkipMap,
+    keyword: &str,
+    nth: usize,
+) -> (usize, usize) {
     let bytes = source.as_bytes();
     let len = bytes.len();
     let kw_upper: Vec<u8> = keyword.bytes().map(|b| b.to_ascii_uppercase()).collect();

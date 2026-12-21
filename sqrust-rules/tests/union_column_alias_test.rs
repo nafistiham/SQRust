@@ -23,9 +23,7 @@ fn rule_name_is_correct() {
 #[test]
 fn alias_in_second_union_branch_violation() {
     // 'y' is defined in the second branch — it is silently ignored by the DB
-    let diags = check(
-        "SELECT a AS x FROM t1 UNION SELECT b AS y FROM t2",
-    );
+    let diags = check("SELECT a AS x FROM t1 UNION SELECT b AS y FROM t2");
     assert_eq!(diags.len(), 1);
 }
 
@@ -33,9 +31,7 @@ fn alias_in_second_union_branch_violation() {
 
 #[test]
 fn alias_only_in_first_branch_no_violation() {
-    let diags = check(
-        "SELECT a AS x FROM t1 UNION SELECT b FROM t2",
-    );
+    let diags = check("SELECT a AS x FROM t1 UNION SELECT b FROM t2");
     assert!(diags.is_empty());
 }
 
@@ -43,9 +39,7 @@ fn alias_only_in_first_branch_no_violation() {
 
 #[test]
 fn no_aliases_no_violation() {
-    let diags = check(
-        "SELECT a FROM t1 UNION SELECT b FROM t2",
-    );
+    let diags = check("SELECT a FROM t1 UNION SELECT b FROM t2");
     assert!(diags.is_empty());
 }
 
@@ -53,9 +47,7 @@ fn no_aliases_no_violation() {
 
 #[test]
 fn union_all_violation() {
-    let diags = check(
-        "SELECT a FROM t1 UNION ALL SELECT b AS alias FROM t2",
-    );
+    let diags = check("SELECT a FROM t1 UNION ALL SELECT b AS alias FROM t2");
     assert_eq!(diags.len(), 1);
 }
 
@@ -63,9 +55,7 @@ fn union_all_violation() {
 
 #[test]
 fn three_way_union_violation() {
-    let diags = check(
-        "SELECT a FROM t1 UNION SELECT b AS y FROM t2 UNION SELECT c AS z FROM t3",
-    );
+    let diags = check("SELECT a FROM t1 UNION SELECT b AS y FROM t2 UNION SELECT c AS z FROM t3");
     // Both second and third branches have aliases — expect 2 violations.
     assert_eq!(diags.len(), 2);
 }
@@ -93,9 +83,7 @@ fn parse_error_no_violation() {
 
 #[test]
 fn intersect_no_violation() {
-    let diags = check(
-        "SELECT a FROM t1 INTERSECT SELECT b AS y FROM t2",
-    );
+    let diags = check("SELECT a FROM t1 INTERSECT SELECT b AS y FROM t2");
     assert!(diags.is_empty());
 }
 
@@ -103,9 +91,7 @@ fn intersect_no_violation() {
 
 #[test]
 fn except_no_violation() {
-    let diags = check(
-        "SELECT a FROM t1 EXCEPT SELECT b AS y FROM t2",
-    );
+    let diags = check("SELECT a FROM t1 EXCEPT SELECT b AS y FROM t2");
     assert!(diags.is_empty());
 }
 
@@ -114,9 +100,7 @@ fn except_no_violation() {
 #[test]
 fn alias_in_both_branches_violation() {
     // First branch alias is fine, second branch alias is flagged.
-    let diags = check(
-        "SELECT a AS x FROM t1 UNION SELECT b AS y FROM t2",
-    );
+    let diags = check("SELECT a AS x FROM t1 UNION SELECT b AS y FROM t2");
     assert_eq!(diags.len(), 1);
     assert!(diags[0].message.contains("ignored"));
 }
@@ -125,9 +109,7 @@ fn alias_in_both_branches_violation() {
 
 #[test]
 fn no_union_no_violation() {
-    let diags = check(
-        "SELECT a AS x, b AS y FROM t",
-    );
+    let diags = check("SELECT a AS x, b AS y FROM t");
     assert!(diags.is_empty());
 }
 
@@ -135,9 +117,7 @@ fn no_union_no_violation() {
 
 #[test]
 fn first_branch_alias_no_violation() {
-    let diags = check(
-        "SELECT a AS col1, b AS col2 FROM t1 UNION SELECT c, d FROM t2",
-    );
+    let diags = check("SELECT a AS col1, b AS col2 FROM t1 UNION SELECT c, d FROM t2");
     assert!(diags.is_empty());
 }
 
@@ -145,9 +125,7 @@ fn first_branch_alias_no_violation() {
 
 #[test]
 fn multiple_aliases_in_non_first_branch() {
-    let diags = check(
-        "SELECT a, b FROM t1 UNION SELECT c AS x, d AS y FROM t2",
-    );
+    let diags = check("SELECT a, b FROM t1 UNION SELECT c AS x, d AS y FROM t2");
     // Two aliases in the second branch — two violations.
     assert_eq!(diags.len(), 2);
 }

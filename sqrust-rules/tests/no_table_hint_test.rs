@@ -95,5 +95,7 @@ fn multiple_hints_two_violations() {
 #[test]
 fn message_contains_isolation_level_hint() {
     let diags = check("SELECT * FROM t WITH (NOLOCK)");
-    assert!(diags[0].message.contains("SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED"));
+    assert!(diags[0]
+        .message
+        .contains("SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED"));
 }

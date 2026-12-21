@@ -22,9 +22,7 @@ fn make_case(n: usize) -> String {
     if n == 0 {
         return "SELECT 1".to_string();
     }
-    let branches: Vec<String> = (1..=n)
-        .map(|i| format!("WHEN {i}=1 THEN '{i}'"))
-        .collect();
+    let branches: Vec<String> = (1..=n).map(|i| format!("WHEN {i}=1 THEN '{i}'")).collect();
     format!("SELECT CASE {} ELSE 'x' END", branches.join(" "))
 }
 
@@ -141,9 +139,7 @@ fn nested_case_inner_exceeds_one_violation() {
     let inner = make_case(6);
     // Extract just the CASE...END portion from make_case
     let inner_case = inner.trim_start_matches("SELECT ").to_string();
-    let sql = format!(
-        "SELECT CASE WHEN 1=1 THEN ({inner_case}) WHEN 2=2 THEN 'b' ELSE 'x' END"
-    );
+    let sql = format!("SELECT CASE WHEN 1=1 THEN ({inner_case}) WHEN 2=2 THEN 'b' ELSE 'x' END");
     let diags = check(&sql);
     assert_eq!(diags.len(), 1);
 }
@@ -153,9 +149,7 @@ fn nested_case_inner_exceeds_one_violation() {
 #[test]
 fn two_case_expressions_both_exceed_two_violations() {
     // Two independent CASE expressions in the same SELECT, each with 6 WHENs.
-    let case6 = make_case(6)
-        .trim_start_matches("SELECT ")
-        .to_string();
+    let case6 = make_case(6).trim_start_matches("SELECT ").to_string();
     let sql = format!("SELECT {case6}, {case6}");
     let diags = check(&sql);
     assert_eq!(diags.len(), 2);

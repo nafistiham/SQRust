@@ -13,13 +13,20 @@ fn check_with_max(sql: &str, max_length: usize) -> Vec<sqrust_core::Diagnostic> 
 
 #[test]
 fn rule_name_is_correct() {
-    assert_eq!(MaxIdentifierLength::default().name(), "Layout/MaxIdentifierLength");
+    assert_eq!(
+        MaxIdentifierLength::default().name(),
+        "Layout/MaxIdentifierLength"
+    );
 }
 
 #[test]
 fn short_identifier_no_violation() {
     let diags = check("SELECT id FROM t");
-    assert!(diags.is_empty(), "expected no violations but got {:?}", diags.iter().map(|d| &d.message).collect::<Vec<_>>());
+    assert!(
+        diags.is_empty(),
+        "expected no violations but got {:?}",
+        diags.iter().map(|d| &d.message).collect::<Vec<_>>()
+    );
 }
 
 #[test]
@@ -37,20 +44,34 @@ fn identifier_over_limit_one_violation() {
     let ident = "a".repeat(31);
     let sql = format!("SELECT {} FROM t", ident);
     let diags = check(&sql);
-    assert_eq!(diags.len(), 1, "expected 1 violation for 31-char identifier");
+    assert_eq!(
+        diags.len(),
+        1,
+        "expected 1 violation for 31-char identifier"
+    );
 }
 
 #[test]
 fn custom_max_5_six_char_identifier_flagged() {
     let diags = check_with_max("SELECT abcdef FROM t", 5);
-    assert_eq!(diags.len(), 1, "abcdef (6 chars) should be flagged with max=5");
-    assert!(diags[0].message.contains("abcdef"), "message should contain the identifier name");
+    assert_eq!(
+        diags.len(),
+        1,
+        "abcdef (6 chars) should be flagged with max=5"
+    );
+    assert!(
+        diags[0].message.contains("abcdef"),
+        "message should contain the identifier name"
+    );
 }
 
 #[test]
 fn custom_max_5_five_char_no_violation() {
     let diags = check_with_max("SELECT abcde FROM t", 5);
-    assert!(diags.is_empty(), "abcde (5 chars) should not be flagged with max=5");
+    assert!(
+        diags.is_empty(),
+        "abcde (5 chars) should not be flagged with max=5"
+    );
 }
 
 #[test]
@@ -58,7 +79,10 @@ fn quoted_identifier_over_limit_flagged() {
     // Content inside quotes is 34 chars > 30
     let sql = r#"SELECT "this_is_a_very_long_column_name_x" FROM t"#;
     let diags = check(sql);
-    assert!(!diags.is_empty(), "quoted identifier exceeding 30 chars should be flagged");
+    assert!(
+        !diags.is_empty(),
+        "quoted identifier exceeding 30 chars should be flagged"
+    );
 }
 
 #[test]
@@ -66,7 +90,10 @@ fn backtick_identifier_over_limit_flagged() {
     // Content inside backticks is 34 chars > 30
     let sql = "SELECT `this_is_a_very_long_column_name_x` FROM t";
     let diags = check(sql);
-    assert!(!diags.is_empty(), "backtick identifier exceeding 30 chars should be flagged");
+    assert!(
+        !diags.is_empty(),
+        "backtick identifier exceeding 30 chars should be flagged"
+    );
 }
 
 #[test]
@@ -81,7 +108,10 @@ fn identifier_in_string_not_flagged() {
     // A long identifier inside a string literal should not be flagged
     let sql = "WHERE note = 'averylongidentifierthatexceedsthirtycharshere'";
     let diags = check(sql);
-    assert!(diags.is_empty(), "identifiers inside string literals should not be flagged");
+    assert!(
+        diags.is_empty(),
+        "identifiers inside string literals should not be flagged"
+    );
 }
 
 #[test]
@@ -90,9 +120,18 @@ fn message_contains_name_and_length() {
     let sql = format!("SELECT {} FROM t", ident);
     let diags = check(&sql);
     assert_eq!(diags.len(), 1);
-    assert!(diags[0].message.contains(&ident), "message should contain the identifier name");
-    assert!(diags[0].message.contains("30"), "message should contain the max length");
-    assert!(diags[0].message.contains("31"), "message should contain the actual length");
+    assert!(
+        diags[0].message.contains(&ident),
+        "message should contain the identifier name"
+    );
+    assert!(
+        diags[0].message.contains("30"),
+        "message should contain the max length"
+    );
+    assert!(
+        diags[0].message.contains("31"),
+        "message should contain the actual length"
+    );
 }
 
 #[test]
@@ -125,8 +164,13 @@ fn col_nonzero() {
 fn alias_over_limit_flagged() {
     let sql = "SELECT id AS this_is_a_very_long_alias_name_here FROM t";
     let diags = check(sql);
-    assert!(!diags.is_empty(), "alias exceeding 30 chars should be flagged");
-    let aliased = diags.iter().any(|d| d.message.contains("this_is_a_very_long_alias_name_here"));
+    assert!(
+        !diags.is_empty(),
+        "alias exceeding 30 chars should be flagged"
+    );
+    let aliased = diags
+        .iter()
+        .any(|d| d.message.contains("this_is_a_very_long_alias_name_here"));
     assert!(aliased, "violation message should mention the long alias");
 }
 
@@ -139,7 +183,9 @@ fn each_part_of_a_quoted_path_is_measured() {
     assert!(check("SELECT id\nFROM `acme-prod.analytics.fct_orders_daily`;\n").is_empty());
     let diags = check("SELECT id\nFROM `acme-prod.a.this_is_a_very_long_table_name_x`;\n");
     assert_eq!(diags.len(), 1);
-    assert!(diags[0].message.contains("'this_is_a_very_long_table_name_x' is 32"));
+    assert!(diags[0]
+        .message
+        .contains("'this_is_a_very_long_table_name_x' is 32"));
 }
 
 #[test]

@@ -60,7 +60,8 @@ fn else_null_inside_block_comment_no_violation() {
 
 #[test]
 fn nested_case_both_have_else_null_two_violations() {
-    let sql = "SELECT CASE WHEN a = 1 THEN CASE WHEN b = 2 THEN 'x' ELSE NULL END ELSE NULL END FROM t";
+    let sql =
+        "SELECT CASE WHEN a = 1 THEN CASE WHEN b = 2 THEN 'x' ELSE NULL END ELSE NULL END FROM t";
     let diags = check(sql);
     assert_eq!(diags.len(), 2);
 }

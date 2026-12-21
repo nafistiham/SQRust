@@ -149,10 +149,7 @@ fn window_fns_in_subquery_are_checked() {
     let cols: Vec<String> = (1..=6)
         .map(|i| format!("ROW_NUMBER() OVER (ORDER BY id) AS rn{i}"))
         .collect();
-    let sql = format!(
-        "SELECT * FROM (SELECT {}, id FROM t) sub",
-        cols.join(", ")
-    );
+    let sql = format!("SELECT * FROM (SELECT {}, id FROM t) sub", cols.join(", "));
     let diags = check(&sql);
     assert_eq!(diags.len(), 1);
 }

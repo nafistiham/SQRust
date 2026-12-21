@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::layout::space_before_in::SpaceBeforeIn;
 use sqrust_core::Rule;
+use sqrust_rules::layout::space_before_in::SpaceBeforeIn;
 
 fn ctx(src: &str) -> FileContext {
     FileContext::from_source(src, "test.sql")
@@ -43,17 +43,13 @@ fn not_in_with_space_produces_no_violations() {
 
 #[test]
 fn in_subquery_without_space_produces_one_violation() {
-    let diags = SpaceBeforeIn.check(&ctx(
-        "SELECT * FROM t WHERE col IN(SELECT id FROM s)",
-    ));
+    let diags = SpaceBeforeIn.check(&ctx("SELECT * FROM t WHERE col IN(SELECT id FROM s)"));
     assert_eq!(diags.len(), 1);
 }
 
 #[test]
 fn in_subquery_with_space_produces_no_violations() {
-    let diags = SpaceBeforeIn.check(&ctx(
-        "SELECT * FROM t WHERE col IN (SELECT id FROM s)",
-    ));
+    let diags = SpaceBeforeIn.check(&ctx("SELECT * FROM t WHERE col IN (SELECT id FROM s)"));
     assert!(diags.is_empty());
 }
 
@@ -93,9 +89,7 @@ fn join_table_name_not_flagged() {
 #[test]
 fn inner_join_not_flagged() {
     // INNER starts with IN but INNER is a longer word
-    let diags = SpaceBeforeIn.check(&ctx(
-        "SELECT a FROM t INNER JOIN s ON t.id = s.id",
-    ));
+    let diags = SpaceBeforeIn.check(&ctx("SELECT a FROM t INNER JOIN s ON t.id = s.id"));
     assert!(diags.is_empty());
 }
 
@@ -103,9 +97,7 @@ fn inner_join_not_flagged() {
 
 #[test]
 fn multiple_in_violations_are_all_reported() {
-    let diags = SpaceBeforeIn.check(&ctx(
-        "SELECT * FROM t WHERE a IN(1,2) AND b IN(3,4)",
-    ));
+    let diags = SpaceBeforeIn.check(&ctx("SELECT * FROM t WHERE a IN(1,2) AND b IN(3,4)"));
     assert_eq!(diags.len(), 2);
 }
 
@@ -123,10 +115,7 @@ fn parse_error_source_still_runs() {
 fn violation_message_contains_in_keyword() {
     let diags = SpaceBeforeIn.check(&ctx("SELECT * FROM t WHERE col IN(1, 2, 3)"));
     assert_eq!(diags.len(), 1);
-    assert!(
-        diags[0].message.contains("IN"),
-        "message should mention IN"
-    );
+    assert!(diags[0].message.contains("IN"), "message should mention IN");
 }
 
 #[test]

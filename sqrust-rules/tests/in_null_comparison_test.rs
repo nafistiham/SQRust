@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::convention::in_null_comparison::InNullComparison;
 use sqrust_core::Rule;
+use sqrust_rules::convention::in_null_comparison::InNullComparison;
 
 fn ctx(src: &str) -> FileContext {
     FileContext::from_source(src, "test.sql")

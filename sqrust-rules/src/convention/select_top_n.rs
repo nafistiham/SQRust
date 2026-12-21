@@ -70,8 +70,7 @@ impl Rule for SelectTopN {
                 && (j == 0 || !is_word_byte(bytes[j - 1]))
             {
                 let top_end = j + 3; // len("TOP")
-                let word_boundary_after =
-                    top_end >= len || !is_word_byte(bytes[top_end]);
+                let word_boundary_after = top_end >= len || !is_word_byte(bytes[top_end]);
 
                 if word_boundary_after {
                     // Verify that TOP is followed by a numeric literal or '?'.
@@ -106,19 +105,12 @@ impl Rule for SelectTopN {
 
 /// Returns true if bytes[pos..pos+kw.len()] matches `kw` case-insensitively and
 /// every byte of that slice is code (not inside string/comment).
-fn matches_keyword_ci(
-    bytes: &[u8],
-    len: usize,
-    skip_map: &SkipMap,
-    pos: usize,
-    kw: &[u8],
-) -> bool {
+fn matches_keyword_ci(bytes: &[u8], len: usize, skip_map: &SkipMap, pos: usize, kw: &[u8]) -> bool {
     let kw_len = kw.len();
     if pos + kw_len > len {
         return false;
     }
-    (0..kw_len)
-        .all(|k| skip_map.is_code(pos + k) && bytes[pos + k].eq_ignore_ascii_case(&kw[k]))
+    (0..kw_len).all(|k| skip_map.is_code(pos + k) && bytes[pos + k].eq_ignore_ascii_case(&kw[k]))
 }
 
 #[inline]

@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::layout::space_after_not::SpaceAfterNot;
 use sqrust_core::Rule;
+use sqrust_rules::layout::space_after_not::SpaceAfterNot;
 
 fn ctx(src: &str) -> FileContext {
     FileContext::from_source(src, "test.sql")
@@ -45,9 +45,7 @@ fn lowercase_not_directly_before_paren_produces_one_violation() {
 
 #[test]
 fn not_in_case_when_produces_one_violation() {
-    let diags = SpaceAfterNot.check(&ctx(
-        "SELECT CASE WHEN NOT(x > 0) THEN 1 END FROM t",
-    ));
+    let diags = SpaceAfterNot.check(&ctx("SELECT CASE WHEN NOT(x > 0) THEN 1 END FROM t"));
     assert_eq!(diags.len(), 1);
 }
 
@@ -56,18 +54,14 @@ fn not_in_case_when_produces_one_violation() {
 #[test]
 fn not_exists_with_space_produces_no_violations() {
     // NOT followed by space, then EXISTS( — this rule only catches NOT(
-    let diags = SpaceAfterNot.check(&ctx(
-        "SELECT * FROM t WHERE NOT EXISTS (SELECT 1 FROM s)",
-    ));
+    let diags = SpaceAfterNot.check(&ctx("SELECT * FROM t WHERE NOT EXISTS (SELECT 1 FROM s)"));
     assert!(diags.is_empty());
 }
 
 #[test]
 fn not_exists_without_space_between_not_and_exists_is_a_different_issue() {
     // NOT followed by space before EXISTS, EXISTS has no space before ( — NOT( is not here
-    let diags = SpaceAfterNot.check(&ctx(
-        "SELECT * FROM t WHERE NOT EXISTS(SELECT 1 FROM s)",
-    ));
+    let diags = SpaceAfterNot.check(&ctx("SELECT * FROM t WHERE NOT EXISTS(SELECT 1 FROM s)"));
     // NOT is followed by space then EXISTS( — NOT( doesn't match, so 0 violations for this rule
     assert!(diags.is_empty());
 }
@@ -109,9 +103,7 @@ fn isnot_word_is_not_flagged() {
 
 #[test]
 fn multiple_not_violations_are_all_reported() {
-    let diags = SpaceAfterNot.check(&ctx(
-        "SELECT * FROM t WHERE NOT(a = 1) AND NOT(b = 2)",
-    ));
+    let diags = SpaceAfterNot.check(&ctx("SELECT * FROM t WHERE NOT(a = 1) AND NOT(b = 2)"));
     assert_eq!(diags.len(), 2);
 }
 

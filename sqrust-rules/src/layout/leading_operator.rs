@@ -67,9 +67,8 @@ impl Rule for LeadingOperator {
             if is_or_token && !upper.starts_with("ORDER") {
                 diags.push(Diagnostic {
                     rule: self.name(),
-                    message:
-                        "OR at start of line; place operators at the end of the previous line"
-                            .to_string(),
+                    message: "OR at start of line; place operators at the end of the previous line"
+                        .to_string(),
                     line: idx + 1,
                     col,
                 });

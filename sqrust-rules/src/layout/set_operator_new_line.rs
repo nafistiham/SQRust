@@ -31,7 +31,9 @@ impl Rule for SetOperatorNewLine {
 }
 
 fn is_set_operator(ctx: &FileContext, i: usize) -> bool {
-    SET_OPERATORS.iter().any(|word| ctx.tokens()[i].is_word(&ctx.source, word))
+    SET_OPERATORS
+        .iter()
+        .any(|word| ctx.tokens()[i].is_word(&ctx.source, word))
         && !is_in_expression(ctx, i)
 }
 

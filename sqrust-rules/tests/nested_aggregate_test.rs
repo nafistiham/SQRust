@@ -69,9 +69,7 @@ fn nested_non_aggregate_no_violation() {
 
 #[test]
 fn two_nested_aggregates_two_violations() {
-    let diags = check(
-        "SELECT SUM(COUNT(x)), MAX(MIN(y)) FROM t GROUP BY z",
-    );
+    let diags = check("SELECT SUM(COUNT(x)), MAX(MIN(y)) FROM t GROUP BY z");
     assert_eq!(diags.len(), 2);
 }
 
@@ -130,7 +128,8 @@ fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
 
 #[test]
 fn window_over_an_aggregate_no_violation() {
-    let sql = "SELECT department, SUM(SUM(amount)) OVER () AS total FROM orders GROUP BY department;";
+    let sql =
+        "SELECT department, SUM(SUM(amount)) OVER () AS total FROM orders GROUP BY department;";
     assert!(check_in("ansi", sql).is_empty());
     assert!(check("SELECT MAX(SUM(a)) OVER (PARTITION BY b) FROM t GROUP BY b, c").is_empty());
 }

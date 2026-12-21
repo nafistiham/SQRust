@@ -21,7 +21,9 @@ impl Rule for SelectTargetNewLine {
                 let (line, col) = ctx.line_col(ctx.tokens()[comma].end);
                 Diagnostic {
                     rule: self.name(),
-                    message: "Multiple SELECT columns on the same line; put each column on its own line".to_string(),
+                    message:
+                        "Multiple SELECT columns on the same line; put each column on its own line"
+                            .to_string(),
                     line,
                     col,
                 }

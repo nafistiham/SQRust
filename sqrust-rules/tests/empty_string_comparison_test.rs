@@ -128,7 +128,11 @@ fn eq_operator_col_position_is_correct() {
 }
 
 fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
-    EmptyStringComparison.check(&FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect)))
+    EmptyStringComparison.check(&FileContext::from_source_with_dialect(
+        sql,
+        "test.sql",
+        Some(dialect),
+    ))
 }
 
 /// The line and column of each violation.
@@ -148,7 +152,11 @@ fn a_string_that_starts_with_an_escaped_quote_is_not_empty() {
 
 #[test]
 fn assignment_is_not_a_comparison() {
-    for sql in ["UPDATE t SET a = '', b = '' WHERE id = 1", "SELECT f(a => '')", "SELECT @a := ''"] {
+    for sql in [
+        "UPDATE t SET a = '', b = '' WHERE id = 1",
+        "SELECT f(a => '')",
+        "SELECT @a := ''",
+    ] {
         assert!(check(sql).is_empty(), "{sql}");
     }
     assert_eq!(check("UPDATE t SET a = '' WHERE b = ''").len(), 1);

@@ -51,8 +51,7 @@ impl Rule for DeeplyNestedCase {
                     && slice[3].eq_ignore_ascii_case(&b'E');
 
                 if matches_case {
-                    let before_ok =
-                        i == 0 || !is_word_byte(bytes[i - 1]);
+                    let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
                     let after = i + 4;
                     let after_ok = after >= len || !is_word_byte(bytes[after]);
 
@@ -78,8 +77,7 @@ impl Rule for DeeplyNestedCase {
                     && slice[2].eq_ignore_ascii_case(&b'D');
 
                 if matches_end {
-                    let before_ok =
-                        i == 0 || !is_word_byte(bytes[i - 1]);
+                    let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
                     let after = i + 3;
                     let after_ok = after >= len || !is_word_byte(bytes[after]);
 

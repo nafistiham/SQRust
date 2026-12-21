@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::convention::top_n_without_order::TopNWithoutOrder;
 use sqrust_core::Rule;
+use sqrust_rules::convention::top_n_without_order::TopNWithoutOrder;
 
 fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
     let ctx = FileContext::from_source(sql, "test.sql");
@@ -38,9 +38,7 @@ fn no_top_no_violation() {
 
 #[test]
 fn top_with_order_by_in_cte_no_violation() {
-    let diags = check(
-        "WITH cte AS (SELECT TOP 5 id FROM t ORDER BY id) SELECT * FROM cte",
-    );
+    let diags = check("WITH cte AS (SELECT TOP 5 id FROM t ORDER BY id) SELECT * FROM cte");
     assert!(diags.is_empty());
 }
 

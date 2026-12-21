@@ -38,9 +38,7 @@ fn simple_case_with_else_no_violation() {
 
 #[test]
 fn case_in_where_clause_one_violation() {
-    let diags = check(
-        "SELECT col FROM t WHERE CASE WHEN col > 0 THEN 1 END = 1",
-    );
+    let diags = check("SELECT col FROM t WHERE CASE WHEN col > 0 THEN 1 END = 1");
     assert_eq!(diags.len(), 1);
 }
 
@@ -54,9 +52,8 @@ fn case_in_having_clause_one_violation() {
 
 #[test]
 fn nested_case_outer_has_else_inner_does_not_one_violation() {
-    let diags = check(
-        "SELECT CASE WHEN x > 1 THEN CASE WHEN y > 1 THEN 'a' END ELSE 'no' END FROM t",
-    );
+    let diags =
+        check("SELECT CASE WHEN x > 1 THEN CASE WHEN y > 1 THEN 'a' END ELSE 'no' END FROM t");
     assert_eq!(diags.len(), 1);
 }
 
@@ -70,9 +67,7 @@ fn nested_case_both_have_else_no_violation() {
 
 #[test]
 fn nested_case_both_missing_else_two_violations() {
-    let diags = check(
-        "SELECT CASE WHEN x > 1 THEN CASE WHEN y > 1 THEN 'a' END END FROM t",
-    );
+    let diags = check("SELECT CASE WHEN x > 1 THEN CASE WHEN y > 1 THEN 'a' END END FROM t");
     assert_eq!(diags.len(), 2);
 }
 
@@ -97,9 +92,7 @@ fn message_format_is_correct() {
 
 #[test]
 fn case_in_order_by_one_violation() {
-    let diags = check(
-        "SELECT col FROM t ORDER BY CASE WHEN col > 0 THEN 1 END",
-    );
+    let diags = check("SELECT col FROM t ORDER BY CASE WHEN col > 0 THEN 1 END");
     assert_eq!(diags.len(), 1);
 }
 

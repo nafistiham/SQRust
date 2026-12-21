@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::layout::function_call_spacing::FunctionCallSpacing;
 use sqrust_core::Rule;
+use sqrust_rules::layout::function_call_spacing::FunctionCallSpacing;
 
 fn ctx(src: &str) -> FileContext {
     FileContext::from_source(src, "test.sql")
@@ -61,8 +61,7 @@ fn exists_keyword_before_paren_produces_no_violations() {
 
 #[test]
 fn over_keyword_before_paren_produces_no_violations() {
-    let diags =
-        FunctionCallSpacing.check(&ctx("SELECT SUM(val) OVER (PARTITION BY grp) FROM t"));
+    let diags = FunctionCallSpacing.check(&ctx("SELECT SUM(val) OVER (PARTITION BY grp) FROM t"));
     assert!(diags.is_empty());
 }
 
@@ -90,8 +89,7 @@ fn lower_with_space_produces_one_violation() {
 
 #[test]
 fn multiple_violations_are_all_reported() {
-    let diags =
-        FunctionCallSpacing.check(&ctx("SELECT MAX (a), MIN (b) FROM t"));
+    let diags = FunctionCallSpacing.check(&ctx("SELECT MAX (a), MIN (b) FROM t"));
     assert_eq!(diags.len(), 2);
 }
 

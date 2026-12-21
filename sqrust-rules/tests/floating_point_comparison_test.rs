@@ -7,7 +7,10 @@ fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
 
 #[test]
 fn rule_name_is_correct() {
-    assert_eq!(FloatingPointComparison.name(), "Ambiguous/FloatingPointComparison");
+    assert_eq!(
+        FloatingPointComparison.name(),
+        "Ambiguous/FloatingPointComparison"
+    );
 }
 
 #[test]
@@ -66,7 +69,10 @@ fn message_mentions_float_or_precision() {
     assert_eq!(d.len(), 1);
     let msg = d[0].message.to_lowercase();
     assert!(
-        msg.contains("float") || msg.contains("precision") || msg.contains("exact") || msg.contains("decimal"),
+        msg.contains("float")
+            || msg.contains("precision")
+            || msg.contains("exact")
+            || msg.contains("decimal"),
         "expected message to mention float/precision/exact, got: {}",
         d[0].message
     );

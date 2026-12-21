@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::layout::operator_at_line_start::OperatorAtLineStart;
 use sqrust_core::Rule;
+use sqrust_rules::layout::operator_at_line_start::OperatorAtLineStart;
 
 fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
     let ctx = FileContext::from_source(sql, "test.sql");
@@ -165,5 +165,7 @@ fn words_in_comments_strings_and_jinja_no_violation() {
 #[test]
 fn leading_operators_no_violation() {
     let sql = "SELECT id\nFROM users\nWHERE a = 1\n  AND b = 2\n  OR c = 3;\n";
-    assert!(OperatorAtLineStart.check(&FileContext::from_source(sql, "test.sql")).is_empty());
+    assert!(OperatorAtLineStart
+        .check(&FileContext::from_source(sql, "test.sql"))
+        .is_empty());
 }

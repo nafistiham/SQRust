@@ -1,11 +1,11 @@
 use std::collections::HashSet;
 
 use super::{arg_expr, child_exprs, start_of, subquery_of, window_exprs, with_rest};
-use sqrust_core::{Diagnostic, FileContext, Rule};
 use sqlparser::ast::{
     Distinct, Expr, FunctionArg, GroupByExpr, Join, JoinConstraint, JoinOperator, NamedWindowExpr,
     Query, Select, SelectItem, SetExpr, Spanned, Statement, TableFactor, TableWithJoins,
 };
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct CorrelatedSubquery;
 
@@ -123,7 +123,9 @@ fn set_expr_uses(body: &SetExpr, names: &HashSet<String>) -> bool {
     match body {
         SetExpr::Select(select) => {
             let visible = names_not_in(&select.from, names);
-            select_exprs(select).into_iter().any(|expr| expr_uses(expr, &visible))
+            select_exprs(select)
+                .into_iter()
+                .any(|expr| expr_uses(expr, &visible))
                 || select.from.iter().any(|table| table_uses(table, &visible))
         }
         SetExpr::Query(query) => query_uses(query, names),
@@ -137,7 +139,10 @@ fn set_expr_uses(body: &SetExpr, names: &HashSet<String>) -> bool {
 fn table_uses(table: &TableWithJoins, names: &HashSet<String>) -> bool {
     let mut conditions = table.joins.iter().flat_map(join_conditions);
     relation_uses(&table.relation, names)
-        || table.joins.iter().any(|join| relation_uses(&join.relation, names))
+        || table
+            .joins
+            .iter()
+            .any(|join| relation_uses(&join.relation, names))
         || conditions.any(|condition| expr_uses(condition, names))
 }
 
@@ -146,29 +151,39 @@ fn table_uses(table: &TableWithJoins, names: &HashSet<String>) -> bool {
 pub(super) fn relation_uses(factor: &TableFactor, names: &HashSet<String>) -> bool {
     match factor {
         TableFactor::Derived { subquery, .. } => query_uses(subquery, names),
-        TableFactor::NestedJoin { table_with_joins, .. } => table_uses(table_with_joins, names),
+        TableFactor::NestedJoin {
+            table_with_joins, ..
+        } => table_uses(table_with_joins, names),
         TableFactor::UNNEST { array_exprs, .. } => array_exprs.iter().any(|e| expr_uses(e, names)),
         TableFactor::TableFunction { expr, .. } => expr_uses(expr, names),
         TableFactor::Function { args, .. } => args_use(args, names),
-        TableFactor::Table { args: Some(args), .. } => args_use(&args.args, names),
+        TableFactor::Table {
+            args: Some(args), ..
+        } => args_use(&args.args, names),
         _ => false,
     }
 }
 
 fn args_use(args: &[FunctionArg], names: &HashSet<String>) -> bool {
-    args.iter().filter_map(arg_expr).any(|expr| expr_uses(expr, names))
+    args.iter()
+        .filter_map(arg_expr)
+        .any(|expr| expr_uses(expr, names))
 }
 
 /// Like [`query_uses`], for an expression.
 pub(super) fn expr_uses(expr: &Expr, names: &HashSet<String>) -> bool {
     let is_qualified = match expr {
         Expr::CompoundIdentifier(parts) => parts.split_last().is_some_and(|(_, qualifiers)| {
-            qualifiers.iter().any(|q| names.contains(&q.value.to_lowercase()))
+            qualifiers
+                .iter()
+                .any(|q| names.contains(&q.value.to_lowercase()))
         }),
         _ => false,
     };
     is_qualified
-        || child_exprs(expr).into_iter().any(|child| expr_uses(child, names))
+        || child_exprs(expr)
+            .into_iter()
+            .any(|child| expr_uses(child, names))
         || subquery_of(expr).is_some_and(|query| query_uses(query, names))
 }
 
@@ -186,7 +201,12 @@ pub(super) fn select_exprs(select: &Select) -> Vec<&Expr> {
     if let GroupByExpr::Expressions(keys, _) = &select.group_by {
         exprs.extend(keys);
     }
-    let conditions = [&select.prewhere, &select.selection, &select.having, &select.qualify];
+    let conditions = [
+        &select.prewhere,
+        &select.selection,
+        &select.having,
+        &select.qualify,
+    ];
     exprs.extend(conditions.into_iter().flatten());
     for window in &select.named_window {
         if let NamedWindowExpr::WindowSpec(spec) = &window.1 {
@@ -194,7 +214,13 @@ pub(super) fn select_exprs(select: &Select) -> Vec<&Expr> {
         }
     }
     exprs.extend(select.lateral_views.iter().map(|view| &view.lateral_view));
-    exprs.extend(select.cluster_by.iter().chain(&select.distribute_by).chain(&select.sort_by));
+    exprs.extend(
+        select
+            .cluster_by
+            .iter()
+            .chain(&select.distribute_by)
+            .chain(&select.sort_by),
+    );
     if let Some(connect_by) = &select.connect_by {
         exprs.extend(with_rest(&connect_by.condition, &connect_by.relationships));
     }
@@ -214,7 +240,10 @@ pub(super) fn join_conditions(join: &Join) -> Vec<&Expr> {
         | JoinOperator::Anti(on)
         | JoinOperator::LeftAnti(on)
         | JoinOperator::RightAnti(on) => (on, None),
-        JoinOperator::AsOf { match_condition, constraint } => (constraint, Some(match_condition)),
+        JoinOperator::AsOf {
+            match_condition,
+            constraint,
+        } => (constraint, Some(match_condition)),
         JoinOperator::CrossJoin | JoinOperator::CrossApply | JoinOperator::OuterApply => {
             return Vec::new();
         }
@@ -247,8 +276,13 @@ fn relation_names(from: &[TableWithJoins]) -> HashSet<String> {
 fn add_names(factor: &TableFactor, names: &mut HashSet<String>) {
     let (alias, name) = match factor {
         TableFactor::Table { alias, name, .. } => (alias, name.0.last()),
-        TableFactor::NestedJoin { alias, table_with_joins } => {
-            names.extend(relation_names(std::slice::from_ref(table_with_joins.as_ref())));
+        TableFactor::NestedJoin {
+            alias,
+            table_with_joins,
+        } => {
+            names.extend(relation_names(std::slice::from_ref(
+                table_with_joins.as_ref(),
+            )));
             (alias, None)
         }
         TableFactor::Pivot { alias, .. }

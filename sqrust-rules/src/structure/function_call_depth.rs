@@ -1,6 +1,8 @@
+use sqlparser::ast::{
+    Expr, Function, FunctionArg, FunctionArgExpr, FunctionArguments, Query, Select, SelectItem,
+    SetExpr, Statement, TableFactor,
+};
 use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
-use sqlparser::ast::{Expr, Function, FunctionArg, FunctionArgExpr, FunctionArguments, Query,
-    Select, SelectItem, SetExpr, Statement, TableFactor};
 
 pub struct FunctionCallDepth {
     pub max_depth: usize,
@@ -75,7 +77,12 @@ fn check_select(sel: &Select, max_depth: usize, source: &str, diags: &mut Vec<Di
     }
 }
 
-fn recurse_table_factor(tf: &TableFactor, max_depth: usize, source: &str, diags: &mut Vec<Diagnostic>) {
+fn recurse_table_factor(
+    tf: &TableFactor,
+    max_depth: usize,
+    source: &str,
+    diags: &mut Vec<Diagnostic>,
+) {
     if let TableFactor::Derived { subquery, .. } = tf {
         check_query(subquery, max_depth, source, diags);
     }
@@ -114,11 +121,24 @@ fn walk_expr_for_depth(expr: &Expr, max_depth: usize, source: &str, diags: &mut 
         }
         Expr::UnaryOp { expr: inner, .. } => walk_expr_for_depth(inner, max_depth, source, diags),
         Expr::Nested(inner) => walk_expr_for_depth(inner, max_depth, source, diags),
-        Expr::Case { operand, conditions, results, else_result } => {
-            if let Some(op) = operand { walk_expr_for_depth(op, max_depth, source, diags); }
-            for c in conditions { walk_expr_for_depth(c, max_depth, source, diags); }
-            for r in results { walk_expr_for_depth(r, max_depth, source, diags); }
-            if let Some(e) = else_result { walk_expr_for_depth(e, max_depth, source, diags); }
+        Expr::Case {
+            operand,
+            conditions,
+            results,
+            else_result,
+        } => {
+            if let Some(op) = operand {
+                walk_expr_for_depth(op, max_depth, source, diags);
+            }
+            for c in conditions {
+                walk_expr_for_depth(c, max_depth, source, diags);
+            }
+            for r in results {
+                walk_expr_for_depth(r, max_depth, source, diags);
+            }
+            if let Some(e) = else_result {
+                walk_expr_for_depth(e, max_depth, source, diags);
+            }
         }
         _ => {}
     }
@@ -185,11 +205,10 @@ fn find_keyword_position(source: &str, keyword: &str) -> (usize, usize) {
             .zip(kw.iter())
             .all(|(a, b)| a.to_ascii_uppercase() == *b)
         {
-            let before_ok =
-                i == 0 || (!src[i - 1].is_ascii_alphanumeric() && src[i - 1] != b'_');
+            let before_ok = i == 0 || (!src[i - 1].is_ascii_alphanumeric() && src[i - 1] != b'_');
             let after = i + kw_len;
-            let after_ok = after >= src.len()
-                || (!src[after].is_ascii_alphanumeric() && src[after] != b'_');
+            let after_ok =
+                after >= src.len() || (!src[after].is_ascii_alphanumeric() && src[after] != b'_');
             if before_ok && after_ok {
                 return line_col(source, i);
             }

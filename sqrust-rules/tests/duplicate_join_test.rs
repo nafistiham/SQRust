@@ -34,7 +34,9 @@ fn same_table_twice_flagged() {
 #[test]
 fn same_table_three_times_flagged() {
     // Each join that repeats an earlier one can go.
-    let d = check("SELECT o.id FROM o JOIN t a ON a.id = o.p JOIN t b ON b.id = o.p JOIN t c ON c.id = o.p");
+    let d = check(
+        "SELECT o.id FROM o JOIN t a ON a.id = o.p JOIN t b ON b.id = o.p JOIN t c ON c.id = o.p",
+    );
     assert_eq!(d.len(), 2);
 }
 
@@ -62,7 +64,10 @@ fn message_mentions_duplicate() {
     assert_eq!(d.len(), 1);
     let msg = d[0].message.to_lowercase();
     assert!(
-        msg.contains("duplicate") || msg.contains("joined") || msg.contains("twice") || msg.contains("more than once"),
+        msg.contains("duplicate")
+            || msg.contains("joined")
+            || msg.contains("twice")
+            || msg.contains("more than once"),
         "expected message to mention duplicate join, got: {}",
         d[0].message
     );
@@ -91,7 +96,11 @@ fn subquery_own_joins_checked_independently() {
 }
 
 fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
-    DuplicateJoin.check(&FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect)))
+    DuplicateJoin.check(&FileContext::from_source_with_dialect(
+        sql,
+        "test.sql",
+        Some(dialect),
+    ))
 }
 
 /// The line and column of each violation.

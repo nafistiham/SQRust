@@ -62,9 +62,7 @@ fn no_subquery_no_violation() {
 
 #[test]
 fn simple_join_no_violation() {
-    let diags = check(
-        "SELECT o.id, c.name FROM orders o JOIN customers c ON o.customer_id = c.id",
-    );
+    let diags = check("SELECT o.id, c.name FROM orders o JOIN customers c ON o.customer_id = c.id");
     assert!(diags.is_empty());
 }
 
@@ -77,9 +75,7 @@ fn subquery_in_select_not_flagged() {
 
 #[test]
 fn subquery_in_from_not_flagged() {
-    let diags = check(
-        "SELECT * FROM (SELECT id, name FROM customers WHERE active = 1) sub",
-    );
+    let diags = check("SELECT * FROM (SELECT id, name FROM customers WHERE active = 1) sub");
     assert!(diags.is_empty());
 }
 
@@ -114,7 +110,10 @@ fn message_mentions_performance() {
     assert_eq!(diags.len(), 1);
     let msg = diags[0].message.to_lowercase();
     assert!(
-        msg.contains("correlated") || msg.contains("join") || msg.contains("row") || msg.contains("per"),
+        msg.contains("correlated")
+            || msg.contains("join")
+            || msg.contains("row")
+            || msg.contains("per"),
         "expected message to mention performance concern, got: {}",
         diags[0].message
     );
@@ -179,7 +178,8 @@ fn inner_table_hides_outer_table_of_the_same_name() {
 
 #[test]
 fn unknown_qualifier_is_not_an_outer_reference() {
-    let sql = "SELECT o.id FROM orders o WHERE EXISTS (SELECT 1 FROM x WHERE sales.x.id = missing.id)";
+    let sql =
+        "SELECT o.id FROM orders o WHERE EXISTS (SELECT 1 FROM x WHERE sales.x.id = missing.id)";
     assert!(check(sql).is_empty());
 }
 
@@ -209,6 +209,7 @@ fn nested_subquery_that_uses_the_outermost_table_is_correlated_at_both_levels() 
 
 #[test]
 fn unnest_of_an_outer_column_is_an_outer_reference() {
-    let sql = "SELECT o.id FROM o WHERE EXISTS (SELECT 1 FROM UNNEST(o.items) AS item WHERE item > 1)";
+    let sql =
+        "SELECT o.id FROM o WHERE EXISTS (SELECT 1 FROM UNNEST(o.items) AS item WHERE item > 1)";
     assert_eq!(check_in("bigquery", sql).len(), 1);
 }

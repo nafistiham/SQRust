@@ -112,7 +112,8 @@ fn comment_after_a_comma_no_violation() {
 
 #[test]
 fn every_group_by_is_checked() {
-    let sql = "SELECT a FROM t GROUP BY a, b;\n\nSELECT a\nFROM t\nGROUP BY f(a, b), c\nORDER BY a, b;\n";
+    let sql =
+        "SELECT a FROM t GROUP BY a, b;\n\nSELECT a\nFROM t\nGROUP BY f(a, b), c\nORDER BY a, b;\n";
     let found: Vec<_> = check(sql).iter().map(|d| (d.line, d.col)).collect();
     assert_eq!(found, [(5, 17)]);
 }

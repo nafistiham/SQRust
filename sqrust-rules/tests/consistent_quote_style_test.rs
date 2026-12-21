@@ -108,7 +108,13 @@ fn violation_rule_name_is_correct() {
 #[test]
 fn double_quotes_hold_a_name_in_other_dialects() {
     let sql = "SELECT \"Name\"\nFROM users\nWHERE city = 'Oslo';\n";
-    for dialect in [None, Some("ansi"), Some("postgres"), Some("snowflake"), Some("duckdb")] {
+    for dialect in [
+        None,
+        Some("ansi"),
+        Some("postgres"),
+        Some("snowflake"),
+        Some("duckdb"),
+    ] {
         let ctx = FileContext::from_source_with_dialect(sql, "test.sql", dialect);
         assert!(ConsistentQuoteStyle.check(&ctx).is_empty(), "{dialect:?}");
     }
@@ -128,6 +134,7 @@ fn mysql_is_checked_and_backticks_are_not_strings() {
 
 #[test]
 fn dbt_model_no_violation() {
-    let sql = "{{ config(materialized=\"table\") }}\nSELECT * FROM {{ ref(\"a\") }} WHERE b = 'c'\n";
+    let sql =
+        "{{ config(materialized=\"table\") }}\nSELECT * FROM {{ ref(\"a\") }} WHERE b = 'c'\n";
     assert!(check(sql).is_empty());
 }

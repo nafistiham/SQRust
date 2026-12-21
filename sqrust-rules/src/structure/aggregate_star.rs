@@ -8,8 +8,17 @@ pub struct AggregateStar;
 /// Aggregate function names that must NOT use `*`.
 /// All lowercase for case-insensitive matching.
 const FLAGGED_AGGREGATES: &[&str] = &[
-    "sum", "avg", "min", "max", "stddev", "stddev_pop", "stddev_samp", "variance", "var_pop",
-    "var_samp", "median",
+    "sum",
+    "avg",
+    "min",
+    "max",
+    "stddev",
+    "stddev_pop",
+    "stddev_samp",
+    "variance",
+    "var_pop",
+    "var_samp",
+    "median",
 ];
 
 impl Rule for AggregateStar {

@@ -86,7 +86,9 @@ fn message_mentions_non_deterministic() {
     assert_eq!(diags.len(), 1);
     let msg = diags[0].message.to_lowercase();
     assert!(
-        msg.contains("non-deterministic") || msg.contains("nondeterministic") || msg.contains("unpredictable"),
+        msg.contains("non-deterministic")
+            || msg.contains("nondeterministic")
+            || msg.contains("unpredictable"),
         "expected message to mention non-deterministic behaviour, got: {}",
         diags[0].message
     );

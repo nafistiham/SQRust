@@ -46,17 +46,15 @@ fn rows_unbounded_preceding_following_with_partition_and_order_by_no_violation()
 
 #[test]
 fn rows_unbounded_preceding_current_row_no_violation() {
-    let diags = check(
-        "SELECT SUM(val) OVER (ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) FROM t",
-    );
+    let diags =
+        check("SELECT SUM(val) OVER (ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) FROM t");
     assert!(diags.is_empty());
 }
 
 #[test]
 fn rows_current_row_unbounded_following_no_violation() {
-    let diags = check(
-        "SELECT SUM(val) OVER (ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING) FROM t",
-    );
+    let diags =
+        check("SELECT SUM(val) OVER (ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING) FROM t");
     assert!(diags.is_empty());
 }
 
@@ -124,7 +122,9 @@ const ALL_ROWS: &str = "ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING
 fn partition_by_of_a_named_window_no_violation() {
     let sql = format!("SELECT SUM(amount) OVER (w {ALL_ROWS}) AS total\nFROM orders\nWINDOW w AS (PARTITION BY customer_id);");
     assert!(check_in("postgres", &sql).is_empty());
-    let sql = format!("SELECT SUM(a) OVER (w2 {ALL_ROWS}) FROM t WINDOW w1 AS (PARTITION BY id), w2 AS (w1)");
+    let sql = format!(
+        "SELECT SUM(a) OVER (w2 {ALL_ROWS}) FROM t WINDOW w1 AS (PARTITION BY id), w2 AS (w1)"
+    );
     assert!(check(&sql).is_empty());
     let sql = format!("SELECT SUM(a) OVER w FROM t WINDOW w AS (PARTITION BY id {ALL_ROWS})");
     assert!(check(&sql).is_empty());

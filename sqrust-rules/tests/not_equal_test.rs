@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::convention::not_equal::NotEqual;
 use sqrust_core::Rule;
+use sqrust_rules::convention::not_equal::NotEqual;
 
 fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
     let ctx = FileContext::from_source(sql, "test.sql");
@@ -114,7 +114,10 @@ fn backtick_identifiers_and_jinja_are_preserved() {
     }
     let ctx = FileContext::from_source("SELECT `a!=b` FROM t WHERE x != 1", "test.sql");
     assert_eq!(NotEqual.check(&ctx).len(), 1);
-    assert_eq!(NotEqual.fix(&ctx).unwrap(), "SELECT `a!=b` FROM t WHERE x <> 1");
+    assert_eq!(
+        NotEqual.fix(&ctx).unwrap(),
+        "SELECT `a!=b` FROM t WHERE x <> 1"
+    );
 }
 
 #[test]

@@ -81,9 +81,8 @@ fn rank_without_partition_violation() {
 
 #[test]
 fn two_window_functions_both_missing_partition_two_violations() {
-    let diags = check(
-        "SELECT ROW_NUMBER() OVER (ORDER BY id), RANK() OVER (ORDER BY salary DESC) FROM t",
-    );
+    let diags =
+        check("SELECT ROW_NUMBER() OVER (ORDER BY id), RANK() OVER (ORDER BY salary DESC) FROM t");
     assert_eq!(diags.len(), 2);
 }
 

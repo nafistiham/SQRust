@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::layout::space_around_equals::SpaceAroundEquals;
 use sqrust_core::Rule;
+use sqrust_rules::layout::space_around_equals::SpaceAroundEquals;
 
 fn ctx(src: &str) -> FileContext {
     FileContext::from_source(src, "test.sql")
@@ -112,7 +112,10 @@ fn fix_returns_none_when_already_spaced() {
 #[test]
 fn correct_message_text() {
     let diags = SpaceAroundEquals.check(&ctx("col=val"));
-    assert_eq!(diags[0].message, "Operator '=' should have spaces on both sides");
+    assert_eq!(
+        diags[0].message,
+        "Operator '=' should have spaces on both sides"
+    );
 }
 
 #[test]

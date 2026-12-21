@@ -112,7 +112,9 @@ fn parse_error_explicit_check() {
 
 #[test]
 fn a_string_or_comment_with_the_name_is_not_a_use() {
-    let diags = check("WITH recent AS (SELECT id FROM orders)\nSELECT 'recent' AS label FROM users -- recent");
+    let diags = check(
+        "WITH recent AS (SELECT id FROM orders)\nSELECT 'recent' AS label FROM users -- recent",
+    );
     assert_eq!(diags.len(), 1);
     assert_eq!((diags[0].line, diags[0].col), (1, 6));
 }
@@ -125,6 +127,7 @@ fn a_macro_that_names_the_cte_uses_it() {
 
 #[test]
 fn a_cte_written_by_a_macro_is_not_reported() {
-    let sql = "{{ simple_cte([('orders', 'fct_orders')]) }}\n, b AS (SELECT 1 AS a)\nSELECT a FROM b";
+    let sql =
+        "{{ simple_cte([('orders', 'fct_orders')]) }}\n, b AS (SELECT 1 AS a)\nSELECT a FROM b";
     assert!(check(sql).is_empty());
 }

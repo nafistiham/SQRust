@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::layout::no_double_spaces::NoDoubleSpaces;
 use sqrust_core::Rule;
+use sqrust_rules::layout::no_double_spaces::NoDoubleSpaces;
 
 fn ctx(src: &str) -> FileContext {
     FileContext::from_source(src, "test.sql")
@@ -120,7 +120,10 @@ fn violation_on_second_line_reports_correct_line_and_col() {
 #[test]
 fn correct_message_text() {
     let diags = NoDoubleSpaces.check(&ctx("SELECT  col"));
-    assert_eq!(diags[0].message, "Multiple consecutive spaces found; use a single space");
+    assert_eq!(
+        diags[0].message,
+        "Multiple consecutive spaces found; use a single space"
+    );
 }
 
 // ── Fix ───────────────────────────────────────────────────────────────────────

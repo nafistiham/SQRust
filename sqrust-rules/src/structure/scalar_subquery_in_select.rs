@@ -178,10 +178,7 @@ fn count_scalar_subqueries(
             // Scan forward past optional whitespace.
             let mut j = i + 1;
             while j < end
-                && (bytes[j] == b' '
-                    || bytes[j] == b'\t'
-                    || bytes[j] == b'\n'
-                    || bytes[j] == b'\r')
+                && (bytes[j] == b' ' || bytes[j] == b'\t' || bytes[j] == b'\n' || bytes[j] == b'\r')
             {
                 j += 1;
             }

@@ -120,7 +120,11 @@ fn lowercase_rand_violation() {
 }
 
 fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
-    NonDeterministicFunction.check(&FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect)))
+    NonDeterministicFunction.check(&FileContext::from_source_with_dialect(
+        sql,
+        "test.sql",
+        Some(dialect),
+    ))
 }
 
 /// The line and column of each violation.

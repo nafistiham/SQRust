@@ -9,7 +9,10 @@ fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
 
 #[test]
 fn rule_name_is_correct() {
-    assert_eq!(InSubqueryMultiColumn.name(), "Ambiguous/InSubqueryMultiColumn");
+    assert_eq!(
+        InSubqueryMultiColumn.name(),
+        "Ambiguous/InSubqueryMultiColumn"
+    );
 }
 
 #[test]
@@ -51,25 +54,20 @@ fn in_value_list_no_violation() {
 
 #[test]
 fn in_subquery_two_columns_in_cte_one_violation() {
-    let diags = check(
-        "WITH c AS (SELECT * FROM t WHERE id IN (SELECT a, b FROM s)) SELECT * FROM c",
-    );
+    let diags =
+        check("WITH c AS (SELECT * FROM t WHERE id IN (SELECT a, b FROM s)) SELECT * FROM c");
     assert_eq!(diags.len(), 1);
 }
 
 #[test]
 fn in_subquery_two_columns_in_from_subquery_one_violation() {
-    let diags = check(
-        "SELECT x FROM (SELECT * FROM t WHERE id IN (SELECT a, b FROM s)) sub",
-    );
+    let diags = check("SELECT x FROM (SELECT * FROM t WHERE id IN (SELECT a, b FROM s)) sub");
     assert_eq!(diags.len(), 1);
 }
 
 #[test]
 fn correlated_subquery_one_column_no_violation() {
-    let diags = check(
-        "SELECT * FROM t WHERE id IN (SELECT a FROM s WHERE s.b = t.b)",
-    );
+    let diags = check("SELECT * FROM t WHERE id IN (SELECT a FROM s WHERE s.b = t.b)");
     assert!(diags.is_empty());
 }
 
@@ -98,9 +96,8 @@ fn row_constructor_in_subquery_two_columns_no_violation() {
 
 #[test]
 fn union_subquery_two_columns_one_violation() {
-    let diags = check(
-        "SELECT * FROM t WHERE id IN (SELECT a, b FROM s1 UNION SELECT a, b FROM s2)",
-    );
+    let diags =
+        check("SELECT * FROM t WHERE id IN (SELECT a, b FROM s1 UNION SELECT a, b FROM s2)");
     assert_eq!(diags.len(), 1);
 }
 

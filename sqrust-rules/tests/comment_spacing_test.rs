@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::layout::comment_spacing::CommentSpacing;
 use sqrust_core::Rule;
+use sqrust_rules::layout::comment_spacing::CommentSpacing;
 
 fn ctx(src: &str) -> FileContext {
     FileContext::from_source(src, "test.sql")
@@ -122,7 +122,10 @@ fn double_minus_is_arithmetic_in_mysql() {
 
 #[test]
 fn optimizer_hint_is_left_alone() {
-    assert_eq!(CommentSpacing.fix(&ctx("SELECT --+ index(t)\n a FROM t")), None);
+    assert_eq!(
+        CommentSpacing.fix(&ctx("SELECT --+ index(t)\n a FROM t")),
+        None
+    );
 }
 
 #[test]

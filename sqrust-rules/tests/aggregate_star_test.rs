@@ -100,7 +100,10 @@ fn sum_star_message_content() {
 #[test]
 fn sum_star_in_string_no_violation() {
     let diags = check("SELECT 'SUM(*) example' FROM t");
-    assert!(diags.is_empty(), "SUM(*) inside string should not be flagged");
+    assert!(
+        diags.is_empty(),
+        "SUM(*) inside string should not be flagged"
+    );
 }
 
 // ── SUM(*) in a line comment — 0 violations ──────────────────────────────────
@@ -108,7 +111,10 @@ fn sum_star_in_string_no_violation() {
 #[test]
 fn sum_star_in_comment_no_violation() {
     let diags = check("-- SUM(*)\nSELECT a FROM t");
-    assert!(diags.is_empty(), "SUM(*) inside comment should not be flagged");
+    assert!(
+        diags.is_empty(),
+        "SUM(*) inside comment should not be flagged"
+    );
 }
 
 // ── source-level scan works even with parse errors ───────────────────────────

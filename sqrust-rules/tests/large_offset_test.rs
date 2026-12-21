@@ -91,17 +91,13 @@ fn offset_1001_message_content() {
 
 #[test]
 fn offset_in_cte_violation() {
-    let diags = check(
-        "WITH c AS (SELECT * FROM t LIMIT 10 OFFSET 2000) SELECT * FROM c",
-    );
+    let diags = check("WITH c AS (SELECT * FROM t LIMIT 10 OFFSET 2000) SELECT * FROM c");
     assert_eq!(diags.len(), 1);
 }
 
 #[test]
 fn offset_in_subquery_violation() {
-    let diags = check(
-        "SELECT * FROM (SELECT * FROM t LIMIT 5 OFFSET 5000) sub",
-    );
+    let diags = check("SELECT * FROM (SELECT * FROM t LIMIT 5 OFFSET 5000) sub");
     assert_eq!(diags.len(), 1);
 }
 
@@ -109,9 +105,7 @@ fn offset_in_subquery_violation() {
 
 #[test]
 fn two_queries_two_violations() {
-    let diags = check(
-        "SELECT * FROM t LIMIT 10 OFFSET 2000; SELECT * FROM u LIMIT 10 OFFSET 3000",
-    );
+    let diags = check("SELECT * FROM t LIMIT 10 OFFSET 2000; SELECT * FROM u LIMIT 10 OFFSET 3000");
     assert_eq!(diags.len(), 2);
 }
 

@@ -22,9 +22,7 @@ fn rule_name_is_correct() {
 
 #[test]
 fn order_by_in_cte_violation() {
-    let diags = check(
-        "WITH cte AS (SELECT a FROM t ORDER BY a) SELECT * FROM cte",
-    );
+    let diags = check("WITH cte AS (SELECT a FROM t ORDER BY a) SELECT * FROM cte");
     assert_eq!(diags.len(), 1);
     assert!(diags[0].message.contains("cte"));
 }
@@ -33,9 +31,7 @@ fn order_by_in_cte_violation() {
 
 #[test]
 fn no_order_by_in_cte_no_violation() {
-    let diags = check(
-        "WITH cte AS (SELECT a FROM t) SELECT * FROM cte ORDER BY a",
-    );
+    let diags = check("WITH cte AS (SELECT a FROM t) SELECT * FROM cte ORDER BY a");
     assert!(diags.is_empty());
 }
 
@@ -43,9 +39,7 @@ fn no_order_by_in_cte_no_violation() {
 
 #[test]
 fn order_by_in_outer_query_no_violation() {
-    let diags = check(
-        "SELECT a FROM t ORDER BY a",
-    );
+    let diags = check("SELECT a FROM t ORDER BY a");
     assert!(diags.is_empty());
 }
 
@@ -107,9 +101,7 @@ fn parse_error_no_violation() {
 #[test]
 fn cte_with_limit_and_order_by_no_violation() {
     // Without the ORDER BY these would be any ten rows.
-    let diags = check(
-        "WITH cte AS (SELECT a FROM t ORDER BY a LIMIT 10) SELECT * FROM cte",
-    );
+    let diags = check("WITH cte AS (SELECT a FROM t ORDER BY a LIMIT 10) SELECT * FROM cte");
     assert!(diags.is_empty());
 }
 
@@ -133,9 +125,7 @@ fn nested_cte_violation() {
 fn order_by_in_subquery_not_in_cte_no_violation() {
     // This is a derived table / subquery, not a CTE.
     // Structure/OrderByInSubquery handles this; OrderByInCte should not flag it.
-    let diags = check(
-        "SELECT * FROM (SELECT a FROM t ORDER BY a) AS sub",
-    );
+    let diags = check("SELECT * FROM (SELECT a FROM t ORDER BY a) AS sub");
     assert!(diags.is_empty());
 }
 
@@ -156,9 +146,7 @@ fn two_ctes_no_order_by_no_violation() {
 
 #[test]
 fn message_contains_cte_name() {
-    let diags = check(
-        "WITH my_cte AS (SELECT a FROM t ORDER BY a) SELECT * FROM my_cte",
-    );
+    let diags = check("WITH my_cte AS (SELECT a FROM t ORDER BY a) SELECT * FROM my_cte");
     assert_eq!(diags.len(), 1);
     assert!(
         diags[0].message.contains("my_cte"),

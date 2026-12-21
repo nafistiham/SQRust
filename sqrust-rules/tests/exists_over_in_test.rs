@@ -57,9 +57,8 @@ fn select_without_in_no_violation() {
 
 #[test]
 fn two_in_subqueries_two_violations() {
-    let diags = check(
-        "SELECT id FROM t WHERE id IN (SELECT id FROM u) AND name IN (SELECT name FROM v)",
-    );
+    let diags =
+        check("SELECT id FROM t WHERE id IN (SELECT id FROM u) AND name IN (SELECT name FROM v)");
     assert_eq!(diags.len(), 2);
 }
 
@@ -68,9 +67,7 @@ fn two_in_subqueries_two_violations() {
 #[test]
 fn in_subquery_in_select_projection_violation() {
     // Scalar IN-subquery appearing directly in the SELECT list
-    let diags = check(
-        "SELECT (id IN (SELECT id FROM u)) AS flag FROM t",
-    );
+    let diags = check("SELECT (id IN (SELECT id FROM u)) AS flag FROM t");
     assert_eq!(diags.len(), 1);
 }
 
@@ -124,8 +121,7 @@ fn in_with_cte_no_flag_of_cte_itself() {
 fn nested_in_subquery_violation() {
     // The outer IN (SELECT ...) from u should be flagged.
     // The inner correlated subquery inside u's WHERE is also IN (SELECT ...) — flagged.
-    let sql =
-        "SELECT id FROM t WHERE id IN (SELECT id FROM u WHERE u.x IN (SELECT x FROM v))";
+    let sql = "SELECT id FROM t WHERE id IN (SELECT id FROM u WHERE u.x IN (SELECT x FROM v))";
     let diags = check(sql);
     // Two IN (SELECT ...) patterns — both flagged
     assert_eq!(diags.len(), 2);

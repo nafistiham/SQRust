@@ -56,11 +56,10 @@ fn find_two_word_keyword(
         }
 
         // Word boundary before word1
-        let before_ok = i == 0
-            || {
-                let b = bytes[i - 1];
-                !b.is_ascii_alphanumeric() && b != b'_'
-            };
+        let before_ok = i == 0 || {
+            let b = bytes[i - 1];
+            !b.is_ascii_alphanumeric() && b != b'_'
+        };
 
         // Word boundary after word1
         let after_w1 = i + w1_len;
@@ -72,18 +71,22 @@ fn find_two_word_keyword(
         if before_ok && after_w1_ok {
             // Skip whitespace between word1 and word2
             let mut j = after_w1;
-            while j < len && (bytes[j] == b' ' || bytes[j] == b'\t' || bytes[j] == b'\n' || bytes[j] == b'\r') {
+            while j < len
+                && (bytes[j] == b' ' || bytes[j] == b'\t' || bytes[j] == b'\n' || bytes[j] == b'\r')
+            {
                 j += 1;
             }
 
-            if j + w2_len <= len && !skip.is_skipped(j) && lower.as_bytes()[j..].starts_with(word2.as_bytes()) {
+            if j + w2_len <= len
+                && !skip.is_skipped(j)
+                && lower.as_bytes()[j..].starts_with(word2.as_bytes())
+            {
                 // Word boundary after word2
                 let after_w2 = j + w2_len;
-                let after_w2_ok = after_w2 >= len
-                    || {
-                        let b = bytes[after_w2];
-                        !b.is_ascii_alphanumeric() && b != b'_'
-                    };
+                let after_w2_ok = after_w2 >= len || {
+                    let b = bytes[after_w2];
+                    !b.is_ascii_alphanumeric() && b != b'_'
+                };
 
                 if after_w2_ok {
                     let (line, col) = line_col(source, i);

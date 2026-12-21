@@ -1,5 +1,5 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Query, SetExpr, Statement, TableFactor};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 
 pub struct SubqueryWithoutAlias;
 
@@ -64,7 +64,9 @@ fn check_table_factor(tf: &TableFactor, source: &str, diags: &mut Vec<Diagnostic
             let (line, col) = find_subquery_position(source, subquery);
             diags.push(Diagnostic {
                 rule: "Lint/SubqueryWithoutAlias",
-                message: "Derived table (subquery in FROM) has no alias; add an alias for portability".to_string(),
+                message:
+                    "Derived table (subquery in FROM) has no alias; add an alias for portability"
+                        .to_string(),
                 line,
                 col,
             });

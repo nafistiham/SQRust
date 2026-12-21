@@ -1,9 +1,9 @@
 use super::{child_exprs, keywords_after, subquery_of};
-use sqrust_core::{Diagnostic, FileContext, Rule};
 use sqlparser::ast::{
     Expr, Function, Ident, NamedWindowDefinition, NamedWindowExpr, Query, Select, SelectItem,
     SetExpr, Spanned, Statement, TableFactor, WindowFrameBound, WindowSpec, WindowType,
 };
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct WindowWithoutOrderBy;
 
@@ -133,7 +133,8 @@ fn check_function(
     let Some(window) = func.over.as_ref().map(|over| resolve_window(over, named)) else {
         return;
     };
-    if window.window_frame.is_some() && window.order_by.is_empty() && !ignores_order(func, &window) {
+    if window.window_frame.is_some() && window.order_by.is_empty() && !ignores_order(func, &window)
+    {
         let (line, col) = keywords_after(ctx, func.span().start, 0, "OVER").unwrap_or((1, 1));
         diags.push(Diagnostic {
             rule: "Structure/WindowWithoutOrderBy",
@@ -175,7 +176,11 @@ fn ignores_order(func: &Function, window: &WindowSpec) -> bool {
         matches!(frame.start_bound, WindowFrameBound::Preceding(None))
             && matches!(frame.end_bound, Some(WindowFrameBound::Following(None)))
     });
-    let name = func.name.0.last().map(|name| name.value.to_ascii_uppercase());
+    let name = func
+        .name
+        .0
+        .last()
+        .map(|name| name.value.to_ascii_uppercase());
     is_whole_partition && name.is_some_and(|name| UNORDERED_AGGREGATES.contains(&name.as_str()))
 }
 
@@ -218,5 +223,9 @@ fn same_as(name: &Ident) -> WindowSpec {
 }
 
 fn or_else<T>(own: Vec<T>, inherited: Vec<T>) -> Vec<T> {
-    if own.is_empty() { inherited } else { own }
+    if own.is_empty() {
+        inherited
+    } else {
+        own
+    }
 }

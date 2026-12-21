@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::layout::comment_style::CommentStyle;
 use sqrust_core::Rule;
+use sqrust_rules::layout::comment_style::CommentStyle;
 
 fn ctx(src: &str) -> FileContext {
     FileContext::from_source(src, "test.sql")
@@ -107,7 +107,11 @@ fn col_points_to_slash_star() {
 fn parse_error_still_checks_source() {
     // Invalid SQL — parser will fail, but text-based check still works
     let diags = check("THIS IS NOT !!! SQL /* inline comment */");
-    assert_eq!(diags.len(), 1, "text-based rule should work despite parse errors");
+    assert_eq!(
+        diags.len(),
+        1,
+        "text-based rule should work despite parse errors"
+    );
 }
 
 #[test]

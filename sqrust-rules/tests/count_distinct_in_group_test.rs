@@ -121,9 +121,8 @@ fn count_distinct_case_insensitive() {
 
 #[test]
 fn cte_with_count_distinct_violation() {
-    let diags = check(
-        "WITH cte AS (SELECT a, COUNT(DISTINCT a) FROM t GROUP BY a) SELECT * FROM cte",
-    );
+    let diags =
+        check("WITH cte AS (SELECT a, COUNT(DISTINCT a) FROM t GROUP BY a) SELECT * FROM cte");
     assert_eq!(diags.len(), 1);
 }
 

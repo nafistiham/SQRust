@@ -17,8 +17,8 @@ fn starts_with_ci(source: &[u8], offset: usize, pattern: &[u8]) -> bool {
 
 /// Words that say whether an `=` after them compares or assigns.
 const COMPARES: &[&str] = &[
-    "WHERE", "ON", "HAVING", "QUALIFY", "AND", "OR", "NOT", "WHEN", "IF", "CHECK", "SELECT", "THEN",
-    "ELSE",
+    "WHERE", "ON", "HAVING", "QUALIFY", "AND", "OR", "NOT", "WHEN", "IF", "CHECK", "SELECT",
+    "THEN", "ELSE",
 ];
 const ASSIGNS: &[&str] = &["SET", "UPDATE", "DECLARE", "EXEC", "EXECUTE"];
 
@@ -44,7 +44,11 @@ fn is_assignment(source: &str, skip: &[bool], op: usize) -> bool {
                 while i > 0 && !skip[i - 1] && is_word_byte(bytes[i - 1]) {
                     i -= 1;
                 }
-                let is = |words: &[&str]| words.iter().any(|w| w.eq_ignore_ascii_case(&source[i..end]));
+                let is = |words: &[&str]| {
+                    words
+                        .iter()
+                        .any(|w| w.eq_ignore_ascii_case(&source[i..end]))
+                };
                 if is(COMPARES) {
                     return false;
                 }

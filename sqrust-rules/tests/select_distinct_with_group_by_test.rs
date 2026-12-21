@@ -57,9 +57,7 @@ fn distinct_with_multiple_group_by_columns_violation() {
 
 #[test]
 fn subquery_with_distinct_and_group_by_violation() {
-    let diags = check(
-        "SELECT x FROM (SELECT DISTINCT name FROM t GROUP BY name) sub",
-    );
+    let diags = check("SELECT x FROM (SELECT DISTINCT name FROM t GROUP BY name) sub");
     assert_eq!(diags.len(), 1);
 }
 

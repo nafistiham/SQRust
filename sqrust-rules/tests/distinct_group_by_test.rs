@@ -64,9 +64,7 @@ fn lowercase_distinct_with_group_by_is_violation() {
 
 #[test]
 fn subquery_with_distinct_and_group_by_is_violation() {
-    let diags = check(
-        "SELECT * FROM (SELECT DISTINCT col FROM t GROUP BY col) sub",
-    );
+    let diags = check("SELECT * FROM (SELECT DISTINCT col FROM t GROUP BY col) sub");
     assert_eq!(diags.len(), 1);
 }
 
@@ -74,9 +72,7 @@ fn subquery_with_distinct_and_group_by_is_violation() {
 
 #[test]
 fn union_branch_with_distinct_group_by_is_violation() {
-    let diags = check(
-        "SELECT col FROM t1 UNION ALL SELECT DISTINCT col FROM t2 GROUP BY col",
-    );
+    let diags = check("SELECT col FROM t1 UNION ALL SELECT DISTINCT col FROM t2 GROUP BY col");
     assert_eq!(diags.len(), 1);
 }
 
@@ -115,9 +111,7 @@ fn distinct_with_aggregate_and_group_by_is_violation() {
 
 #[test]
 fn two_queries_only_one_has_distinct_group_by_one_violation() {
-    let diags = check(
-        "SELECT col FROM t1; SELECT DISTINCT col FROM t2 GROUP BY col",
-    );
+    let diags = check("SELECT col FROM t1; SELECT DISTINCT col FROM t2 GROUP BY col");
     assert_eq!(diags.len(), 1);
 }
 
@@ -169,7 +163,8 @@ fn grouping_key_by_position_case_or_alias_is_violation() {
 #[test]
 fn alias_that_may_be_a_column_is_not_proof() {
     // `job_title` and `total` are columns here, which are not selected.
-    let sql = "SELECT DISTINCT department AS job_title FROM employees GROUP BY department, job_title";
+    let sql =
+        "SELECT DISTINCT department AS job_title FROM employees GROUP BY department, job_title";
     assert!(check_in("postgres", sql).is_empty());
     for sql in [
         "SELECT DISTINCT SUM(x) AS total FROM t GROUP BY total",

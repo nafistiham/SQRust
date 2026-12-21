@@ -1,68 +1,68 @@
+pub mod add_months_function;
 pub mod ambiguous_bool_op;
-pub mod subquery_in_order_by;
-pub mod non_deterministic_group_by;
-pub mod function_on_filtered_column;
-pub mod self_join;
+pub mod ambiguous_date_format;
+pub mod between_null_boundary;
+pub mod between_reversed_bounds;
+pub mod case_null_check;
+pub mod case_when_same_result;
+pub mod cast_to_varchar;
+pub mod cast_without_length;
 pub mod chained_comparisons;
-pub mod subquery_in_group_by;
-pub mod mixed_join_types;
-pub mod nulls_ordering;
+pub mod coalesce_with_single_arg;
 pub mod column_name_conflict;
+pub mod concat_function_null_arg;
+pub mod convert_function;
 pub mod cross_join_keyword;
+pub mod date_arithmetic;
+pub mod date_trunc_function;
+pub mod dateadd_function;
+pub mod distinct_with_window_function;
 pub mod division_by_zero;
+pub mod exists_select_list;
+pub mod floating_point_comparison;
+pub mod format_function;
 pub mod full_outer_join;
+pub mod function_on_filtered_column;
 pub mod group_by_position;
 pub mod having_without_group_by;
+pub mod implicit_boolean_comparison;
 pub mod implicit_cross_join;
+pub mod implicit_order_direction;
+pub mod in_subquery_multi_column;
+pub mod inconsistent_column_reference;
+pub mod inconsistent_order_by_direction;
+pub mod integer_division;
+pub mod interval_expression;
 pub mod join_without_condition;
-pub mod order_by_position;
+pub mod like_escape_char;
+pub mod mixed_join_types;
+pub mod multiple_count_distinct;
+pub mod non_deterministic_group_by;
+pub mod null_safe_equality;
+pub mod nulls_ordering;
 pub mod or_in_join_condition;
+pub mod order_by_position;
+pub mod overlapping_case_when;
 pub mod redundant_between;
+pub mod regexp_function;
+pub mod select_distinct_order_by;
 pub mod select_distinct_with_group_by;
 pub mod select_null_expression;
 pub mod select_star_with_other_columns;
 pub mod self_comparison;
+pub mod self_join;
+pub mod string_literal_newline;
+pub mod string_to_number_comparison;
+pub mod subquery_in_group_by;
+pub mod subquery_in_order_by;
+pub mod substring_function;
 pub mod table_alias_conflict;
 pub mod unaliased_expression;
-pub mod union_column_mismatch;
-pub mod window_function_without_partition;
-pub mod inconsistent_order_by_direction;
-pub mod inconsistent_column_reference;
-pub mod floating_point_comparison;
-pub mod ambiguous_date_format;
-pub mod case_null_check;
-pub mod multiple_count_distinct;
-pub mod coalesce_with_single_arg;
-pub mod in_subquery_multi_column;
-pub mod exists_select_list;
-pub mod between_null_boundary;
-pub mod concat_function_null_arg;
-pub mod distinct_with_window_function;
-pub mod integer_division;
-pub mod date_arithmetic;
-pub mod select_distinct_order_by;
-pub mod cast_to_varchar;
-pub mod regexp_function;
-pub mod interval_expression;
-pub mod implicit_order_direction;
-pub mod null_safe_equality;
-pub mod substring_function;
-pub mod format_function;
-pub mod implicit_boolean_comparison;
-pub mod string_to_number_comparison;
-pub mod date_trunc_function;
-pub mod unsafe_division;
-pub mod year_month_day_function;
-pub mod convert_function;
-pub mod dateadd_function;
-pub mod add_months_function;
-pub mod cast_without_length;
 pub mod undelimited_date_string;
-pub mod overlapping_case_when;
-pub mod like_escape_char;
-pub mod string_literal_newline;
-pub mod between_reversed_bounds;
-pub mod case_when_same_result;
+pub mod union_column_mismatch;
+pub mod unsafe_division;
+pub mod window_function_without_partition;
+pub mod year_month_day_function;
 
 use crate::tree::{each_child, Node, Tree};
 use sqlparser::ast::{BinaryOperator, Expr, Function, Ident, Select, TableFactor, Value};
@@ -182,7 +182,10 @@ pub(crate) fn relation_name(relation: &TableFactor) -> Option<&Ident> {
 pub(crate) fn is_keyword(ctx: &FileContext, i: usize, words: &[&str]) -> bool {
     let tokens = ctx.tokens();
     let is_name = i > 0 && tokens[i - 1].is_symbol(&ctx.source, '.');
-    !is_name && words.iter().any(|word| tokens[i].is_word(&ctx.source, word))
+    !is_name
+        && words
+            .iter()
+            .any(|word| tokens[i].is_word(&ctx.source, word))
 }
 
 /// A function that not every database has.

@@ -131,7 +131,11 @@ fn line_comment_in_string_no_violation() {
 }
 
 fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
-    CommentWithoutSpace.check(&FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect)))
+    CommentWithoutSpace.check(&FileContext::from_source_with_dialect(
+        sql,
+        "test.sql",
+        Some(dialect),
+    ))
 }
 
 #[test]

@@ -41,9 +41,7 @@ fn default_null_case_insensitive() {
 
 #[test]
 fn two_default_null_two_violations() {
-    let diags = check(
-        "CREATE TABLE t (id INT DEFAULT NULL, name VARCHAR(50) DEFAULT NULL)",
-    );
+    let diags = check("CREATE TABLE t (id INT DEFAULT NULL, name VARCHAR(50) DEFAULT NULL)");
     assert_eq!(diags.len(), 2);
 }
 

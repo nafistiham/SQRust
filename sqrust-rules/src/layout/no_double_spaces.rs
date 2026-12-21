@@ -80,7 +80,6 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
         return Vec::new();
     }
 
-
     let mut diags = Vec::new();
     let mut i = 0;
     let mut line: usize = 1;

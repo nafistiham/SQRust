@@ -22,9 +22,7 @@ fn make_ctes(n: usize) -> String {
     if n == 0 {
         return "SELECT 1".to_string();
     }
-    let cte_parts: Vec<String> = (1..=n)
-        .map(|i| format!("cte{i} AS (SELECT {i})"))
-        .collect();
+    let cte_parts: Vec<String> = (1..=n).map(|i| format!("cte{i} AS (SELECT {i})")).collect();
     format!("WITH {} SELECT * FROM cte1", cte_parts.join(", "))
 }
 
@@ -112,8 +110,14 @@ fn custom_max_0_one_cte_one_violation() {
 fn message_contains_count_and_max() {
     let diags = check(&make_ctes(6));
     assert_eq!(diags.len(), 1);
-    assert!(diags[0].message.contains('6'), "message should contain the CTE count");
-    assert!(diags[0].message.contains('5'), "message should contain the max");
+    assert!(
+        diags[0].message.contains('6'),
+        "message should contain the CTE count"
+    );
+    assert!(
+        diags[0].message.contains('5'),
+        "message should contain the max"
+    );
 }
 
 // ── line/col is non-zero ──────────────────────────────────────────────────────

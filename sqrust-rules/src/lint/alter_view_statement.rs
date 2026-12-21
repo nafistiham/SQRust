@@ -50,10 +50,7 @@ impl Rule for AlterViewStatement {
             // Skip whitespace between ALTER and next keyword.
             let mut j = alter_end;
             while j < len
-                && (bytes[j] == b' '
-                    || bytes[j] == b'\t'
-                    || bytes[j] == b'\r'
-                    || bytes[j] == b'\n')
+                && (bytes[j] == b' ' || bytes[j] == b'\t' || bytes[j] == b'\r' || bytes[j] == b'\n')
                 && !skip.is_skipped(j)
             {
                 j += 1;

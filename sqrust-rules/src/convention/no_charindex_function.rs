@@ -20,7 +20,8 @@ struct FunctionPattern {
 const PATTERNS: &[FunctionPattern] = &[
     FunctionPattern {
         keyword: "CHARINDEX",
-        message: "CHARINDEX() is SQL Server-specific; use POSITION(substring IN string) for standard SQL",
+        message:
+            "CHARINDEX() is SQL Server-specific; use POSITION(substring IN string) for standard SQL",
     },
     FunctionPattern {
         keyword: "LOCATE",
@@ -28,7 +29,8 @@ const PATTERNS: &[FunctionPattern] = &[
     },
     FunctionPattern {
         keyword: "INSTR",
-        message: "INSTR() is Oracle/MySQL-specific; use POSITION(substring IN string) for standard SQL",
+        message:
+            "INSTR() is Oracle/MySQL-specific; use POSITION(substring IN string) for standard SQL",
     },
 ];
 

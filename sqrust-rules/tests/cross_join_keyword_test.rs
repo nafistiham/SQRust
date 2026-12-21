@@ -69,8 +69,13 @@ fn comma_join_no_violation() {
 fn message_contains_useful_text() {
     let diags = check("SELECT * FROM a CROSS JOIN b");
     assert_eq!(diags.len(), 1);
-    assert!(diags[0].message.contains("Cartesian") || diags[0].message.contains("cross join") || diags[0].message.contains("CROSS JOIN"),
-        "message was: {}", diags[0].message);
+    assert!(
+        diags[0].message.contains("Cartesian")
+            || diags[0].message.contains("cross join")
+            || diags[0].message.contains("CROSS JOIN"),
+        "message was: {}",
+        diags[0].message
+    );
 }
 
 #[test]

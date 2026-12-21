@@ -5,8 +5,7 @@ use std::fs;
 use tempfile::TempDir;
 
 /// BigQuery SQL: backtick identifiers are valid in BigQuery, not in strict ANSI.
-const BIGQUERY_BACKTICK_SQL: &str =
-    "SELECT `id`, `name` FROM `my_project.my_dataset.my_table`;";
+const BIGQUERY_BACKTICK_SQL: &str = "SELECT `id`, `name` FROM `my_project.my_dataset.my_table`;";
 
 /// BigQuery SQL: QUALIFY clause is BigQuery/Snowflake-specific — not in ANSI SQL.
 const BIGQUERY_QUALIFY_SQL: &str =
@@ -37,11 +36,7 @@ fn dialect_bigquery_flag_parses_backtick_identifiers_without_parse_error() {
         "Got unexpected parse error in bigquery mode:\n{stdout}"
     );
     // Exit code must be 0 or 1, not 2 (which signals a tool-level error).
-    assert_ne!(
-        output.status.code(),
-        Some(2),
-        "Expected exit 0 or 1, got 2"
-    );
+    assert_ne!(output.status.code(), Some(2), "Expected exit 0 or 1, got 2");
 }
 
 // ─── BigQuery dialect accepts QUALIFY; ANSI dialect rejects it ─────────────
@@ -64,7 +59,6 @@ fn dialect_bigquery_flag_accepts_qualify_clause() {
         "Got unexpected parse error for QUALIFY in bigquery mode:\n{stdout}"
     );
 }
-
 
 // ─── unknown dialect exits 2 ──────────────────────────────────────────────
 

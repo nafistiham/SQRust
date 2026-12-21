@@ -1,6 +1,6 @@
 use super::start_of;
-use sqrust_core::{Diagnostic, FileContext, Rule};
 use sqlparser::ast::Statement;
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct TooManyCtes {
     /// Maximum number of CTEs allowed per query. Queries with more CTEs than

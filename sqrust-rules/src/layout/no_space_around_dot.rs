@@ -87,7 +87,9 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
             let (line, col) = line_col(source, pos);
             diags.push(Diagnostic {
                 rule: rule_name,
-                message: "Spaces around '.' in qualified name — use 'schema.table' not 'schema . table'".to_string(),
+                message:
+                    "Spaces around '.' in qualified name — use 'schema.table' not 'schema . table'"
+                        .to_string(),
                 line,
                 col,
             });

@@ -28,7 +28,11 @@ impl Rule for StringLiteralNewline {
                     k += 1;
                 }
                 // Closing quote was at k - 1.
-                let content_end = if k > content_start { k - 1 } else { content_start };
+                let content_end = if k > content_start {
+                    k - 1
+                } else {
+                    content_start
+                };
                 let content = &bytes[content_start..content_end];
 
                 if content.contains(&b'\n') {

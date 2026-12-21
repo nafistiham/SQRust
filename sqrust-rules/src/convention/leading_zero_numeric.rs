@@ -1,6 +1,5 @@
 use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 
-
 pub struct LeadingZeroNumeric;
 
 /// Characters that can immediately precede a bare `.N` numeric literal.

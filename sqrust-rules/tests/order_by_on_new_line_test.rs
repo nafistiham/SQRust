@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::layout::order_by_on_new_line::OrderByOnNewLine;
 use sqrust_core::Rule;
+use sqrust_rules::layout::order_by_on_new_line::OrderByOnNewLine;
 
 fn ctx(src: &str) -> FileContext {
     FileContext::from_source(src, "test.sql")
@@ -102,7 +102,8 @@ fn mixed_case_having_order_by_same_line_violation() {
 
 #[test]
 fn multiple_violations_multiple_lines() {
-    let sql = "SELECT a FROM t WHERE a > 1 ORDER BY a\nUNION ALL\nSELECT b FROM t WHERE b > 2 ORDER BY b";
+    let sql =
+        "SELECT a FROM t WHERE a > 1 ORDER BY a\nUNION ALL\nSELECT b FROM t WHERE b > 2 ORDER BY b";
     let diags = OrderByOnNewLine.check(&ctx(sql));
     assert_eq!(diags.len(), 2);
 }

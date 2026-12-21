@@ -9,7 +9,10 @@ fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
 
 #[test]
 fn rule_name_is_correct() {
-    assert_eq!(DuplicateColumnInCreate.name(), "Lint/DuplicateColumnInCreate");
+    assert_eq!(
+        DuplicateColumnInCreate.name(),
+        "Lint/DuplicateColumnInCreate"
+    );
 }
 
 #[test]
@@ -113,7 +116,11 @@ fn qualified_table_name_duplicate_one_violation() {
 }
 
 fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
-    DuplicateColumnInCreate.check(&FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect)))
+    DuplicateColumnInCreate.check(&FileContext::from_source_with_dialect(
+        sql,
+        "test.sql",
+        Some(dialect),
+    ))
 }
 
 /// The line and column of each violation.
@@ -126,7 +133,10 @@ fn quoted_columns_keep_their_case() {
     let sql = "CREATE TABLE metrics (\"Sales\" INT, \"sales\" INT);";
     assert!(check_in("postgres", sql).is_empty());
     assert_eq!(check_in("duckdb", sql).len(), 1);
-    assert_eq!(check_in("postgres", "CREATE TABLE t (Sales INT, \"sales\" INT)").len(), 1);
+    assert_eq!(
+        check_in("postgres", "CREATE TABLE t (Sales INT, \"sales\" INT)").len(),
+        1
+    );
 }
 
 #[test]

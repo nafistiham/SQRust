@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::layout::max_line_count::MaxLineCount;
 use sqrust_core::Rule;
+use sqrust_rules::layout::max_line_count::MaxLineCount;
 
 fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
     let ctx = FileContext::from_source(sql, "test.sql");

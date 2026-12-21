@@ -2,11 +2,11 @@ use std::collections::HashSet;
 
 use super::correlated_subquery::{expr_uses, join_conditions, relation_uses, select_exprs};
 use super::{any_expr, start_of};
-use sqrust_core::{Diagnostic, FileContext, Rule};
 use sqlparser::ast::{
-    Expr, Function, FunctionArg, FunctionArgExpr, FunctionArguments, Ident, Join, OrderByExpr, Query,
-    Select, SelectItem, SetExpr, Spanned, Statement, TableFactor,
+    Expr, Function, FunctionArg, FunctionArgExpr, FunctionArguments, Ident, Join, OrderByExpr,
+    Query, Select, SelectItem, SetExpr, Spanned, Statement, TableFactor,
 };
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct UnusedJoin;
 
@@ -38,7 +38,10 @@ fn check_query(q: &Query, diags: &mut Vec<Diagnostic>) {
         }
     }
 
-    let sort_keys = q.order_by.as_ref().map_or(&[][..], |order_by| &order_by.exprs);
+    let sort_keys = q
+        .order_by
+        .as_ref()
+        .map_or(&[][..], |order_by| &order_by.exprs);
     check_set_expr(&q.body, sort_keys, diags);
 }
 

@@ -74,7 +74,11 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
                         space_end += 1;
                     }
                     let space_count = space_end - after;
-                    if space_count >= 2 && space_end < len && bytes[space_end] == b'*' && !skip[space_end] {
+                    if space_count >= 2
+                        && space_end < len
+                        && bytes[space_end] == b'*'
+                        && !skip[space_end]
+                    {
                         let col = source[line_start..i].chars().count() + 1;
                         diags.push(Diagnostic {
                             rule: rule_name,

@@ -32,9 +32,7 @@ fn parse_error_returns_no_violations() {
 
 #[test]
 fn current_timestamp_in_where_violation() {
-    let diags = check(
-        "SELECT id FROM t WHERE created_at > CURRENT_TIMESTAMP",
-    );
+    let diags = check("SELECT id FROM t WHERE created_at > CURRENT_TIMESTAMP");
     assert_eq!(diags.len(), 1);
 }
 
@@ -85,9 +83,7 @@ fn current_timestamp_in_having_violation() {
 
 #[test]
 fn now_in_join_on_violation() {
-    let diags = check(
-        "SELECT t.id FROM t JOIN u ON t.created_at > NOW() AND t.id = u.id",
-    );
+    let diags = check("SELECT t.id FROM t JOIN u ON t.created_at > NOW() AND t.id = u.id");
     assert_eq!(diags.len(), 1);
 }
 
@@ -105,7 +101,11 @@ fn message_contains_useful_text() {
         || msg_upper.contains("NON-DETERMINISTIC")
         || msg_upper.contains("NONDETERMINISTIC")
         || msg_upper.contains("WHERE");
-    assert!(has_useful, "message not useful enough: {}", diags[0].message);
+    assert!(
+        has_useful,
+        "message not useful enough: {}",
+        diags[0].message
+    );
 }
 
 // ── position ──────────────────────────────────────────────────────────────────

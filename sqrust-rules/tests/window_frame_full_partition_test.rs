@@ -49,9 +49,7 @@ fn rows_between_current_row_unbounded_following_no_violation() {
 
 #[test]
 fn no_frame_clause_no_violation() {
-    let diags = check(
-        "SELECT SUM(val) OVER (PARTITION BY grp ORDER BY id) FROM t",
-    );
+    let diags = check("SELECT SUM(val) OVER (PARTITION BY grp ORDER BY id) FROM t");
     assert!(diags.is_empty());
 }
 
@@ -96,24 +94,32 @@ fn case_insensitive_range() {
 
 #[test]
 fn pattern_in_string_not_flagged() {
-    let diags = check(
-        "SELECT 'ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING' AS note FROM t",
+    let diags =
+        check("SELECT 'ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING' AS note FROM t");
+    assert!(
+        diags.is_empty(),
+        "pattern in string literal should not be flagged"
     );
-    assert!(diags.is_empty(), "pattern in string literal should not be flagged");
 }
 
 #[test]
 fn pattern_in_line_comment_not_flagged() {
     let sql = "-- ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING\nSELECT id FROM t";
     let diags = check(sql);
-    assert!(diags.is_empty(), "pattern in line comment should not be flagged");
+    assert!(
+        diags.is_empty(),
+        "pattern in line comment should not be flagged"
+    );
 }
 
 #[test]
 fn pattern_in_block_comment_not_flagged() {
     let sql = "/* ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING */\nSELECT id FROM t";
     let diags = check(sql);
-    assert!(diags.is_empty(), "pattern in block comment should not be flagged");
+    assert!(
+        diags.is_empty(),
+        "pattern in block comment should not be flagged"
+    );
 }
 
 #[test]
@@ -122,7 +128,11 @@ fn multiple_occurrences_multiple_violations() {
         "SELECT SUM(a) OVER (PARTITION BY g ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING), \
          SUM(b) OVER (PARTITION BY g ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) FROM t",
     );
-    assert_eq!(diags.len(), 2, "each occurrence should produce one violation");
+    assert_eq!(
+        diags.len(),
+        2,
+        "each occurrence should produce one violation"
+    );
 }
 
 #[test]

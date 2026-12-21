@@ -99,7 +99,11 @@ fn or_and_or_multiple_violations() {
     // The inner OR has right=AND(b,c) → 1 violation from inner OR
     // Total: 2 violations
     let diags = check("SELECT * FROM t WHERE a = 1 OR b = 2 AND c = 3 OR d = 4 AND e = 5");
-    assert!(diags.len() >= 2, "expected at least 2 violations, got {}", diags.len());
+    assert!(
+        diags.len() >= 2,
+        "expected at least 2 violations, got {}",
+        diags.len()
+    );
 }
 
 #[test]

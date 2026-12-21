@@ -1,5 +1,5 @@
-use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 use sqlparser::ast::Statement;
+use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 
 pub struct InsertWithoutColumnList;
 
@@ -65,12 +65,7 @@ fn find_keyword_position(
 
 /// Advance `search_from` past the next occurrence of `keyword` without
 /// recording a diagnostic.
-fn advance_past_keyword(
-    source: &str,
-    source_upper: &str,
-    keyword: &str,
-    search_from: &mut usize,
-) {
+fn advance_past_keyword(source: &str, source_upper: &str, keyword: &str, search_from: &mut usize) {
     let (_, _, new_from) = find_keyword_inner(source, source_upper, keyword, *search_from);
     *search_from = new_from;
 }
@@ -93,17 +88,15 @@ fn find_keyword_inner(
         };
         let abs = search_from + rel;
 
-        let before_ok = abs == 0
-            || {
-                let b = bytes[abs - 1];
-                !b.is_ascii_alphanumeric() && b != b'_'
-            };
+        let before_ok = abs == 0 || {
+            let b = bytes[abs - 1];
+            !b.is_ascii_alphanumeric() && b != b'_'
+        };
         let after = abs + kw_len;
-        let after_ok = after >= text_len
-            || {
-                let b = bytes[after];
-                !b.is_ascii_alphanumeric() && b != b'_'
-            };
+        let after_ok = after >= text_len || {
+            let b = bytes[after];
+            !b.is_ascii_alphanumeric() && b != b'_'
+        };
 
         if before_ok && after_ok {
             let (line, col) = line_col(source, abs);

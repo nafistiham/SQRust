@@ -184,8 +184,14 @@ fn message_contains_depth_and_max() {
          SELECT * FROM f",
     );
     assert_eq!(diags.len(), 1);
-    assert!(diags[0].message.contains('6'), "message should contain depth 6");
-    assert!(diags[0].message.contains('5'), "message should contain max 5");
+    assert!(
+        diags[0].message.contains('6'),
+        "message should contain depth 6"
+    );
+    assert!(
+        diags[0].message.contains('5'),
+        "message should contain max 5"
+    );
 }
 
 // ── line/col is non-zero ──────────────────────────────────────────────────────

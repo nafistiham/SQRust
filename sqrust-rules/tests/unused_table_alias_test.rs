@@ -27,7 +27,10 @@ fn no_alias_no_violation() {
 
 #[test]
 fn alias_used_in_join_no_violation() {
-    assert!(check("SELECT a.id, b.name FROM orders AS a JOIN customers AS b ON a.cid = b.id").is_empty());
+    assert!(
+        check("SELECT a.id, b.name FROM orders AS a JOIN customers AS b ON a.cid = b.id")
+            .is_empty()
+    );
 }
 
 #[test]
@@ -83,7 +86,11 @@ fn subquery_alias_unused_flagged() {
 }
 
 fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
-    UnusedTableAlias.check(&FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect)))
+    UnusedTableAlias.check(&FileContext::from_source_with_dialect(
+        sql,
+        "test.sql",
+        Some(dialect),
+    ))
 }
 
 /// The line and column of each violation.

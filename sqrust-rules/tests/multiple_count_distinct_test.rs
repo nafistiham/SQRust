@@ -55,17 +55,14 @@ fn count_distinct_plus_sum_plus_count_distinct_one_violation() {
 
 #[test]
 fn cte_with_multiple_count_distinct_one_violation() {
-    let diags = check(
-        "WITH x AS (SELECT COUNT(DISTINCT a), COUNT(DISTINCT b) FROM t) SELECT * FROM x",
-    );
+    let diags =
+        check("WITH x AS (SELECT COUNT(DISTINCT a), COUNT(DISTINCT b) FROM t) SELECT * FROM x");
     assert_eq!(diags.len(), 1);
 }
 
 #[test]
 fn subquery_with_multiple_count_distinct_one_violation() {
-    let diags = check(
-        "SELECT x FROM (SELECT COUNT(DISTINCT a), COUNT(DISTINCT b) FROM t) sub",
-    );
+    let diags = check("SELECT x FROM (SELECT COUNT(DISTINCT a), COUNT(DISTINCT b) FROM t) sub");
     assert_eq!(diags.len(), 1);
 }
 

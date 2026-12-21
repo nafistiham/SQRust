@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::convention::colon_cast::ColonCast;
 use sqrust_core::Rule;
+use sqrust_rules::convention::colon_cast::ColonCast;
 
 fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
     let ctx = FileContext::from_source(sql, "test.sql");
@@ -54,7 +54,9 @@ fn message_contains_useful_text() {
     assert!(!diags.is_empty());
     let msg = &diags[0].message;
     assert!(
-        msg.contains("::") || msg.to_lowercase().contains("cast") || msg.to_lowercase().contains("portab"),
+        msg.contains("::")
+            || msg.to_lowercase().contains("cast")
+            || msg.to_lowercase().contains("portab"),
         "message should mention :: cast or portability, got: {msg}"
     );
 }
@@ -74,7 +76,10 @@ fn col_points_to_double_colon() {
     // 'i' in id is col 8, '::' starts at col 10
     let diags = check("SELECT id::TEXT FROM t");
     assert!(!diags.is_empty());
-    assert_eq!(diags[0].col, 10, "col should point at the first ':' of '::'");
+    assert_eq!(
+        diags[0].col, 10,
+        "col should point at the first ':' of '::'"
+    );
 }
 
 #[test]
@@ -100,7 +105,11 @@ fn colon_cast_interval_violation() {
 #[test]
 fn silent_where_the_dialect_has_it() {
     let sql = "SELECT a::INT FROM t";
-    let check = |dialect| ColonCast.check(&FileContext::from_source_with_dialect(sql, "t.sql", dialect));
+    let check = |dialect| {
+        ColonCast.check(&FileContext::from_source_with_dialect(
+            sql, "t.sql", dialect,
+        ))
+    };
     assert_eq!(check(None).len(), 1);
     assert_eq!(check(Some("mysql")).len(), 1);
     for dialect in ["postgres", "snowflake", "duckdb"] {

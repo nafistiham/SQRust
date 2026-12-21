@@ -51,7 +51,8 @@ fn interval_in_where_violation() {
 
 #[test]
 fn interval_in_cte_violation() {
-    let sql = "WITH cte AS (SELECT * FROM t WHERE ts > NOW() - INTERVAL '1' HOUR) SELECT * FROM cte";
+    let sql =
+        "WITH cte AS (SELECT * FROM t WHERE ts > NOW() - INTERVAL '1' HOUR) SELECT * FROM cte";
     let diags = check(sql);
     assert_eq!(diags.len(), 1);
 }

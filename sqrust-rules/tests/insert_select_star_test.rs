@@ -113,9 +113,7 @@ fn insert_select_qualified_columns_no_violation() {
 
 #[test]
 fn subquery_in_select_list_outer_not_wildcard_no_violation() {
-    let diags = check(
-        "INSERT INTO t SELECT a, (SELECT MAX(x) FROM s2) FROM s",
-    );
+    let diags = check("INSERT INTO t SELECT a, (SELECT MAX(x) FROM s2) FROM s");
     assert!(diags.is_empty());
 }
 
@@ -123,9 +121,7 @@ fn subquery_in_select_list_outer_not_wildcard_no_violation() {
 
 #[test]
 fn cte_insert_outer_select_no_wildcard_no_violation() {
-    let diags = check(
-        "INSERT INTO t WITH c AS (SELECT * FROM s) SELECT a FROM c",
-    );
+    let diags = check("INSERT INTO t WITH c AS (SELECT * FROM s) SELECT a FROM c");
     assert!(diags.is_empty());
 }
 

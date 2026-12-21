@@ -348,5 +348,8 @@ fn every_test_file_is_listed() {
         .filter_map(|name| name.strip_suffix(".rs").map(str::to_string))
         .filter(|name| name != "main" && !listed.contains(&format!("\nmod {name};\n")))
         .collect();
-    assert!(missing.is_empty(), "add these to tests/main.rs: {missing:?}");
+    assert!(
+        missing.is_empty(),
+        "add these to tests/main.rs: {missing:?}"
+    );
 }

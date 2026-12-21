@@ -20,9 +20,7 @@ fn no_lateral_no_violation() {
 
 #[test]
 fn lateral_join_flagged() {
-    let diags = check(
-        "SELECT o.id, f.val FROM orders o, LATERAL get_details(o.id) f",
-    );
+    let diags = check("SELECT o.id, f.val FROM orders o, LATERAL get_details(o.id) f");
     assert_eq!(diags.len(), 1);
 }
 
@@ -36,18 +34,14 @@ fn lateral_subquery_flagged() {
 
 #[test]
 fn rule_name_in_diagnostic() {
-    let diags = check(
-        "SELECT o.id, f.val FROM orders o, LATERAL get_details(o.id) f",
-    );
+    let diags = check("SELECT o.id, f.val FROM orders o, LATERAL get_details(o.id) f");
     assert_eq!(diags.len(), 1);
     assert_eq!(diags[0].rule, "Structure/LateralJoin");
 }
 
 #[test]
 fn message_mentions_sql_server_or_unsupported() {
-    let diags = check(
-        "SELECT o.id, f.val FROM orders o, LATERAL get_details(o.id) f",
-    );
+    let diags = check("SELECT o.id, f.val FROM orders o, LATERAL get_details(o.id) f");
     assert_eq!(diags.len(), 1);
     let msg = diags[0].message.to_lowercase();
     assert!(
@@ -59,53 +53,58 @@ fn message_mentions_sql_server_or_unsupported() {
 
 #[test]
 fn lateral_case_insensitive_lower() {
-    let diags = check(
-        "SELECT o.id, f.val FROM orders o, lateral get_details(o.id) f",
-    );
+    let diags = check("SELECT o.id, f.val FROM orders o, lateral get_details(o.id) f");
     assert_eq!(diags.len(), 1, "detection should be case-insensitive");
 }
 
 #[test]
 fn lateral_case_insensitive_mixed() {
-    let diags = check(
-        "SELECT o.id, f.val FROM orders o, Lateral get_details(o.id) f",
-    );
+    let diags = check("SELECT o.id, f.val FROM orders o, Lateral get_details(o.id) f");
     assert_eq!(diags.len(), 1, "detection should be case-insensitive");
 }
 
 #[test]
 fn lateral_in_string_not_flagged() {
     let diags = check("SELECT 'LATERAL joins are not supported everywhere' AS note FROM t");
-    assert!(diags.is_empty(), "LATERAL in string literal should not be flagged");
+    assert!(
+        diags.is_empty(),
+        "LATERAL in string literal should not be flagged"
+    );
 }
 
 #[test]
 fn lateral_in_line_comment_not_flagged() {
     let sql = "-- Use LATERAL for PostgreSQL or MySQL 8.0+\nSELECT id FROM t";
     let diags = check(sql);
-    assert!(diags.is_empty(), "LATERAL in line comment should not be flagged");
+    assert!(
+        diags.is_empty(),
+        "LATERAL in line comment should not be flagged"
+    );
 }
 
 #[test]
 fn lateral_in_block_comment_not_flagged() {
     let sql = "/* LATERAL join example */\nSELECT id FROM t";
     let diags = check(sql);
-    assert!(diags.is_empty(), "LATERAL in block comment should not be flagged");
+    assert!(
+        diags.is_empty(),
+        "LATERAL in block comment should not be flagged"
+    );
 }
 
 #[test]
 fn multiple_lateral_multiple_violations() {
-    let diags = check(
-        "SELECT a.id, b.x, c.y FROM a, LATERAL fn1(a.id) b, LATERAL fn2(a.id) c",
+    let diags = check("SELECT a.id, b.x, c.y FROM a, LATERAL fn1(a.id) b, LATERAL fn2(a.id) c");
+    assert_eq!(
+        diags.len(),
+        2,
+        "each LATERAL occurrence should produce one violation"
     );
-    assert_eq!(diags.len(), 2, "each LATERAL occurrence should produce one violation");
 }
 
 #[test]
 fn line_col_nonzero() {
-    let diags = check(
-        "SELECT o.id, f.val FROM orders o, LATERAL get_details(o.id) f",
-    );
+    let diags = check("SELECT o.id, f.val FROM orders o, LATERAL get_details(o.id) f");
     assert_eq!(diags.len(), 1);
     assert!(diags[0].line >= 1);
     assert!(diags[0].col >= 1);
@@ -121,7 +120,10 @@ fn empty_sql_no_violation() {
 fn lateral_column_alias_word_boundary_not_flagged() {
     // "laterally" should not be flagged — must be exact word boundary
     let diags = check("SELECT id FROM t WHERE laterally_ordered = 1");
-    assert!(diags.is_empty(), "word containing LATERAL as prefix should not be flagged");
+    assert!(
+        diags.is_empty(),
+        "word containing LATERAL as prefix should not be flagged"
+    );
 }
 
 #[test]

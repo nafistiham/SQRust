@@ -106,7 +106,10 @@ fn line_col_nonzero() {
 fn nested_chain_flagged() {
     // a < b < c < d — at least one violation (the innermost chain)
     let diags = check("SELECT * FROM t WHERE a < b < c < d");
-    assert!(!diags.is_empty(), "expected at least one violation for a < b < c < d");
+    assert!(
+        !diags.is_empty(),
+        "expected at least one violation for a < b < c < d"
+    );
 }
 
 #[test]

@@ -1,5 +1,8 @@
+use sqlparser::ast::{
+    Expr, Function, FunctionArg, FunctionArgExpr, FunctionArguments, Query, Select, SelectItem,
+    SetExpr, Statement, TableFactor, WindowType,
+};
 use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
-use sqlparser::ast::{Expr, Function, FunctionArg, FunctionArgExpr, FunctionArguments, Query, Select, SelectItem, SetExpr, Statement, TableFactor, WindowType};
 
 pub struct TooManyWindowFunctions {
     /// Maximum number of window functions allowed in a single SELECT.
@@ -37,12 +40,7 @@ impl Rule for TooManyWindowFunctions {
 
 // ── AST walking ───────────────────────────────────────────────────────────────
 
-fn check_query(
-    query: &Query,
-    max: usize,
-    ctx: &FileContext,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_query(query: &Query, max: usize, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     // Visit CTEs.
     if let Some(with) = &query.with {
         for cte in &with.cte_tables {
@@ -53,12 +51,7 @@ fn check_query(
     check_set_expr(&query.body, max, ctx, diags);
 }
 
-fn check_set_expr(
-    expr: &SetExpr,
-    max: usize,
-    ctx: &FileContext,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_set_expr(expr: &SetExpr, max: usize, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     match expr {
         SetExpr::Select(sel) => {
             check_select(sel, max, ctx, diags);
@@ -74,12 +67,7 @@ fn check_set_expr(
     }
 }
 
-fn check_select(
-    sel: &Select,
-    max: usize,
-    ctx: &FileContext,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_select(sel: &Select, max: usize, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     // Count window functions in the projection of this SELECT.
     let count: usize = sel
         .projection
@@ -134,7 +122,10 @@ fn check_table_factor(
 fn count_window_fns_in_expr(expr: &Expr) -> usize {
     match expr {
         Expr::Function(func) => {
-            let is_window = matches!(&func.over, Some(WindowType::WindowSpec(_)) | Some(WindowType::NamedWindow(_)));
+            let is_window = matches!(
+                &func.over,
+                Some(WindowType::WindowSpec(_)) | Some(WindowType::NamedWindow(_))
+            );
             let self_count = if is_window { 1 } else { 0 };
             // Also count window fns in function arguments.
             self_count + count_window_fns_in_func_args(func)

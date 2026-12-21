@@ -1,5 +1,7 @@
+use sqlparser::ast::{
+    Expr, GroupByExpr, Query, Select, SelectItem, SetExpr, Statement, TableFactor,
+};
 use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
-use sqlparser::ast::{Expr, GroupByExpr, Query, Select, SelectItem, SetExpr, Statement, TableFactor};
 
 pub struct ExcessiveGroupByColumns {
     /// Maximum number of GROUP BY columns allowed. Queries with more columns
@@ -37,12 +39,7 @@ impl Rule for ExcessiveGroupByColumns {
 
 // ── AST walking ───────────────────────────────────────────────────────────────
 
-fn check_query(
-    query: &Query,
-    max_columns: usize,
-    ctx: &FileContext,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_query(query: &Query, max_columns: usize, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     // Visit CTEs.
     if let Some(with) = &query.with {
         for cte in &with.cte_tables {
@@ -73,12 +70,7 @@ fn check_set_expr(
     }
 }
 
-fn check_select(
-    sel: &Select,
-    max_columns: usize,
-    ctx: &FileContext,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_select(sel: &Select, max_columns: usize, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     // Check the GROUP BY clause.
     if let GroupByExpr::Expressions(exprs, _) = &sel.group_by {
         let n = exprs.len();

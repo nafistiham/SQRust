@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::layout::comma_after_last_column::CommaAfterLastColumn;
 use sqrust_core::Rule;
+use sqrust_rules::layout::comma_after_last_column::CommaAfterLastColumn;
 
 fn ctx(src: &str) -> FileContext {
     FileContext::from_source(src, "test.sql")

@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::layout::group_by_on_new_line::GroupByOnNewLine;
 use sqrust_core::Rule;
+use sqrust_rules::layout::group_by_on_new_line::GroupByOnNewLine;
 
 fn ctx(src: &str) -> FileContext {
     FileContext::from_source(src, "test.sql")

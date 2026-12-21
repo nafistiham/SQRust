@@ -1,10 +1,10 @@
 use super::duplicate_group_by_column::comparison_key;
 use super::having_without_aggregate::has_aggregate;
 use super::{child_exprs, keywords_after};
-use sqrust_core::{Diagnostic, FileContext, Rule};
 use sqlparser::ast::{
     Distinct, Expr, GroupByExpr, Query, Select, SelectItem, SetExpr, Statement, TableFactor, Value,
 };
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct DistinctGroupBy;
 
@@ -32,12 +32,7 @@ impl Rule for DistinctGroupBy {
 
 // ── AST walking ───────────────────────────────────────────────────────────────
 
-fn check_query(
-    query: &Query,
-    rule: &'static str,
-    ctx: &FileContext,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_query(query: &Query, rule: &'static str, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     // Visit CTEs in source order first.
     if let Some(with) = &query.with {
         for cte in &with.cte_tables {
@@ -68,18 +63,15 @@ fn check_set_expr(
     }
 }
 
-fn check_select(
-    sel: &Select,
-    rule: &'static str,
-    ctx: &FileContext,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_select(sel: &Select, rule: &'static str, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     if matches!(sel.distinct, Some(Distinct::Distinct)) && lists_all_grouping_keys(sel) {
         let select = sel.select_token.0.span.start;
         let (line, col) = keywords_after(ctx, select, 0, "DISTINCT").unwrap_or((1, 1));
         diags.push(Diagnostic {
             rule,
-            message: "SELECT DISTINCT with GROUP BY is redundant; GROUP BY already deduplicates rows".to_string(),
+            message:
+                "SELECT DISTINCT with GROUP BY is redundant; GROUP BY already deduplicates rows"
+                    .to_string(),
             line,
             col,
         });
@@ -119,18 +111,21 @@ fn lists_all_grouping_keys(sel: &Select) -> bool {
 }
 
 fn is_listed(key: &Expr, keys: &[Expr], sel: &Select) -> bool {
-    sel.projection.iter().enumerate().any(|(i, item)| match item {
-        SelectItem::UnnamedExpr(expr) => is_same(key, expr) || is_position(key, i + 1),
-        SelectItem::ExprWithAlias { expr, alias } => {
-            // `GROUP BY x` means a column x before it means an alias x. It has to
-            // be the alias if `expr` could not be selected otherwise.
-            let is_alias = is_same(key, &Expr::Identifier(alias.clone()))
-                && !has_aggregate(expr)
-                && has_ungrouped_column(expr, keys);
-            is_same(key, expr) || is_position(key, i + 1) || is_alias
-        }
-        SelectItem::QualifiedWildcard(..) | SelectItem::Wildcard(_) => false,
-    })
+    sel.projection
+        .iter()
+        .enumerate()
+        .any(|(i, item)| match item {
+            SelectItem::UnnamedExpr(expr) => is_same(key, expr) || is_position(key, i + 1),
+            SelectItem::ExprWithAlias { expr, alias } => {
+                // `GROUP BY x` means a column x before it means an alias x. It has to
+                // be the alias if `expr` could not be selected otherwise.
+                let is_alias = is_same(key, &Expr::Identifier(alias.clone()))
+                    && !has_aggregate(expr)
+                    && has_ungrouped_column(expr, keys);
+                is_same(key, expr) || is_position(key, i + 1) || is_alias
+            }
+            SelectItem::QualifiedWildcard(..) | SelectItem::Wildcard(_) => false,
+        })
 }
 
 /// True if `expr` uses a column that is not, or not part of, a grouping key.
@@ -139,7 +134,9 @@ fn has_ungrouped_column(expr: &Expr, keys: &[Expr]) -> bool {
         return false;
     }
     matches!(expr, Expr::Identifier(_) | Expr::CompoundIdentifier(_))
-        || child_exprs(expr).into_iter().any(|child| has_ungrouped_column(child, keys))
+        || child_exprs(expr)
+            .into_iter()
+            .any(|child| has_ungrouped_column(child, keys))
 }
 
 fn is_same(a: &Expr, b: &Expr) -> bool {

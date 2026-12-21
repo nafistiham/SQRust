@@ -50,7 +50,9 @@ fn no_group_by_no_violation() {
 #[test]
 fn in_subquery_in_group_by_violation() {
     // col IN (SELECT id FROM t) used as a GROUP BY expression
-    let diags = check("SELECT col IN (SELECT id FROM t2), COUNT(*) FROM t GROUP BY col IN (SELECT id FROM t2)");
+    let diags = check(
+        "SELECT col IN (SELECT id FROM t2), COUNT(*) FROM t GROUP BY col IN (SELECT id FROM t2)",
+    );
     assert_eq!(diags.len(), 1);
 }
 

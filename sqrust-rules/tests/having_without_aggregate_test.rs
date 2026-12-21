@@ -15,7 +15,10 @@ fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
 
 #[test]
 fn rule_name_is_correct() {
-    assert_eq!(HavingWithoutAggregate.name(), "Structure/HavingWithoutAggregate");
+    assert_eq!(
+        HavingWithoutAggregate.name(),
+        "Structure/HavingWithoutAggregate"
+    );
 }
 
 // ── parse error ───────────────────────────────────────────────────────────────
@@ -38,7 +41,8 @@ fn having_count_star_no_violation() {
 
 #[test]
 fn having_sum_no_violation() {
-    let diags = check("SELECT dept, SUM(amount) FROM orders GROUP BY dept HAVING SUM(amount) > 100");
+    let diags =
+        check("SELECT dept, SUM(amount) FROM orders GROUP BY dept HAVING SUM(amount) > 100");
     assert!(diags.is_empty());
 }
 
@@ -54,7 +58,8 @@ fn having_plain_column_one_violation() {
 
 #[test]
 fn having_col_and_count_no_violation() {
-    let diags = check("SELECT dept, COUNT(*) FROM employees GROUP BY dept HAVING col > 5 AND COUNT(*) > 1");
+    let diags =
+        check("SELECT dept, COUNT(*) FROM employees GROUP BY dept HAVING col > 5 AND COUNT(*) > 1");
     assert!(diags.is_empty());
 }
 
@@ -86,7 +91,8 @@ fn having_string_comparison_one_violation() {
 
 #[test]
 fn having_max_minus_min_no_violation() {
-    let diags = check("SELECT category FROM products GROUP BY category HAVING MAX(val) - MIN(val) > 0");
+    let diags =
+        check("SELECT category FROM products GROUP BY category HAVING MAX(val) - MIN(val) > 0");
     assert!(diags.is_empty());
 }
 
@@ -106,7 +112,10 @@ fn line_col_points_to_having_keyword() {
 fn message_format_is_correct() {
     let diags = check("SELECT dept FROM employees GROUP BY dept HAVING col > 5");
     assert_eq!(diags.len(), 1);
-    assert_eq!(diags[0].message, "HAVING clause contains no aggregate function; use WHERE instead");
+    assert_eq!(
+        diags[0].message,
+        "HAVING clause contains no aggregate function; use WHERE instead"
+    );
 }
 
 // ── subquery with HAVING without aggregate — 1 violation ─────────────────────
@@ -140,15 +149,29 @@ fn aggregate_inside_scalar_function_no_violation() {
     assert!(check_in("ansi", sql).is_empty());
     assert!(check("SELECT a FROM t GROUP BY a HAVING CAST(SUM(b) AS INTEGER) > 1").is_empty());
     assert!(check("SELECT a FROM t GROUP BY a HAVING BOOL_OR(b) IS TRUE").is_empty());
-    assert_eq!(check("SELECT a FROM t GROUP BY a HAVING COALESCE(a, 0) > 1").len(), 1);
+    assert_eq!(
+        check("SELECT a FROM t GROUP BY a HAVING COALESCE(a, 0) > 1").len(),
+        1
+    );
 }
 
 #[test]
 fn alias_of_an_aggregate_no_violation() {
     let sql = "SELECT customer_id, COUNT(*) AS n FROM orders GROUP BY customer_id HAVING n > 1;";
     assert!(check_in("mysql", sql).is_empty());
-    assert!(check_in("mysql", "SELECT a, 1 + SUM(b) AS n FROM t GROUP BY a HAVING ABS(N) > 1").is_empty());
-    assert_eq!(check_in("mysql", "SELECT a, b AS n FROM t GROUP BY a, b HAVING n > 1").len(), 1);
+    assert!(check_in(
+        "mysql",
+        "SELECT a, 1 + SUM(b) AS n FROM t GROUP BY a HAVING ABS(N) > 1"
+    )
+    .is_empty());
+    assert_eq!(
+        check_in(
+            "mysql",
+            "SELECT a, b AS n FROM t GROUP BY a, b HAVING n > 1"
+        )
+        .len(),
+        1
+    );
 }
 
 #[test]
@@ -159,7 +182,8 @@ fn aggregate_of_a_subquery_does_not_count() {
 
 #[test]
 fn position_is_the_having_of_the_query() {
-    let sql = "SELECT a FROM t GROUP BY a HAVING SUM(b) > 1;\nSELECT a FROM t GROUP BY a HAVING a > 1";
+    let sql =
+        "SELECT a FROM t GROUP BY a HAVING SUM(b) > 1;\nSELECT a FROM t GROUP BY a HAVING a > 1";
     let diags = check(sql);
     assert_eq!(diags.len(), 1);
     assert_eq!((diags[0].line, diags[0].col), (2, 28));

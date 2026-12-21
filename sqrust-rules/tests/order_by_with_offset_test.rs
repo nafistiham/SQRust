@@ -81,8 +81,7 @@ fn message_format_is_correct() {
 
 #[test]
 fn two_queries_one_ok_one_violation() {
-    let diags =
-        check("SELECT col FROM t ORDER BY col OFFSET 5; SELECT col FROM t2 OFFSET 3");
+    let diags = check("SELECT col FROM t ORDER BY col OFFSET 5; SELECT col FROM t2 OFFSET 3");
     assert_eq!(diags.len(), 1);
 }
 

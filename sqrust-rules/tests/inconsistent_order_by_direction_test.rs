@@ -7,7 +7,10 @@ fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
 
 #[test]
 fn rule_name_is_correct() {
-    assert_eq!(InconsistentOrderByDirection.name(), "Ambiguous/InconsistentOrderByDirection");
+    assert_eq!(
+        InconsistentOrderByDirection.name(),
+        "Ambiguous/InconsistentOrderByDirection"
+    );
 }
 
 #[test]
@@ -57,7 +60,12 @@ fn mixed_asc_desc_and_implicit_flagged() {
 fn message_mentions_direction_or_consistent() {
     let d = check("SELECT * FROM t ORDER BY a ASC, b");
     let msg = d[0].message.to_uppercase();
-    assert!(msg.contains("ASC") || msg.contains("DESC") || msg.contains("DIRECTION") || msg.contains("CONSISTENT"));
+    assert!(
+        msg.contains("ASC")
+            || msg.contains("DESC")
+            || msg.contains("DIRECTION")
+            || msg.contains("CONSISTENT")
+    );
 }
 
 #[test]

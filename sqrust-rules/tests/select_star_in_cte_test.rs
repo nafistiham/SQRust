@@ -54,9 +54,7 @@ fn select_star_in_main_query_no_violation() {
 
 #[test]
 fn two_ctes_one_with_star_one_violation() {
-    let diags = check(
-        "WITH c1 AS (SELECT * FROM t), c2 AS (SELECT id FROM t) SELECT * FROM c1",
-    );
+    let diags = check("WITH c1 AS (SELECT * FROM t), c2 AS (SELECT id FROM t) SELECT * FROM c1");
     assert_eq!(diags.len(), 1);
 }
 
@@ -64,9 +62,7 @@ fn two_ctes_one_with_star_one_violation() {
 
 #[test]
 fn two_ctes_both_with_star_two_violations() {
-    let diags = check(
-        "WITH c1 AS (SELECT * FROM t1), c2 AS (SELECT * FROM t2) SELECT a FROM c1",
-    );
+    let diags = check("WITH c1 AS (SELECT * FROM t1), c2 AS (SELECT * FROM t2) SELECT a FROM c1");
     assert_eq!(diags.len(), 2);
 }
 
@@ -126,9 +122,7 @@ fn select_qualified_star_in_cte_violation() {
 
 #[test]
 fn nested_subquery_star_in_cte_violation() {
-    let diags = check(
-        "WITH c AS (SELECT x FROM (SELECT * FROM t) sub) SELECT x FROM c",
-    );
+    let diags = check("WITH c AS (SELECT x FROM (SELECT * FROM t) sub) SELECT x FROM c");
     assert_eq!(diags.len(), 1);
 }
 
@@ -136,9 +130,7 @@ fn nested_subquery_star_in_cte_violation() {
 
 #[test]
 fn cte_union_branch_star_violation() {
-    let diags = check(
-        "WITH c AS (SELECT * FROM t1 UNION ALL SELECT id FROM t2) SELECT id FROM c",
-    );
+    let diags = check("WITH c AS (SELECT * FROM t1 UNION ALL SELECT id FROM t2) SELECT id FROM c");
     assert_eq!(diags.len(), 1);
 }
 

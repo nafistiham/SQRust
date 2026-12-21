@@ -1,5 +1,5 @@
-use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{ObjectType, Statement};
+use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 
 pub struct DropSchemaStatement;
 
@@ -27,12 +27,8 @@ impl Rule for DropSchemaStatement {
             if let Statement::Drop { object_type, .. } = stmt {
                 match object_type {
                     ObjectType::Schema => {
-                        let (line, col) = find_nth_keyword(
-                            source,
-                            &source_upper,
-                            "DROP",
-                            schema_occurrence,
-                        );
+                        let (line, col) =
+                            find_nth_keyword(source, &source_upper, "DROP", schema_occurrence);
                         schema_occurrence += 1;
                         diags.push(Diagnostic {
                             rule: self.name(),
@@ -44,12 +40,8 @@ impl Rule for DropSchemaStatement {
                         });
                     }
                     ObjectType::Database => {
-                        let (line, col) = find_nth_keyword(
-                            source,
-                            &source_upper,
-                            "DROP",
-                            database_occurrence,
-                        );
+                        let (line, col) =
+                            find_nth_keyword(source, &source_upper, "DROP", database_occurrence);
                         database_occurrence += 1;
                         diags.push(Diagnostic {
                             rule: self.name(),
@@ -72,12 +64,7 @@ impl Rule for DropSchemaStatement {
 /// Finds the 1-indexed (line, col) of the `nth` (0-indexed) word-boundary
 /// occurrence of `keyword` (already uppercased) in `source_upper`.
 /// Falls back to (1, 1) if not found.
-fn find_nth_keyword(
-    source: &str,
-    source_upper: &str,
-    keyword: &str,
-    nth: usize,
-) -> (usize, usize) {
+fn find_nth_keyword(source: &str, source_upper: &str, keyword: &str, nth: usize) -> (usize, usize) {
     let kw_len = keyword.len();
     let bytes = source_upper.as_bytes();
     let text_len = bytes.len();
@@ -91,17 +78,15 @@ fn find_nth_keyword(
         };
         let abs = search_from + rel;
 
-        let before_ok = abs == 0
-            || {
-                let b = bytes[abs - 1];
-                !b.is_ascii_alphanumeric() && b != b'_'
-            };
+        let before_ok = abs == 0 || {
+            let b = bytes[abs - 1];
+            !b.is_ascii_alphanumeric() && b != b'_'
+        };
         let after = abs + kw_len;
-        let after_ok = after >= text_len
-            || {
-                let b = bytes[after];
-                !b.is_ascii_alphanumeric() && b != b'_'
-            };
+        let after_ok = after >= text_len || {
+            let b = bytes[after];
+            !b.is_ascii_alphanumeric() && b != b'_'
+        };
 
         if before_ok && after_ok {
             if count == nth {

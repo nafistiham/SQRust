@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::layout::long_lines::LongLines;
 use sqrust_core::Rule;
+use sqrust_rules::layout::long_lines::LongLines;
 
 fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
     let ctx = FileContext::from_source(sql, "test.sql");
@@ -59,10 +59,7 @@ fn line_of_150_chars_has_correct_col_and_message() {
     let diags = check(&line);
     assert_eq!(diags.len(), 1);
     assert_eq!(diags[0].col, 121); // max_length + 1 = 120 + 1 = 121
-    assert_eq!(
-        diags[0].message,
-        "Line is 150 characters, maximum is 120"
-    );
+    assert_eq!(diags[0].message, "Line is 150 characters, maximum is 120");
 }
 
 #[test]
@@ -82,10 +79,7 @@ fn custom_max_length_80_flags_line_over_80() {
     let diags = check_with_max(&line_81, 80);
     assert_eq!(diags.len(), 1);
     assert_eq!(diags[0].col, 81); // max_length + 1 = 80 + 1 = 81
-    assert_eq!(
-        diags[0].message,
-        "Line is 81 characters, maximum is 80"
-    );
+    assert_eq!(diags[0].message, "Line is 81 characters, maximum is 80");
 }
 
 #[test]

@@ -1,7 +1,7 @@
 use super::clause_position;
 use super::order_by_in_cte::order_decides_rows;
-use sqrust_core::{Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Expr, Query, Select, SelectItem, SetExpr, Statement, TableFactor};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct OrderByInSubquery;
 

@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::convention::concat_operator::ConcatOperator;
 use sqrust_core::Rule;
+use sqrust_rules::convention::concat_operator::ConcatOperator;
 
 fn ctx(src: &str) -> FileContext {
     FileContext::from_source_with_dialect(src, "test.sql", Some("mysql"))

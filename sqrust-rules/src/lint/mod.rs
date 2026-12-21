@@ -1,66 +1,66 @@
+pub mod add_column_without_default;
+pub mod alter_column_type;
 pub mod alter_table_add_not_null_without_default;
 pub mod alter_table_drop_column;
-pub mod duplicate_condition;
-pub mod empty_in_list;
-pub mod recursive_cte;
-pub mod insert_or_replace;
+pub mod alter_table_rename_column;
+pub mod alter_table_set_not_null;
+pub mod alter_view_statement;
+pub mod call_statement;
+pub mod column_alias_in_where;
+pub mod comment_without_space;
+pub mod consecutive_semicolons;
+pub mod create_index_if_not_exists;
 pub mod create_or_replace;
-pub mod drop_schema_statement;
-pub mod non_deterministic_function;
+pub mod create_schema_statement;
+pub mod create_sequence_statement;
 pub mod create_table_without_primary_key;
+pub mod create_temp_table;
+pub mod create_trigger_statement;
+pub mod create_view_with_select_star;
+pub mod cross_database_reference;
 pub mod delete_without_where;
+pub mod drop_column_if_exists;
+pub mod drop_index;
+pub mod drop_schema_statement;
 pub mod drop_table_if_exists;
-pub mod grant_all_privileges;
+pub mod drop_view_if_exists;
 pub mod duplicate_alias;
 pub mod duplicate_column_in_create;
+pub mod duplicate_condition;
 pub mod duplicate_cte_names;
+pub mod duplicate_join;
+pub mod duplicate_select_column;
+pub mod empty_in_list;
 pub mod empty_string_comparison;
+pub mod execute_statement;
+pub mod explain_statement;
+pub mod grant_all_privileges;
+pub mod insert_ignore;
+pub mod insert_or_replace;
+pub mod insert_overwrite;
 pub mod insert_without_column_list;
+pub mod keyword_identifier;
+pub mod lock_table_statement;
+pub mod merge_statement;
+pub mod multiple_primary_keys;
 pub mod negated_is_null;
+pub mod non_deterministic_function;
 pub mod null_in_not_in;
+pub mod on_conflict_clause;
+pub mod order_by_in_view;
+pub mod recursive_cte;
+pub mod select_for_update;
+pub mod select_into_table;
+pub mod select_without_from;
+pub mod self_alias;
+pub mod set_variable_statement;
 pub mod subquery_without_alias;
 pub mod truncate_table;
 pub mod unused_cte;
 pub mod unused_table_alias;
-pub mod consecutive_semicolons;
 pub mod update_set_duplicate;
 pub mod update_without_where;
 pub mod where_tautology;
-pub mod column_alias_in_where;
-pub mod duplicate_join;
-pub mod duplicate_select_column;
-pub mod keyword_identifier;
-pub mod alter_column_type;
-pub mod cross_database_reference;
-pub mod select_into_table;
-pub mod order_by_in_view;
-pub mod alter_table_rename_column;
-pub mod drop_index;
-pub mod create_schema_statement;
-pub mod merge_statement;
-pub mod insert_ignore;
-pub mod create_temp_table;
-pub mod drop_view_if_exists;
-pub mod alter_table_set_not_null;
-pub mod create_index_if_not_exists;
-pub mod select_for_update;
-pub mod comment_without_space;
-pub mod multiple_primary_keys;
-pub mod drop_column_if_exists;
-pub mod create_view_with_select_star;
-pub mod set_variable_statement;
-pub mod execute_statement;
-pub mod insert_overwrite;
-pub mod on_conflict_clause;
-pub mod add_column_without_default;
-pub mod create_sequence_statement;
-pub mod select_without_from;
-pub mod lock_table_statement;
-pub mod call_statement;
-pub mod explain_statement;
-pub mod self_alias;
-pub mod create_trigger_statement;
-pub mod alter_view_statement;
 
 use sqlparser::ast::{
     Distinct, Expr, Function, FunctionArg, FunctionArgExpr, FunctionArgumentClause,
@@ -74,9 +74,28 @@ use std::collections::HashMap;
 
 /// Words that may stand between `CREATE` and the kind of object it creates.
 const CREATE_MODIFIERS: &[&str] = &[
-    "OR", "REPLACE", "ALTER", "TEMP", "TEMPORARY", "LOCAL", "GLOBAL", "VOLATILE", "TRANSIENT",
-    "UNLOGGED", "EXTERNAL", "MATERIALIZED", "SECURE", "RECURSIVE", "FORCE", "CONSTRAINT", "EVENT",
-    "ALGORITHM", "DEFINER", "SQL", "SECURITY", "INVOKER",
+    "OR",
+    "REPLACE",
+    "ALTER",
+    "TEMP",
+    "TEMPORARY",
+    "LOCAL",
+    "GLOBAL",
+    "VOLATILE",
+    "TRANSIENT",
+    "UNLOGGED",
+    "EXTERNAL",
+    "MATERIALIZED",
+    "SECURE",
+    "RECURSIVE",
+    "FORCE",
+    "CONSTRAINT",
+    "EVENT",
+    "ALGORITHM",
+    "DEFINER",
+    "SQL",
+    "SECURITY",
+    "INVOKER",
 ];
 
 /// A key that two names share if the database takes them for the same name.
@@ -119,7 +138,9 @@ pub(crate) fn display_name(name: &[Ident]) -> String {
 /// The line and column where a name from the syntax tree starts. The parser has
 /// no place for a few, such as an alias in single quotes. Those get (1, 1).
 pub(crate) fn name_position(ctx: &FileContext, name: &[Ident]) -> (usize, usize) {
-    let start = name.first().and_then(|part| offset_of(ctx.sql(), part.span.start));
+    let start = name
+        .first()
+        .and_then(|part| offset_of(ctx.sql(), part.span.start));
     ctx.line_col(start.unwrap_or(0))
 }
 
@@ -234,7 +255,10 @@ fn visit_joins(table: &TableWithJoins, visit: Visit) {
     visit_table(&table.relation, visit);
     for join in &table.joins {
         visit_table(&join.relation, visit);
-        if let JoinOperator::AsOf { match_condition, .. } = &join.join_operator {
+        if let JoinOperator::AsOf {
+            match_condition, ..
+        } = &join.join_operator
+        {
             visit_expr(match_condition, visit);
         }
         if let Some(JoinConstraint::On(condition)) = join_constraint(&join.join_operator) {
@@ -269,10 +293,16 @@ fn visit_table(table: &TableFactor, visit: Visit) {
         TableFactor::Function { args, .. } => visit_args(args, visit),
         TableFactor::Derived { subquery, .. } => visit_query(subquery, visit),
         TableFactor::TableFunction { expr, .. }
-        | TableFactor::JsonTable { json_expr: expr, .. }
-        | TableFactor::OpenJsonTable { json_expr: expr, .. } => visit_expr(expr, visit),
+        | TableFactor::JsonTable {
+            json_expr: expr, ..
+        }
+        | TableFactor::OpenJsonTable {
+            json_expr: expr, ..
+        } => visit_expr(expr, visit),
         TableFactor::UNNEST { array_exprs, .. } => visit_all(array_exprs, visit),
-        TableFactor::NestedJoin { table_with_joins, .. } => visit_joins(table_with_joins, visit),
+        TableFactor::NestedJoin {
+            table_with_joins, ..
+        } => visit_joins(table_with_joins, visit),
         TableFactor::Pivot { table, .. }
         | TableFactor::Unpivot { table, .. }
         | TableFactor::MatchRecognize { table, .. } => visit_table(table, visit),
@@ -311,18 +341,46 @@ pub(crate) fn visit_expr(expr: &Expr, visit: Visit) {
         | Expr::AllOp { left, right, .. }
         | Expr::IsDistinctFrom(left, right)
         | Expr::IsNotDistinctFrom(left, right)
-        | Expr::Like { expr: left, pattern: right, .. }
-        | Expr::ILike { expr: left, pattern: right, .. }
-        | Expr::SimilarTo { expr: left, pattern: right, .. }
-        | Expr::RLike { expr: left, pattern: right, .. }
-        | Expr::InUnnest { expr: left, array_expr: right, .. }
-        | Expr::AtTimeZone { timestamp: left, time_zone: right }
-        | Expr::Position { expr: left, r#in: right } => {
+        | Expr::Like {
+            expr: left,
+            pattern: right,
+            ..
+        }
+        | Expr::ILike {
+            expr: left,
+            pattern: right,
+            ..
+        }
+        | Expr::SimilarTo {
+            expr: left,
+            pattern: right,
+            ..
+        }
+        | Expr::RLike {
+            expr: left,
+            pattern: right,
+            ..
+        }
+        | Expr::InUnnest {
+            expr: left,
+            array_expr: right,
+            ..
+        }
+        | Expr::AtTimeZone {
+            timestamp: left,
+            time_zone: right,
+        }
+        | Expr::Position {
+            expr: left,
+            r#in: right,
+        } => {
             visit_expr(left, visit);
             visit_expr(right, visit);
         }
 
-        Expr::Between { expr, low, high, .. } => {
+        Expr::Between {
+            expr, low, high, ..
+        } => {
             visit_all([expr.as_ref(), low, high], visit);
         }
         Expr::InList { expr, list, .. } => {
@@ -334,7 +392,12 @@ pub(crate) fn visit_expr(expr: &Expr, visit: Visit) {
             visit_query(subquery, visit);
         }
         Expr::Exists { subquery, .. } | Expr::Subquery(subquery) => visit_query(subquery, visit),
-        Expr::Case { operand, conditions, results, else_result } => {
+        Expr::Case {
+            operand,
+            conditions,
+            results,
+            else_result,
+        } => {
             visit_all(operand.as_deref(), visit);
             visit_all(conditions.iter().chain(results), visit);
             visit_all(else_result.as_deref(), visit);
@@ -347,17 +410,32 @@ pub(crate) fn visit_expr(expr: &Expr, visit: Visit) {
                 visit_function(function, visit);
             }
         }
-        Expr::Substring { expr, substring_from, substring_for, .. } => {
+        Expr::Substring {
+            expr,
+            substring_from,
+            substring_for,
+            ..
+        } => {
             visit_expr(expr, visit);
             visit_all(substring_from.as_deref(), visit);
             visit_all(substring_for.as_deref(), visit);
         }
-        Expr::Trim { expr, trim_what, trim_characters, .. } => {
+        Expr::Trim {
+            expr,
+            trim_what,
+            trim_characters,
+            ..
+        } => {
             visit_expr(expr, visit);
             visit_all(trim_what.as_deref(), visit);
             visit_all(trim_characters.iter().flatten(), visit);
         }
-        Expr::Overlay { expr, overlay_what, overlay_from, overlay_for } => {
+        Expr::Overlay {
+            expr,
+            overlay_what,
+            overlay_from,
+            overlay_for,
+        } => {
             visit_all([expr.as_ref(), overlay_what, overlay_from], visit);
             visit_all(overlay_for.as_deref(), visit);
         }
@@ -381,7 +459,11 @@ pub(crate) fn visit_expr(expr: &Expr, visit: Visit) {
             visit_expr(expr, visit);
             match subscript.as_ref() {
                 Subscript::Index { index } => visit_expr(index, visit),
-                Subscript::Slice { lower_bound, upper_bound, stride } => {
+                Subscript::Slice {
+                    lower_bound,
+                    upper_bound,
+                    stride,
+                } => {
                     visit_all(lower_bound.iter().chain(upper_bound).chain(stride), visit);
                 }
             }

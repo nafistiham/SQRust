@@ -56,8 +56,8 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
                 // Only care about multi-line groups.
                 if line != open_line {
                     // Check whether `)` is the first non-whitespace char on its line.
-                    let only_ws_before = (line_start..i)
-                        .all(|k| bytes[k] == b' ' || bytes[k] == b'\t');
+                    let only_ws_before =
+                        (line_start..i).all(|k| bytes[k] == b' ' || bytes[k] == b'\t');
 
                     if !only_ws_before {
                         let col = source[line_start..i].chars().count() + 1;

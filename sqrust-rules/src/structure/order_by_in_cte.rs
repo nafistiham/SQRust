@@ -1,6 +1,6 @@
 use super::{clause_position, start_of};
-use sqrust_core::{Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Cte, Distinct, Query, SetExpr, Statement};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct OrderByInCte;
 

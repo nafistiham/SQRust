@@ -134,7 +134,11 @@ fn message_format_is_correct() {
 }
 
 fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
-    DuplicateSelectColumn.check(&FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect)))
+    DuplicateSelectColumn.check(&FileContext::from_source_with_dialect(
+        sql,
+        "test.sql",
+        Some(dialect),
+    ))
 }
 
 /// The line and column of each violation.
@@ -151,7 +155,8 @@ fn columns_of_two_tables_are_different() {
 
 #[test]
 fn the_same_column_of_one_table_is_reported() {
-    let sql = "SELECT o.id, c.id,\n  O.ID FROM orders AS o JOIN customers AS c ON o.customer_id = c.id";
+    let sql =
+        "SELECT o.id, c.id,\n  O.ID FROM orders AS o JOIN customers AS c ON o.customer_id = c.id";
     let diags = check(sql);
     assert_eq!(places(&diags), [(2, 3)]);
     assert!(diags[0].message.contains("'O.ID'"));
@@ -161,5 +166,8 @@ fn the_same_column_of_one_table_is_reported() {
 fn quoted_columns_keep_their_case() {
     let sql = "SELECT \"Sales\", \"sales\" FROM metrics";
     assert!(check_in("postgres", sql).is_empty());
-    assert_eq!(check_in("bigquery", "SELECT `Sales`, `sales` FROM metrics").len(), 1);
+    assert_eq!(
+        check_in("bigquery", "SELECT `Sales`, `sales` FROM metrics").len(),
+        1
+    );
 }

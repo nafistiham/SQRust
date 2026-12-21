@@ -26,7 +26,11 @@ impl Rule for SingleSpaceAfterComma {
             }
 
             // Determine what follows the comma
-            let next = if i + 1 < len { Some(source[i + 1]) } else { None };
+            let next = if i + 1 < len {
+                Some(source[i + 1])
+            } else {
+                None
+            };
 
             let bad = match next {
                 // End of file with no following character — not a violation

@@ -43,9 +43,7 @@ fn subquery_in_order_by_one_violation() {
 
 #[test]
 fn subquery_in_where_not_flagged() {
-    let diags = check(
-        "SELECT id FROM t WHERE id IN (SELECT id FROM u) ORDER BY id",
-    );
+    let diags = check("SELECT id FROM t WHERE id IN (SELECT id FROM u) ORDER BY id");
     assert!(diags.is_empty());
 }
 
@@ -63,9 +61,7 @@ fn order_by_column_reference_no_violation() {
 
 #[test]
 fn two_subqueries_in_order_by_two_violations() {
-    let diags = check(
-        "SELECT id FROM t ORDER BY (SELECT MAX(a) FROM s1), (SELECT MIN(b) FROM s2)",
-    );
+    let diags = check("SELECT id FROM t ORDER BY (SELECT MAX(a) FROM s1), (SELECT MIN(b) FROM s2)");
     assert_eq!(diags.len(), 2);
 }
 

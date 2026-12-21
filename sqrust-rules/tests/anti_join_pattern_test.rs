@@ -30,9 +30,8 @@ fn not_in_literal_list_no_violation() {
 
 #[test]
 fn in_subquery_without_not_no_violation() {
-    let diags = check(
-        "SELECT * FROM orders WHERE customer_id IN (SELECT customer_id FROM vip_customers)",
-    );
+    let diags =
+        check("SELECT * FROM orders WHERE customer_id IN (SELECT customer_id FROM vip_customers)");
     assert!(diags.is_empty());
 }
 
@@ -109,7 +108,11 @@ fn multiple_not_in_subqueries_multiple_violations() {
                WHERE a NOT IN (SELECT a FROM a_table) \
                AND b NOT IN (SELECT b FROM b_table)";
     let diags = check(sql);
-    assert_eq!(diags.len(), 2, "each NOT IN (SELECT ...) should produce one violation");
+    assert_eq!(
+        diags.len(),
+        2,
+        "each NOT IN (SELECT ...) should produce one violation"
+    );
 }
 
 #[test]
@@ -130,5 +133,9 @@ fn not_in_subquery_in_cte_flagged() {
         SELECT * FROM excluded
     ";
     let diags = check(sql);
-    assert_eq!(diags.len(), 1, "NOT IN (SELECT) inside a CTE should be flagged");
+    assert_eq!(
+        diags.len(),
+        1,
+        "NOT IN (SELECT) inside a CTE should be flagged"
+    );
 }

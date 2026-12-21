@@ -1,6 +1,6 @@
 use super::clause_position;
-use sqrust_core::{Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Expr, Query, Select, SelectItem, SetExpr, Statement, TableFactor};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct LimitWithoutOrderBy;
 
@@ -42,7 +42,11 @@ fn collect_from_query(query: &Query, ctx: &FileContext, diags: &mut Vec<Diagnost
         .unwrap_or(false);
 
     if has_limit && !has_order_by {
-        let keyword = if query.limit.is_some() { "LIMIT" } else { "FETCH" };
+        let keyword = if query.limit.is_some() {
+            "LIMIT"
+        } else {
+            "FETCH"
+        };
         let (line, col) = clause_position(ctx, query, keyword).unwrap_or((1, 1));
         diags.push(Diagnostic {
             rule: "Structure/LimitWithoutOrderBy",
@@ -110,11 +114,7 @@ fn collect_from_select(select: &Select, ctx: &FileContext, diags: &mut Vec<Diagn
 }
 
 /// Recurse into a TableFactor looking for Derived (subquery) tables.
-fn collect_from_table_factor(
-    factor: &TableFactor,
-    ctx: &FileContext,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn collect_from_table_factor(factor: &TableFactor, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     if let TableFactor::Derived { subquery, .. } = factor {
         collect_from_query(subquery, ctx, diags);
     }

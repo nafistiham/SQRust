@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::convention::boolean_comparison::BooleanComparison;
 use sqrust_core::Rule;
+use sqrust_rules::convention::boolean_comparison::BooleanComparison;
 
 fn ctx(src: &str) -> FileContext {
     FileContext::from_source(src, "test.sql")

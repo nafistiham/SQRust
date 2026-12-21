@@ -22,12 +22,18 @@ fn no_join_no_violation() {
 
 #[test]
 fn join_used_in_select_no_violation() {
-    assert!(check("SELECT a.id, b.name FROM orders AS a JOIN customers AS b ON a.cid = b.id").is_empty());
+    assert!(
+        check("SELECT a.id, b.name FROM orders AS a JOIN customers AS b ON a.cid = b.id")
+            .is_empty()
+    );
 }
 
 #[test]
 fn join_used_in_where_no_violation() {
-    assert!(check("SELECT a.id FROM orders AS a JOIN customers AS b ON a.cid = b.id WHERE b.active = 1").is_empty());
+    assert!(check(
+        "SELECT a.id FROM orders AS a JOIN customers AS b ON a.cid = b.id WHERE b.active = 1"
+    )
+    .is_empty());
 }
 
 #[test]
@@ -44,13 +50,18 @@ fn two_unused_joins_flagged() {
 
 #[test]
 fn join_used_in_order_by_no_violation() {
-    assert!(check("SELECT a.id FROM orders AS a JOIN customers AS b ON a.cid = b.id ORDER BY b.name").is_empty());
+    assert!(check(
+        "SELECT a.id FROM orders AS a JOIN customers AS b ON a.cid = b.id ORDER BY b.name"
+    )
+    .is_empty());
 }
 
 #[test]
 fn message_mentions_join_or_table() {
     let d = check("SELECT a.id FROM orders AS a JOIN customers AS b ON a.cid = b.id");
-    assert!(d[0].message.to_lowercase().contains("join") || d[0].message.to_lowercase().contains("b"));
+    assert!(
+        d[0].message.to_lowercase().contains("join") || d[0].message.to_lowercase().contains("b")
+    );
 }
 
 #[test]
@@ -73,7 +84,10 @@ fn join_used_in_having_no_violation() {
 
 #[test]
 fn join_without_alias_used_no_violation() {
-    assert!(check("SELECT orders.id, customers.name FROM orders JOIN customers ON orders.cid = customers.id").is_empty());
+    assert!(check(
+        "SELECT orders.id, customers.name FROM orders JOIN customers ON orders.cid = customers.id"
+    )
+    .is_empty());
 }
 
 // ── by dialect ───────────────────────────────────────────────────────────────
@@ -125,7 +139,10 @@ fn subquery_with_its_own_table_of_that_name_does_not_use_the_join() {
 #[test]
 fn position_is_the_joined_table() {
     let sql = "SELECT o.c, 'C'\nFROM orders o\nJOIN \"Customers\" AS \"C\" ON o.customer_id = \"C\".id\nJOIN 'x.csv' ON 1 = 1";
-    let positions: Vec<_> = check_in("duckdb", sql).iter().map(|d| (d.line, d.col)).collect();
+    let positions: Vec<_> = check_in("duckdb", sql)
+        .iter()
+        .map(|d| (d.line, d.col))
+        .collect();
     // The parser gives no position for a file name, so there it is the SELECT.
     assert_eq!(positions, [(3, 6), (1, 1)]);
 }

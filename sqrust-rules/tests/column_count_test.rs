@@ -85,8 +85,14 @@ fn violation_message_contains_count_and_max() {
     let diags = check_with("SELECT col1, col2, col3, col4 FROM t", 3);
     assert_eq!(diags.len(), 1);
     // count = 4, max = 3
-    assert!(diags[0].message.contains('4'), "message should contain the column count");
-    assert!(diags[0].message.contains('3'), "message should contain the max");
+    assert!(
+        diags[0].message.contains('4'),
+        "message should contain the column count"
+    );
+    assert!(
+        diags[0].message.contains('3'),
+        "message should contain the max"
+    );
 }
 
 // ── parse error ───────────────────────────────────────────────────────────────

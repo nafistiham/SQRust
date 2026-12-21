@@ -71,7 +71,10 @@ fn default_max_is_ten() {
 #[test]
 fn ten_operators_at_max_no_violation() {
     let diags = check(&make_where(11));
-    assert!(diags.is_empty(), "10 AND operators should not trigger at max=10");
+    assert!(
+        diags.is_empty(),
+        "10 AND operators should not trigger at max=10"
+    );
 }
 
 // ── over max: 12 conditions = 11 AND operators → 1 violation ─────────────────

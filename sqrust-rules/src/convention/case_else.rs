@@ -1,5 +1,5 @@
-use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Expr, Query, Select, SelectItem, SetExpr, Statement, TableFactor};
+use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 
 pub struct CaseElse;
 
@@ -96,11 +96,7 @@ fn collect_from_select(select: &Select, ctx: &FileContext, diags: &mut Vec<Diagn
     }
 }
 
-fn collect_from_table_factor(
-    factor: &TableFactor,
-    ctx: &FileContext,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn collect_from_table_factor(factor: &TableFactor, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     if let TableFactor::Derived { subquery, .. } = factor {
         collect_from_query(subquery, ctx, diags);
     }
@@ -120,8 +116,9 @@ fn check_expr(expr: &Expr, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
                 let (line, col) = find_keyword_pos(ctx.sql(), "CASE");
                 diags.push(Diagnostic {
                     rule: "Convention/CaseElse",
-                    message: "CASE expression has no ELSE clause; unmatched conditions will return NULL"
-                        .to_string(),
+                    message:
+                        "CASE expression has no ELSE clause; unmatched conditions will return NULL"
+                            .to_string(),
                     line,
                     col,
                 });
@@ -163,7 +160,9 @@ fn check_expr(expr: &Expr, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
             check_expr(left, ctx, diags);
             check_expr(right, ctx, diags);
         }
-        Expr::InList { expr: inner, list, .. } => {
+        Expr::InList {
+            expr: inner, list, ..
+        } => {
             check_expr(inner, ctx, diags);
             for e in list {
                 check_expr(e, ctx, diags);
@@ -197,7 +196,9 @@ fn check_expr(expr: &Expr, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
         Expr::Nested(inner) => {
             check_expr(inner, ctx, diags);
         }
-        Expr::Subquery(q) | Expr::InSubquery { subquery: q, .. } | Expr::Exists { subquery: q, .. } => {
+        Expr::Subquery(q)
+        | Expr::InSubquery { subquery: q, .. }
+        | Expr::Exists { subquery: q, .. } => {
             collect_from_query(q, ctx, diags);
         }
         _ => {}

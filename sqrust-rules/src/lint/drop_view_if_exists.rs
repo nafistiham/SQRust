@@ -1,5 +1,5 @@
-use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{ObjectType, Statement};
+use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 
 pub struct DropViewIfExists;
 
@@ -36,8 +36,7 @@ impl Rule for DropViewIfExists {
                     drop_view_occurrence += 1;
 
                     // Collect view names for the message.
-                    let view_names: Vec<String> =
-                        names.iter().map(|n| n.to_string()).collect();
+                    let view_names: Vec<String> = names.iter().map(|n| n.to_string()).collect();
                     let name_str = if view_names.is_empty() {
                         "view".to_string()
                     } else {
@@ -64,12 +63,7 @@ impl Rule for DropViewIfExists {
 /// Finds the 1-indexed (line, col) of the `nth` (0-indexed) word-boundary occurrence
 /// of `keyword` (already uppercased) in `source_upper`.
 /// Falls back to (1, 1) if not found.
-fn find_nth_keyword(
-    source: &str,
-    source_upper: &str,
-    keyword: &str,
-    nth: usize,
-) -> (usize, usize) {
+fn find_nth_keyword(source: &str, source_upper: &str, keyword: &str, nth: usize) -> (usize, usize) {
     let kw_len = keyword.len();
     let bytes = source_upper.as_bytes();
     let text_len = bytes.len();
@@ -83,17 +77,15 @@ fn find_nth_keyword(
         };
         let abs = search_from + rel;
 
-        let before_ok = abs == 0
-            || {
-                let b = bytes[abs - 1];
-                !b.is_ascii_alphanumeric() && b != b'_'
-            };
+        let before_ok = abs == 0 || {
+            let b = bytes[abs - 1];
+            !b.is_ascii_alphanumeric() && b != b'_'
+        };
         let after = abs + kw_len;
-        let after_ok = after >= text_len
-            || {
-                let b = bytes[after];
-                !b.is_ascii_alphanumeric() && b != b'_'
-            };
+        let after_ok = after >= text_len || {
+            let b = bytes[after];
+            !b.is_ascii_alphanumeric() && b != b'_'
+        };
 
         if before_ok && after_ok {
             if count == nth {

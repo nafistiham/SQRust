@@ -14,7 +14,9 @@ impl Rule for UpperLower {
         super::foreign_calls(ctx, &["UCASE", "LCASE"])
             .map(|(name, i)| {
                 let message = match name {
-                    "UCASE" => "UCASE() is MySQL-specific — use UPPER() for portable string uppercasing",
+                    "UCASE" => {
+                        "UCASE() is MySQL-specific — use UPPER() for portable string uppercasing"
+                    }
                     _ => "LCASE() is MySQL-specific — use LOWER() for portable string lowercasing",
                 };
                 let (line, col) = ctx.line_col(ctx.tokens()[i].start);

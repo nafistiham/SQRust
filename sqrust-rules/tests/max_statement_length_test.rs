@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::layout::max_statement_length::MaxStatementLength;
 use sqrust_core::Rule;
+use sqrust_rules::layout::max_statement_length::MaxStatementLength;
 
 fn check_default(sql: &str) -> Vec<sqrust_core::Diagnostic> {
     let ctx = FileContext::from_source(sql, "test.sql");
@@ -14,7 +14,10 @@ fn check_with_max(sql: &str, max_lines: usize) -> Vec<sqrust_core::Diagnostic> {
 
 #[test]
 fn rule_name_is_correct() {
-    let sql = (0..51).map(|i| format!("-- line {}\n", i)).collect::<String>() + ";";
+    let sql = (0..51)
+        .map(|i| format!("-- line {}\n", i))
+        .collect::<String>()
+        + ";";
     let diags = check_default(&sql);
     assert_eq!(diags[0].rule, "Layout/MaxStatementLength");
 }

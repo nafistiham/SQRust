@@ -45,9 +45,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
                 let b = bytes[i - 1];
                 !b.is_ascii_alphanumeric() && b != b'_'
             };
-            if before_ok
-                && bytes[i..i + unpivot_len].eq_ignore_ascii_case(unpivot_kw)
-            {
+            if before_ok && bytes[i..i + unpivot_len].eq_ignore_ascii_case(unpivot_kw) {
                 let after = i + unpivot_len;
                 let after_ok = after >= len || {
                     let b = bytes[after];
@@ -73,9 +71,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
                 let b = bytes[i - 1];
                 !b.is_ascii_alphanumeric() && b != b'_'
             };
-            if before_ok
-                && bytes[i..i + pivot_len].eq_ignore_ascii_case(pivot_kw)
-            {
+            if before_ok && bytes[i..i + pivot_len].eq_ignore_ascii_case(pivot_kw) {
                 let after = i + pivot_len;
                 let after_ok = after >= len || {
                     let b = bytes[after];

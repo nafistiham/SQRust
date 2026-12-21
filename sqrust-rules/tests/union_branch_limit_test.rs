@@ -75,7 +75,11 @@ fn intersect_with_branch_limit_one_violation() {
     let ctx = FileContext::from_source(sql, "test.sql");
     if ctx.parse_errors.is_empty() {
         let diags = UnionBranchLimit.check(&ctx);
-        assert_eq!(diags.len(), 1, "INTERSECT with branch LIMIT should be flagged");
+        assert_eq!(
+            diags.len(),
+            1,
+            "INTERSECT with branch LIMIT should be flagged"
+        );
     }
 }
 
@@ -98,7 +102,11 @@ fn limit_in_branch_inside_cte_detected() {
         SELECT a FROM combined
     ";
     let diags = check(sql);
-    assert_eq!(diags.len(), 1, "LIMIT in branch inside CTE should be detected");
+    assert_eq!(
+        diags.len(),
+        1,
+        "LIMIT in branch inside CTE should be detected"
+    );
 }
 
 #[test]
@@ -109,7 +117,11 @@ fn limit_in_branch_inside_subquery_detected() {
         ) sub
     ";
     let diags = check(sql);
-    assert_eq!(diags.len(), 1, "LIMIT in branch inside subquery should be detected");
+    assert_eq!(
+        diags.len(),
+        1,
+        "LIMIT in branch inside subquery should be detected"
+    );
 }
 
 #[test]

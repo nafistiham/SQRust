@@ -1,6 +1,6 @@
 use super::{keywords_after, start_of};
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{Expr, GroupByExpr, Query, Select, SetExpr, Spanned, Statement};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct DuplicateGroupByColumn;
 
@@ -86,6 +86,12 @@ fn check_select(sel: &Select, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
 pub(super) fn comparison_key(expr: &Expr) -> String {
     let text = expr.to_string();
     let skip = SkipMap::build(&text, None);
-    let fold = |(i, c): (usize, char)| if skip.is_code(i) { c.to_ascii_lowercase() } else { c };
+    let fold = |(i, c): (usize, char)| {
+        if skip.is_code(i) {
+            c.to_ascii_lowercase()
+        } else {
+            c
+        }
+    };
     text.char_indices().map(fold).collect()
 }

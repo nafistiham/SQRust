@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::layout::blank_line_between_ctes::BlankLineBetweenCTEs;
 use sqrust_core::Rule;
+use sqrust_rules::layout::blank_line_between_ctes::BlankLineBetweenCTEs;
 
 fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
     BlankLineBetweenCTEs.check(&FileContext::from_source(sql, "test.sql"))
@@ -74,7 +74,8 @@ fn parse_error_still_scans() {
 
 #[test]
 fn line_col_nonzero() {
-    let sql = "WITH\n  cte1 AS (\n    SELECT 1\n  ),\n  cte2 AS (\n    SELECT 2\n  )\nSELECT * FROM cte1";
+    let sql =
+        "WITH\n  cte1 AS (\n    SELECT 1\n  ),\n  cte2 AS (\n    SELECT 2\n  )\nSELECT * FROM cte1";
     let diags = check(sql);
     assert_eq!(diags.len(), 1);
     assert!(diags[0].line >= 1);
@@ -163,17 +164,27 @@ fn with_that_starts_no_cte_no_violation() {
 
 #[test]
 fn blank_line_before_a_leading_comma_no_violation() {
-    assert!(check("WITH a AS (\n  SELECT 1\n)\n\n, b AS (\n  SELECT 2\n)\n\nSELECT * FROM a").is_empty());
+    assert!(
+        check("WITH a AS (\n  SELECT 1\n)\n\n, b AS (\n  SELECT 2\n)\n\nSELECT * FROM a")
+            .is_empty()
+    );
 }
 
 #[test]
 fn blank_line_around_a_comment_no_violation() {
-    assert!(check("WITH a AS (\n  SELECT 1\n), -- one\n\n-- two\nb AS (\n  SELECT 2\n)\n\nSELECT * FROM a").is_empty());
+    assert!(check(
+        "WITH a AS (\n  SELECT 1\n), -- one\n\n-- two\nb AS (\n  SELECT 2\n)\n\nSELECT * FROM a"
+    )
+    .is_empty());
 }
 
 #[test]
 fn blank_line_inside_a_comment_is_not_enough() {
-    assert_eq!(check("WITH a AS (\n  SELECT 1\n), /* x\n\ny */\nb AS (\n  SELECT 2\n)\nSELECT * FROM a").len(), 1);
+    assert_eq!(
+        check("WITH a AS (\n  SELECT 1\n), /* x\n\ny */\nb AS (\n  SELECT 2\n)\nSELECT * FROM a")
+            .len(),
+        1
+    );
 }
 
 #[test]
@@ -191,9 +202,13 @@ fn all_forms_of_a_cte_are_recognised() {
 
 #[test]
 fn cte_from_a_dbt_macro_is_a_cte() {
-    let sql = "WITH a AS (\n  SELECT 1\n),\n{{ b('c') }},\n\nd AS (\n  SELECT 2\n)\n\nSELECT * FROM a";
+    let sql =
+        "WITH a AS (\n  SELECT 1\n),\n{{ b('c') }},\n\nd AS (\n  SELECT 2\n)\n\nSELECT * FROM a";
     let diags = check(sql);
     assert_eq!(diags.len(), 1);
     assert_eq!((diags[0].line, diags[0].col), (3, 2));
-    assert_eq!(check("WITH {{ a() }},\nb AS (\n  SELECT 1\n)\n\nSELECT * FROM b").len(), 1);
+    assert_eq!(
+        check("WITH {{ a() }},\nb AS (\n  SELECT 1\n)\n\nSELECT * FROM b").len(),
+        1
+    );
 }

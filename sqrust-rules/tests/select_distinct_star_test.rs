@@ -106,7 +106,6 @@ fn select_distinct_star_multiple_tables_violation() {
 #[test]
 fn cte_with_select_distinct_star_violation() {
     // The DISTINCT * is inside the CTE body — should be flagged
-    let diags =
-        check("WITH cte AS (SELECT DISTINCT * FROM t) SELECT * FROM cte");
+    let diags = check("WITH cte AS (SELECT DISTINCT * FROM t) SELECT * FROM cte");
     assert_eq!(diags.len(), 1);
 }

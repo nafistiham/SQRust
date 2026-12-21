@@ -27,12 +27,17 @@ fn case_with_no_else_no_violation() {
 
 #[test]
 fn case_in_then_not_flagged() {
-    assert!(check("SELECT CASE WHEN x = 1 THEN CASE WHEN y = 2 THEN 'a' ELSE 'b' END ELSE 'c' END FROM t").is_empty());
+    assert!(check(
+        "SELECT CASE WHEN x = 1 THEN CASE WHEN y = 2 THEN 'a' ELSE 'b' END ELSE 'c' END FROM t"
+    )
+    .is_empty());
 }
 
 #[test]
 fn case_nested_in_else_flagged() {
-    let d = check("SELECT CASE WHEN x = 1 THEN 'a' ELSE CASE WHEN y = 2 THEN 'b' ELSE 'c' END END FROM t");
+    let d = check(
+        "SELECT CASE WHEN x = 1 THEN 'a' ELSE CASE WHEN y = 2 THEN 'b' ELSE 'c' END END FROM t",
+    );
     assert_eq!(d.len(), 1);
 }
 
@@ -51,20 +56,26 @@ fn two_separate_nested_cases_flagged_twice() {
 
 #[test]
 fn message_mentions_else_or_case() {
-    let d = check("SELECT CASE WHEN x = 1 THEN 'a' ELSE CASE WHEN y = 2 THEN 'b' ELSE 'c' END END FROM t");
+    let d = check(
+        "SELECT CASE WHEN x = 1 THEN 'a' ELSE CASE WHEN y = 2 THEN 'b' ELSE 'c' END END FROM t",
+    );
     let msg = d[0].message.to_uppercase();
     assert!(msg.contains("ELSE") || msg.contains("CASE"));
 }
 
 #[test]
 fn rule_name_in_diagnostic() {
-    let d = check("SELECT CASE WHEN x = 1 THEN 'a' ELSE CASE WHEN y = 2 THEN 'b' ELSE 'c' END END FROM t");
+    let d = check(
+        "SELECT CASE WHEN x = 1 THEN 'a' ELSE CASE WHEN y = 2 THEN 'b' ELSE 'c' END END FROM t",
+    );
     assert_eq!(d[0].rule, "Structure/NestedCaseInElse");
 }
 
 #[test]
 fn line_col_nonzero() {
-    let d = check("SELECT CASE WHEN x = 1 THEN 'a' ELSE CASE WHEN y = 2 THEN 'b' ELSE 'c' END END FROM t");
+    let d = check(
+        "SELECT CASE WHEN x = 1 THEN 'a' ELSE CASE WHEN y = 2 THEN 'b' ELSE 'c' END END FROM t",
+    );
     assert!(d[0].line >= 1);
     assert!(d[0].col >= 1);
 }

@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::layout::no_space_inside_brackets::NoSpaceInsideBrackets;
 use sqrust_core::Rule;
+use sqrust_rules::layout::no_space_inside_brackets::NoSpaceInsideBrackets;
 
 fn ctx(src: &str) -> FileContext {
     FileContext::from_source(src, "test.sql")
@@ -83,32 +83,32 @@ fn empty_brackets_no_violation() {
 #[test]
 fn parse_error_still_scans() {
     let diags = NoSpaceInsideBrackets.check(&ctx("SELECT [ col ] FROM FROM"));
-    assert!(!diags.is_empty(), "source-level scan should work despite parse error");
+    assert!(
+        !diags.is_empty(),
+        "source-level scan should work despite parse error"
+    );
 }
 
 #[test]
 fn message_content_open() {
     let diags = NoSpaceInsideBrackets.check(&ctx("SELECT [ col] FROM t"));
     assert_eq!(diags.len(), 1);
-    assert!(
-        diags[0].message.contains("["),
-        "message should mention '['"
-    );
+    assert!(diags[0].message.contains("["), "message should mention '['");
 }
 
 #[test]
 fn message_content_close() {
     let diags = NoSpaceInsideBrackets.check(&ctx("SELECT [col ] FROM t"));
     assert_eq!(diags.len(), 1);
-    assert!(
-        diags[0].message.contains("]"),
-        "message should mention ']'"
-    );
+    assert!(diags[0].message.contains("]"), "message should mention ']'");
 }
 
 #[test]
 fn nested_brackets_violation() {
     // "[ schema ].[ table ]" → violations for spaces inside each bracket pair
     let diags = NoSpaceInsideBrackets.check(&ctx("SELECT [ schema ].[ table ] FROM t"));
-    assert!(diags.len() >= 2, "expected violations for spaces in both bracket pairs");
+    assert!(
+        diags.len() >= 2,
+        "expected violations for spaces in both bracket pairs"
+    );
 }

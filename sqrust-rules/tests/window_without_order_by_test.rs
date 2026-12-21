@@ -15,7 +15,10 @@ fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
 
 #[test]
 fn rule_name_is_correct() {
-    assert_eq!(WindowWithoutOrderBy.name(), "Structure/WindowWithoutOrderBy");
+    assert_eq!(
+        WindowWithoutOrderBy.name(),
+        "Structure/WindowWithoutOrderBy"
+    );
 }
 
 // ── parse error ───────────────────────────────────────────────────────────────
@@ -56,9 +59,8 @@ fn sum_with_order_by_and_frame_no_violation() {
 
 #[test]
 fn sum_with_frame_no_order_by_one_violation() {
-    let diags = check(
-        "SELECT SUM(val) OVER (ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) FROM t",
-    );
+    let diags =
+        check("SELECT SUM(val) OVER (ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) FROM t");
     assert_eq!(diags.len(), 1);
 }
 
@@ -86,9 +88,8 @@ fn sum_partition_order_by_frame_no_violation() {
 
 #[test]
 fn sum_range_frame_no_order_by_one_violation() {
-    let diags = check(
-        "SELECT SUM(val) OVER (RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) FROM t",
-    );
+    let diags =
+        check("SELECT SUM(val) OVER (RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) FROM t");
     assert_eq!(diags.len(), 1);
 }
 
@@ -112,14 +113,11 @@ fn window_function_no_frame_spec_no_violation() {
 
 #[test]
 fn message_format_correct() {
-    let diags = check(
-        "SELECT SUM(val) OVER (ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) FROM t",
-    );
+    let diags =
+        check("SELECT SUM(val) OVER (ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) FROM t");
     assert_eq!(diags.len(), 1);
     assert!(
-        diags[0]
-            .message
-            .contains("frame specification"),
+        diags[0].message.contains("frame specification"),
         "message should mention 'frame specification'"
     );
     assert!(
@@ -132,9 +130,8 @@ fn message_format_correct() {
 
 #[test]
 fn line_col_is_nonzero() {
-    let diags = check(
-        "SELECT SUM(val) OVER (ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) FROM t",
-    );
+    let diags =
+        check("SELECT SUM(val) OVER (ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) FROM t");
     assert_eq!(diags.len(), 1);
     assert!(diags[0].line >= 1);
     assert!(diags[0].col >= 1);

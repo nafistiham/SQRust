@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::layout::max_blank_lines::MaxBlankLines;
 use sqrust_core::Rule;
+use sqrust_rules::layout::max_blank_lines::MaxBlankLines;
 
 fn ctx(src: &str) -> FileContext {
     FileContext::from_source(src, "test.sql")
@@ -61,8 +61,7 @@ fn three_consecutive_blank_lines_produces_one_violation() {
 
 #[test]
 fn two_separate_runs_produce_two_violations() {
-    let diags =
-        MaxBlankLines::default().check(&ctx("SELECT 1;\n\n\nSELECT 2;\n\n\nSELECT 3;\n"));
+    let diags = MaxBlankLines::default().check(&ctx("SELECT 1;\n\n\nSELECT 2;\n\n\nSELECT 3;\n"));
     assert_eq!(diags.len(), 2);
 }
 
@@ -103,7 +102,9 @@ fn message_includes_actual_count_and_max() {
 #[test]
 fn fix_collapses_three_blank_lines_to_one() {
     let c = ctx("SELECT 1;\n\n\n\nSELECT 2;\n");
-    let fixed = MaxBlankLines::default().fix(&c).expect("fix should return Some");
+    let fixed = MaxBlankLines::default()
+        .fix(&c)
+        .expect("fix should return Some");
     assert_eq!(fixed, "SELECT 1;\n\nSELECT 2;\n");
 }
 
@@ -118,7 +119,9 @@ fn fix_leaves_single_blank_lines_unchanged() {
 #[test]
 fn fix_handles_multiple_runs() {
     let c = ctx("SELECT 1;\n\n\nSELECT 2;\n\n\nSELECT 3;\n");
-    let fixed = MaxBlankLines::default().fix(&c).expect("fix should return Some");
+    let fixed = MaxBlankLines::default()
+        .fix(&c)
+        .expect("fix should return Some");
     assert_eq!(fixed, "SELECT 1;\n\nSELECT 2;\n\nSELECT 3;\n");
 }
 

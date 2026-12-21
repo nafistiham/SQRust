@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::layout::parenthesis_spacing::ParenthesisSpacing;
 use sqrust_core::Rule;
+use sqrust_rules::layout::parenthesis_spacing::ParenthesisSpacing;
 
 fn ctx(src: &str) -> FileContext {
     FileContext::from_source(src, "test.sql")
@@ -98,13 +98,19 @@ fn two_spaces_after_open_paren_counted_once() {
 #[test]
 fn message_for_space_after_open_paren_is_correct() {
     let diags = ParenthesisSpacing.check(&ctx("SELECT ( col) FROM t"));
-    assert_eq!(diags[0].message, "Space after opening parenthesis; remove the space");
+    assert_eq!(
+        diags[0].message,
+        "Space after opening parenthesis; remove the space"
+    );
 }
 
 #[test]
 fn message_for_space_before_close_paren_is_correct() {
     let diags = ParenthesisSpacing.check(&ctx("SELECT (col ) FROM t"));
-    assert_eq!(diags[0].message, "Space before closing parenthesis; remove the space");
+    assert_eq!(
+        diags[0].message,
+        "Space before closing parenthesis; remove the space"
+    );
 }
 
 // ── Fix ───────────────────────────────────────────────────────────────────────

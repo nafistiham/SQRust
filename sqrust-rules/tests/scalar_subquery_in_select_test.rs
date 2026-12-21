@@ -9,7 +9,10 @@ fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
 
 #[test]
 fn rule_name_is_correct() {
-    assert_eq!(ScalarSubqueryInSelect.name(), "Structure/ScalarSubqueryInSelect");
+    assert_eq!(
+        ScalarSubqueryInSelect.name(),
+        "Structure/ScalarSubqueryInSelect"
+    );
 }
 
 #[test]
@@ -46,7 +49,11 @@ fn three_scalar_subqueries_flagged() {
          (SELECT MIN(amount) FROM orders WHERE customer_id = c.id) AS min_order \
          FROM customers c",
     );
-    assert_eq!(diags.len(), 1, "expected 1 violation for 3 scalar subqueries");
+    assert_eq!(
+        diags.len(),
+        1,
+        "expected 1 violation for 3 scalar subqueries"
+    );
 }
 
 #[test]
@@ -59,7 +66,11 @@ fn four_scalar_subqueries_flagged() {
          (SELECT SUM(amount) FROM orders WHERE customer_id = c.id) AS d \
          FROM customers c",
     );
-    assert_eq!(diags.len(), 1, "expected 1 violation for 4 scalar subqueries");
+    assert_eq!(
+        diags.len(),
+        1,
+        "expected 1 violation for 4 scalar subqueries"
+    );
 }
 
 #[test]
@@ -146,16 +157,21 @@ fn select_in_line_comment_not_counted() {
     let sql = "SELECT id,\n-- (SELECT fake FROM t),\n-- (SELECT fake2 FROM t),\n(SELECT COUNT(*) FROM o),\n(SELECT MAX(v) FROM o),\n(SELECT MIN(v) FROM o)\nFROM c";
     let diags = check(sql);
     // Only 3 real scalar subqueries, should be flagged
-    assert_eq!(diags.len(), 1, "comments should not be counted but real subqueries should");
+    assert_eq!(
+        diags.len(),
+        1,
+        "comments should not be counted but real subqueries should"
+    );
 }
 
 #[test]
 fn subquery_after_from_not_counted_in_select_list() {
     // A subquery in the FROM clause should not contribute to the SELECT list count
-    let diags = check(
-        "SELECT id, name FROM (SELECT id, name FROM customers) sub",
+    let diags = check("SELECT id, name FROM (SELECT id, name FROM customers) sub");
+    assert!(
+        diags.is_empty(),
+        "subquery in FROM clause should not be flagged"
     );
-    assert!(diags.is_empty(), "subquery in FROM clause should not be flagged");
 }
 
 #[test]

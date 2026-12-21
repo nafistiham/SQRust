@@ -135,7 +135,11 @@ fn message_format_is_correct() {
 }
 
 fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
-    DuplicateAlias.check(&FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect)))
+    DuplicateAlias.check(&FileContext::from_source_with_dialect(
+        sql,
+        "test.sql",
+        Some(dialect),
+    ))
 }
 
 /// The line and column of each violation.
@@ -159,7 +163,10 @@ fn an_unquoted_alias_equals_the_name_it_folds_to() {
     let upper = "SELECT a AS Sales, b AS \"SALES\" FROM t";
     assert!(check_in("postgres", upper).is_empty());
     assert_eq!(check_in("snowflake", upper).len(), 1);
-    assert_eq!(check_in("mysql", "SELECT a AS `Sales`, b AS `sales` FROM t").len(), 1);
+    assert_eq!(
+        check_in("mysql", "SELECT a AS `Sales`, b AS `sales` FROM t").len(),
+        1
+    );
 }
 
 #[test]

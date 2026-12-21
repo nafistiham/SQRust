@@ -1,5 +1,5 @@
-use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Query, SetExpr, Statement, TableFactor};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule};
 
 pub struct UnionBranchLimit;
 
@@ -80,12 +80,7 @@ fn collect_from_set_expr(
 /// A branch is flagged when it is a `SetExpr::Query(q)` where `q.limit`
 /// or `q.fetch` is set — meaning it was written as a parenthesized
 /// sub-select with an explicit LIMIT, e.g. `(SELECT … LIMIT 10)`.
-fn check_branch(
-    branch: &SetExpr,
-    rule: &'static str,
-    source: &str,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_branch(branch: &SetExpr, rule: &'static str, source: &str, diags: &mut Vec<Diagnostic>) {
     if let SetExpr::Query(q) = branch {
         if q.limit.is_some() || q.fetch.is_some() {
             let (line, col) = find_limit_pos(source);

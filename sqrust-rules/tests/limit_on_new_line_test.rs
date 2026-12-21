@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::layout::limit_on_new_line::LimitOnNewLine;
 use sqrust_core::Rule;
+use sqrust_rules::layout::limit_on_new_line::LimitOnNewLine;
 
 fn ctx(src: &str) -> FileContext {
     FileContext::from_source(src, "test.sql")

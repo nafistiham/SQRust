@@ -56,7 +56,9 @@ pub(super) const SELECT_LIST_ENDS: &[&[&str]] = &[
 pub(super) fn select_lists(ctx: &FileContext) -> impl Iterator<Item = usize> + '_ {
     let tokens = ctx.tokens();
     let is = move |i: usize, words: &[&str]| {
-        words.iter().any(|word| tokens[i].is_word(&ctx.source, word))
+        words
+            .iter()
+            .any(|word| tokens[i].is_word(&ctx.source, word))
     };
     (1..tokens.len()).filter(move |&i| {
         let is_privilege = (i > 1 && is(i - 2, &["GRANT", "REVOKE"]))

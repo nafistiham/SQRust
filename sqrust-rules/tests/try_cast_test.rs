@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::convention::try_cast::TryCast;
 use sqrust_core::Rule;
+use sqrust_rules::convention::try_cast::TryCast;
 
 fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
     let ctx = FileContext::from_source(sql, "test.sql");
@@ -56,9 +56,7 @@ fn try_cast_in_where_violation() {
 
 #[test]
 fn safe_cast_in_cte_violation() {
-    let diags = check(
-        "WITH cte AS (SELECT SAFE_CAST(x AS INT) AS v FROM t) SELECT * FROM cte",
-    );
+    let diags = check("WITH cte AS (SELECT SAFE_CAST(x AS INT) AS v FROM t) SELECT * FROM cte");
     assert_eq!(diags.len(), 1);
 }
 

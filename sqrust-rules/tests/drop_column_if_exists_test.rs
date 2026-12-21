@@ -81,10 +81,7 @@ fn line_col_nonzero() {
 
 #[test]
 fn violation_on_second_line_has_correct_line_number() {
-    let sql = concat!(
-        "SELECT 1;\n",
-        "ALTER TABLE t DROP COLUMN c",
-    );
+    let sql = concat!("SELECT 1;\n", "ALTER TABLE t DROP COLUMN c",);
     let diags = check(sql);
     assert_eq!(diags.len(), 1);
     assert_eq!(diags[0].line, 2);

@@ -1,7 +1,7 @@
 use super::having_without_aggregate::has_aggregate;
 use super::keywords_after;
-use sqrust_core::{Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Query, Select, SelectItem, SetExpr, Statement, TableFactor};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct HavingWithoutSelectAgg;
 
@@ -32,12 +32,7 @@ impl Rule for HavingWithoutSelectAgg {
 
 // ── AST walking ───────────────────────────────────────────────────────────────
 
-fn check_query(
-    query: &Query,
-    rule: &'static str,
-    ctx: &FileContext,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_query(query: &Query, rule: &'static str, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     if let Some(with) = &query.with {
         for cte in &with.cte_tables {
             check_query(&cte.query, rule, ctx, diags);
@@ -67,12 +62,7 @@ fn check_set_expr(
     }
 }
 
-fn check_select(
-    sel: &Select,
-    rule: &'static str,
-    ctx: &FileContext,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_select(sel: &Select, rule: &'static str, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     if let Some(having) = &sel.having {
         // Only flag if HAVING contains aggregate(s) but SELECT has none.
         if has_aggregate(having) && !select_has_aggregate(sel) {

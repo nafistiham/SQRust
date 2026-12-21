@@ -57,9 +57,7 @@ fn not_like_with_backslash_violation() {
 
 #[test]
 fn multiple_violations() {
-    let d = check(
-        "SELECT * FROM t WHERE a LIKE '10\\%x' AND b LIKE 'y\\_z'"
-    );
+    let d = check("SELECT * FROM t WHERE a LIKE '10\\%x' AND b LIKE 'y\\_z'");
     assert_eq!(d.len(), 2);
 }
 

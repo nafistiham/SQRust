@@ -2,8 +2,7 @@ use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap
 
 pub struct NvlFunction;
 
-const MESSAGE_NVL: &str =
-    "NVL() is Oracle-specific; use COALESCE() for standard SQL";
+const MESSAGE_NVL: &str = "NVL() is Oracle-specific; use COALESCE() for standard SQL";
 
 const MESSAGE_NVL2: &str =
     "NVL2() is Oracle-specific; use CASE WHEN col IS NOT NULL THEN ... ELSE ... END instead";
@@ -52,9 +51,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
         }
 
         // Try to match NVL2 first (4 chars)
-        if i + nvl2.len() <= len
-            && bytes[i..i + nvl2.len()].eq_ignore_ascii_case(nvl2)
-        {
+        if i + nvl2.len() <= len && bytes[i..i + nvl2.len()].eq_ignore_ascii_case(nvl2) {
             // Ensure all keyword bytes are code
             let all_code = (0..nvl2.len()).all(|k| !skip.is_skipped(i + k));
             if all_code {
@@ -80,9 +77,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
         }
 
         // Try to match NVL (3 chars), but ensure it's not NVL2 (word boundary after NVL)
-        if i + nvl.len() <= len
-            && bytes[i..i + nvl.len()].eq_ignore_ascii_case(nvl)
-        {
+        if i + nvl.len() <= len && bytes[i..i + nvl.len()].eq_ignore_ascii_case(nvl) {
             // Ensure all keyword bytes are code
             let all_code = (0..nvl.len()).all(|k| !skip.is_skipped(i + k));
             if all_code {

@@ -56,7 +56,11 @@ impl Rule for ComparisonOperatorSpacing {
 /// The token after the operator that starts at token `i`, if one does.
 fn operator_end(ctx: &FileContext, i: usize) -> Option<usize> {
     let tokens = ctx.tokens();
-    let is_operator = |i: usize| OPERATOR_CHARS.chars().any(|c| tokens[i].is_symbol(&ctx.source, c));
+    let is_operator = |i: usize| {
+        OPERATOR_CHARS
+            .chars()
+            .any(|c| tokens[i].is_symbol(&ctx.source, c))
+    };
     if !is_operator(i) {
         return None;
     }

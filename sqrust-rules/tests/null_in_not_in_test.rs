@@ -122,7 +122,11 @@ fn not_in_multiple_nulls_one_violation_per_expression() {
 }
 
 fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
-    NullInNotIn.check(&FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect)))
+    NullInNotIn.check(&FileContext::from_source_with_dialect(
+        sql,
+        "test.sql",
+        Some(dialect),
+    ))
 }
 
 /// The line and column of each violation.
@@ -150,7 +154,11 @@ fn every_place_for_a_condition_is_checked() {
 
 #[test]
 fn a_null_that_is_not_an_item_is_not_reported() {
-    for list in ["(COALESCE(b, NULL), 1)", "(SELECT NULL)", "(1, 2) AND b IN (NULL)"] {
+    for list in [
+        "(COALESCE(b, NULL), 1)",
+        "(SELECT NULL)",
+        "(1, 2) AND b IN (NULL)",
+    ] {
         let sql = format!("SELECT a FROM t WHERE a NOT IN {list}");
         assert!(check(&sql).is_empty(), "{sql}");
     }

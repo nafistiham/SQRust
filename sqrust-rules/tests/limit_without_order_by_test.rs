@@ -106,7 +106,8 @@ fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
 fn limit_of_an_exists_subquery_no_violation() {
     let sql = "SELECT id FROM t WHERE EXISTS (SELECT 1 FROM u WHERE u.id = t.id LIMIT 1);";
     assert!(check_in("postgres", sql).is_empty());
-    let sql = "SELECT id FROM t WHERE a = 1 AND NOT EXISTS (SELECT 1 FROM u FETCH FIRST 1 ROW ONLY)";
+    let sql =
+        "SELECT id FROM t WHERE a = 1 AND NOT EXISTS (SELECT 1 FROM u FETCH FIRST 1 ROW ONLY)";
     assert!(check(sql).is_empty());
 }
 

@@ -24,7 +24,6 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
         return Vec::new();
     }
 
-
     let mut diags = Vec::new();
     let mut line: usize = 1;
     let mut line_start: usize = 0;

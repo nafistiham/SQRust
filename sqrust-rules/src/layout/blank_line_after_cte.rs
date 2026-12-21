@@ -18,7 +18,8 @@ impl Rule for BlankLineAfterCte {
                 let (line, col) = ctx.line_col(ctx.tokens()[query].start);
                 Diagnostic {
                     rule: self.name(),
-                    message: "Missing blank line between the last CTE and the main query".to_string(),
+                    message: "Missing blank line between the last CTE and the main query"
+                        .to_string(),
                     line,
                     col,
                 }
@@ -34,7 +35,9 @@ fn main_query(ctx: &FileContext, end: usize) -> Option<usize> {
     let has_comma = tokens.get(end)?.is_symbol(&ctx.source, ',');
     let query = if has_comma { end + 1 } else { end };
     let ends_statement = [';', ')'].iter().any(|&symbol| {
-        tokens.get(query).is_some_and(|token| token.is_symbol(&ctx.source, symbol))
+        tokens
+            .get(query)
+            .is_some_and(|token| token.is_symbol(&ctx.source, symbol))
     });
     (query < tokens.len() && !ends_statement).then_some(query)
 }

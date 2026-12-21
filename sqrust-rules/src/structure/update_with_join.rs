@@ -1,5 +1,5 @@
-use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 use sqlparser::ast::Statement;
+use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 
 pub struct UpdateWithJoin;
 
@@ -26,14 +26,12 @@ impl Rule for UpdateWithJoin {
                 let has_from = from.is_some();
 
                 if table_has_join || has_from {
-                    let (line, col) =
-                        find_keyword_position(source, &source_upper, "UPDATE");
+                    let (line, col) = find_keyword_position(source, &source_upper, "UPDATE");
                     diags.push(Diagnostic {
                         rule: self.name(),
-                        message:
-                            "UPDATE with JOIN/FROM syntax is SQL Server/PostgreSQL-specific \
+                        message: "UPDATE with JOIN/FROM syntax is SQL Server/PostgreSQL-specific \
                              — use a correlated subquery for portability"
-                                .to_string(),
+                            .to_string(),
                         line,
                         col,
                     });
@@ -62,17 +60,15 @@ fn find_keyword_position(source: &str, source_upper: &str, keyword: &str) -> (us
         };
         let abs = search_from + rel;
 
-        let before_ok = abs == 0
-            || {
-                let b = bytes[abs - 1];
-                !b.is_ascii_alphanumeric() && b != b'_'
-            };
+        let before_ok = abs == 0 || {
+            let b = bytes[abs - 1];
+            !b.is_ascii_alphanumeric() && b != b'_'
+        };
         let after = abs + kw_len;
-        let after_ok = after >= text_len
-            || {
-                let b = bytes[after];
-                !b.is_ascii_alphanumeric() && b != b'_'
-            };
+        let after_ok = after >= text_len || {
+            let b = bytes[after];
+            !b.is_ascii_alphanumeric() && b != b'_'
+        };
 
         if before_ok && after_ok {
             return line_col(source, abs);

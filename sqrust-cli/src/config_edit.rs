@@ -44,7 +44,11 @@ pub fn set_rule(rule: &dyn Rule, on: bool) -> Result<String, String> {
     std::fs::write(&path, doc.to_string())
         .map_err(|e| format!("cannot write {}: {}", path.display(), e))?;
     let action = if on { "Enabled" } else { "Disabled" };
-    Ok(format!("{action}: {}\nUpdated: {}", rule.name(), path.display()))
+    Ok(format!(
+        "{action}: {}\nUpdated: {}",
+        rule.name(),
+        path.display()
+    ))
 }
 
 /// Add `rule` to the array `[rules] key`, or remove it. Returns whether that

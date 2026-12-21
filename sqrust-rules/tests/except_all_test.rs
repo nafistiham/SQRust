@@ -50,33 +50,25 @@ fn union_without_all_no_violation() {
 
 #[test]
 fn except_all_and_intersect_all_two_violations() {
-    let diags = check(
-        "SELECT a FROM t EXCEPT ALL SELECT a FROM s INTERSECT ALL SELECT a FROM u",
-    );
+    let diags = check("SELECT a FROM t EXCEPT ALL SELECT a FROM s INTERSECT ALL SELECT a FROM u");
     assert_eq!(diags.len(), 2);
 }
 
 #[test]
 fn except_all_and_intersect_without_all_one_violation() {
-    let diags = check(
-        "SELECT a FROM t EXCEPT ALL SELECT a FROM s INTERSECT SELECT a FROM u",
-    );
+    let diags = check("SELECT a FROM t EXCEPT ALL SELECT a FROM s INTERSECT SELECT a FROM u");
     assert_eq!(diags.len(), 1);
 }
 
 #[test]
 fn except_all_in_subquery_one_violation() {
-    let diags = check(
-        "SELECT x FROM (SELECT a FROM t EXCEPT ALL SELECT a FROM s) sub",
-    );
+    let diags = check("SELECT x FROM (SELECT a FROM t EXCEPT ALL SELECT a FROM s) sub");
     assert_eq!(diags.len(), 1);
 }
 
 #[test]
 fn except_all_in_cte_one_violation() {
-    let diags = check(
-        "WITH c AS (SELECT a FROM t EXCEPT ALL SELECT a FROM s) SELECT * FROM c",
-    );
+    let diags = check("WITH c AS (SELECT a FROM t EXCEPT ALL SELECT a FROM s) SELECT * FROM c");
     assert_eq!(diags.len(), 1);
 }
 
@@ -88,9 +80,7 @@ fn parse_error_no_violation() {
 
 #[test]
 fn two_except_all_two_violations() {
-    let diags = check(
-        "SELECT a FROM t EXCEPT ALL SELECT a FROM s EXCEPT ALL SELECT a FROM u",
-    );
+    let diags = check("SELECT a FROM t EXCEPT ALL SELECT a FROM s EXCEPT ALL SELECT a FROM u");
     assert_eq!(diags.len(), 2);
 }
 

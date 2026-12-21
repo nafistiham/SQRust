@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::layout::having_on_new_line::HavingOnNewLine;
 use sqrust_core::Rule;
+use sqrust_rules::layout::having_on_new_line::HavingOnNewLine;
 
 fn ctx(src: &str) -> FileContext {
     FileContext::from_source(src, "test.sql")

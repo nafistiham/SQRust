@@ -1,10 +1,10 @@
 use super::window_without_order_by::resolve_window;
 use super::{child_exprs, keywords_after, subquery_of};
-use sqrust_core::{Diagnostic, FileContext, Rule};
 use sqlparser::ast::{
     Expr, Function, NamedWindowDefinition, Query, Select, SelectItem, SetExpr, Spanned, Statement,
     TableFactor, WindowFrameBound, WindowFrameUnits,
 };
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct WindowFrameAllRows;
 
@@ -32,12 +32,7 @@ impl Rule for WindowFrameAllRows {
 
 // ── AST walking ───────────────────────────────────────────────────────────────
 
-fn check_query(
-    query: &Query,
-    rule: &'static str,
-    ctx: &FileContext,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_query(query: &Query, rule: &'static str, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     // Visit CTEs.
     if let Some(with) = &query.with {
         for cte in &with.cte_tables {
@@ -80,12 +75,7 @@ fn check_set_expr(
     }
 }
 
-fn check_select(
-    sel: &Select,
-    rule: &'static str,
-    ctx: &FileContext,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_select(sel: &Select, rule: &'static str, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     for item in &sel.projection {
         if let SelectItem::UnnamedExpr(e) | SelectItem::ExprWithAlias { expr: e, .. } = item {
             check_expr(e, &sel.named_window, rule, ctx, diags);
@@ -150,7 +140,10 @@ fn check_function(
     let Some(window) = func.over.as_ref().map(|over| resolve_window(over, named)) else {
         return;
     };
-    let is_all_rows = window.window_frame.as_ref().is_some_and(is_rows_unbounded_all);
+    let is_all_rows = window
+        .window_frame
+        .as_ref()
+        .is_some_and(is_rows_unbounded_all);
     if window.partition_by.is_empty() && is_all_rows {
         let (line, col) = keywords_after(ctx, func.span().start, 0, "OVER").unwrap_or((1, 1));
         diags.push(Diagnostic {
@@ -169,9 +162,6 @@ fn is_rows_unbounded_all(frame: &sqlparser::ast::WindowFrame) -> bool {
         return false;
     }
     let start_ok = matches!(frame.start_bound, WindowFrameBound::Preceding(None));
-    let end_ok = matches!(
-        frame.end_bound,
-        Some(WindowFrameBound::Following(None))
-    );
+    let end_ok = matches!(frame.end_bound, Some(WindowFrameBound::Following(None)));
     start_ok && end_ok
 }

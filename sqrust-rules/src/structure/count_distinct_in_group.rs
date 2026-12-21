@@ -1,9 +1,9 @@
 use super::start_of;
-use sqrust_core::{Diagnostic, FileContext, Rule};
 use sqlparser::ast::{
     DuplicateTreatment, Expr, FunctionArg, FunctionArgExpr, FunctionArguments, GroupByExpr, Query,
     Select, SelectItem, SetExpr, Spanned, Statement, TableFactor,
 };
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct CountDistinctInGroup;
 
@@ -29,11 +29,7 @@ impl Rule for CountDistinctInGroup {
 
 // ── AST walking ───────────────────────────────────────────────────────────────
 
-fn check_query(
-    query: &Query,
-    rule: &'static str,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_query(query: &Query, rule: &'static str, diags: &mut Vec<Diagnostic>) {
     if let Some(with) = &query.with {
         for cte in &with.cte_tables {
             check_query(&cte.query, rule, diags);
@@ -42,11 +38,7 @@ fn check_query(
     check_set_expr(&query.body, rule, diags);
 }
 
-fn check_set_expr(
-    expr: &SetExpr,
-    rule: &'static str,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_set_expr(expr: &SetExpr, rule: &'static str, diags: &mut Vec<Diagnostic>) {
     match expr {
         SetExpr::Select(sel) => {
             check_select(sel, rule, diags);
@@ -62,11 +54,7 @@ fn check_set_expr(
     }
 }
 
-fn check_select(
-    sel: &Select,
-    rule: &'static str,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_select(sel: &Select, rule: &'static str, diags: &mut Vec<Diagnostic>) {
     // Collect GROUP BY column names (case-insensitive).
     let group_by_cols = collect_group_by_cols(sel);
 
@@ -82,7 +70,10 @@ fn check_select(
 
             if let Some(col) = count_distinct_col(expr) {
                 let col_upper = col.to_ascii_uppercase();
-                if group_by_cols.iter().any(|g| g.to_ascii_uppercase() == col_upper) {
+                if group_by_cols
+                    .iter()
+                    .any(|g| g.to_ascii_uppercase() == col_upper)
+                {
                     let (line, col_pos) = start_of(expr.span()).unwrap_or((1, 1));
                     diags.push(Diagnostic {
                         rule,
@@ -107,11 +98,7 @@ fn check_select(
     }
 }
 
-fn recurse_table_factor(
-    tf: &TableFactor,
-    rule: &'static str,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn recurse_table_factor(tf: &TableFactor, rule: &'static str, diags: &mut Vec<Diagnostic>) {
     if let TableFactor::Derived { subquery, .. } = tf {
         check_query(subquery, rule, diags);
     }

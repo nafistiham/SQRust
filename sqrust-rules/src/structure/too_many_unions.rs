@@ -1,5 +1,5 @@
-use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{Query, SetExpr, Statement};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct TooManyUnions {
     /// Maximum number of UNION/INTERSECT/EXCEPT set operations allowed in a
@@ -37,12 +37,7 @@ impl Rule for TooManyUnions {
 
 // ── AST walking ───────────────────────────────────────────────────────────────
 
-fn check_query(
-    query: &Query,
-    max: usize,
-    ctx: &FileContext,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_query(query: &Query, max: usize, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     // Visit CTEs.
     if let Some(with) = &query.with {
         for cte in &with.cte_tables {
@@ -73,9 +68,7 @@ fn check_query(
 /// Each UNION / UNION ALL / INTERSECT / EXCEPT node adds 1 to the count.
 fn count_set_ops(body: &SetExpr) -> usize {
     match body {
-        SetExpr::SetOperation { left, right, .. } => {
-            1 + count_set_ops(left) + count_set_ops(right)
-        }
+        SetExpr::SetOperation { left, right, .. } => 1 + count_set_ops(left) + count_set_ops(right),
         SetExpr::Query(q) => count_set_ops(&q.body),
         _ => 0,
     }

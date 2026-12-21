@@ -96,9 +96,8 @@ fn nested_case_outer_violation() {
 
 #[test]
 fn three_branches_all_same_violation() {
-    let diags = check(
-        "SELECT CASE WHEN a = 1 THEN 7 WHEN a = 2 THEN 7 WHEN a = 3 THEN 7 ELSE 7 END",
-    );
+    let diags =
+        check("SELECT CASE WHEN a = 1 THEN 7 WHEN a = 2 THEN 7 WHEN a = 3 THEN 7 ELSE 7 END");
     assert_eq!(diags.len(), 1);
     assert_eq!(diags[0].rule, "Ambiguous/CaseWhenSameResult");
 }

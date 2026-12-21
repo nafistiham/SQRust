@@ -76,7 +76,11 @@ fn no_rule_panics_on_unusual_text() {
         }
     }
     std::panic::set_hook(hook);
-    assert!(failures.is_empty(), "{} rules panic: {failures:#?}", failures.len());
+    assert!(
+        failures.is_empty(),
+        "{} rules panic: {failures:#?}",
+        failures.len()
+    );
 }
 
 #[test]
@@ -103,5 +107,9 @@ fn every_position_is_inside_the_file() {
             }
         }
     }
-    assert!(failures.is_empty(), "{} rules: {failures:#?}", failures.len());
+    assert!(
+        failures.is_empty(),
+        "{} rules: {failures:#?}",
+        failures.len()
+    );
 }

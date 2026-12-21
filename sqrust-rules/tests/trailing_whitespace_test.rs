@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::layout::trailing_whitespace::TrailingWhitespace;
 use sqrust_core::Rule;
+use sqrust_rules::layout::trailing_whitespace::TrailingWhitespace;
 
 fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
     let ctx = FileContext::from_source(sql, "test.sql");
@@ -58,7 +58,9 @@ fn rule_name_is_correct() {
 fn fix_removes_trailing_whitespace() {
     use sqrust_core::Rule;
     let ctx = FileContext::from_source("SELECT id   \nFROM users  \n", "test.sql");
-    let fixed = TrailingWhitespace.fix(&ctx).expect("fix should be available");
+    let fixed = TrailingWhitespace
+        .fix(&ctx)
+        .expect("fix should be available");
     assert_eq!(fixed, "SELECT id\nFROM users\n");
 }
 
@@ -73,7 +75,9 @@ fn fix_returns_none_when_already_clean() {
 fn fix_preserves_crlf_line_endings() {
     use sqrust_core::Rule;
     let ctx = FileContext::from_source("SELECT id   \r\nFROM users  \r\n", "test.sql");
-    let fixed = TrailingWhitespace.fix(&ctx).expect("fix should be available");
+    let fixed = TrailingWhitespace
+        .fix(&ctx)
+        .expect("fix should be available");
     assert_eq!(fixed, "SELECT id\r\nFROM users\r\n");
 }
 

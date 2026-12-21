@@ -46,7 +46,11 @@ pub(super) fn multi_line_cases(ctx: &FileContext) -> Vec<Case> {
     for i in 0..tokens.len() {
         // The second word of `END CASE` opens nothing.
         if is_keyword(i, "CASE") && !(i > 0 && is_keyword(i - 1, "END")) {
-            open.push(Case { start: i, whens: Vec::new(), end: i });
+            open.push(Case {
+                start: i,
+                whens: Vec::new(),
+                end: i,
+            });
         } else if is_keyword(i, "WHEN") {
             if let Some(case) = open.last_mut() {
                 case.whens.push(i);

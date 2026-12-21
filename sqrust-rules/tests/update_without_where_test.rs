@@ -117,7 +117,11 @@ fn correct_col_number_for_update_keyword() {
 }
 
 fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
-    UpdateWithoutWhere.check(&FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect)))
+    UpdateWithoutWhere.check(&FileContext::from_source_with_dialect(
+        sql,
+        "test.sql",
+        Some(dialect),
+    ))
 }
 
 /// The line and column of each violation.
@@ -135,7 +139,8 @@ fn an_update_after_with_is_checked() {
 
 #[test]
 fn an_update_in_a_cte_is_checked() {
-    let sql = "WITH done AS (\n  UPDATE orders SET priority = 0 RETURNING id\n)\nSELECT id FROM done";
+    let sql =
+        "WITH done AS (\n  UPDATE orders SET priority = 0 RETURNING id\n)\nSELECT id FROM done";
     assert_eq!(places(&check_in("postgres", sql)), [(2, 3)]);
 }
 

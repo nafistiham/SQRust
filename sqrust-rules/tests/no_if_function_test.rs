@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::convention::no_if_function::NoIFFunction;
 use sqrust_core::Rule;
+use sqrust_rules::convention::no_if_function::NoIFFunction;
 
 fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
     let ctx = FileContext::from_source(sql, "test.sql");

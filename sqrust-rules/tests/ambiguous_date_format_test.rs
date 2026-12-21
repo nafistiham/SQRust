@@ -61,7 +61,10 @@ fn message_mentions_iso_or_format() {
     assert_eq!(d.len(), 1);
     let msg = d[0].message.to_lowercase();
     assert!(
-        msg.contains("iso") || msg.contains("format") || msg.contains("locale") || msg.contains("ambiguous"),
+        msg.contains("iso")
+            || msg.contains("format")
+            || msg.contains("locale")
+            || msg.contains("ambiguous"),
         "expected message to mention ISO/format/locale, got: {}",
         d[0].message
     );

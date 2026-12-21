@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::ambiguous::distinct_with_window_function::DistinctWithWindowFunction;
 use sqrust_core::Rule;
+use sqrust_rules::ambiguous::distinct_with_window_function::DistinctWithWindowFunction;
 
 fn ctx(src: &str) -> FileContext {
     FileContext::from_source(src, "test.sql")

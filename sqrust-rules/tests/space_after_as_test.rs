@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::layout::space_after_as::SpaceAfterAs;
 use sqrust_core::Rule;
+use sqrust_rules::layout::space_after_as::SpaceAfterAs;
 
 fn ctx(src: &str) -> FileContext {
     FileContext::from_source(src, "test.sql")
@@ -29,7 +29,9 @@ fn as_alias_with_space_no_violation() {
 
 #[test]
 fn alias_after_a_cte_no_space_violation() {
-    let diags = SpaceAfterAs.check(&ctx("WITH cte AS (SELECT 1) SELECT * FROM cte AS\"my_alias\""));
+    let diags = SpaceAfterAs.check(&ctx(
+        "WITH cte AS (SELECT 1) SELECT * FROM cte AS\"my_alias\"",
+    ));
     assert_eq!(diags.len(), 1);
 }
 
@@ -41,9 +43,7 @@ fn as_in_cast_with_space_no_violation() {
 
 #[test]
 fn as_in_case_with_space_no_violation() {
-    let diags = SpaceAfterAs.check(&ctx(
-        "SELECT CASE WHEN x = 1 THEN 'a' END AS result FROM t",
-    ));
+    let diags = SpaceAfterAs.check(&ctx("SELECT CASE WHEN x = 1 THEN 'a' END AS result FROM t"));
     assert!(diags.is_empty());
 }
 
@@ -83,10 +83,7 @@ fn as_in_comment_no_violation() {
 fn message_content() {
     let diags = SpaceAfterAs.check(&ctx("SELECT col AS\"alias\" FROM t"));
     assert_eq!(diags.len(), 1);
-    assert!(
-        diags[0].message.contains("AS"),
-        "message should mention AS"
-    );
+    assert!(diags[0].message.contains("AS"), "message should mention AS");
 }
 
 #[test]
@@ -139,10 +136,14 @@ fn violation_points_to_the_keyword() {
 
 #[test]
 fn quoted_alias_after_a_space_no_violation() {
-    assert!(SpaceAfterAs.check(&ctx("SELECT a AS \"x\", b AS\n\"y\" FROM t")).is_empty());
+    assert!(SpaceAfterAs
+        .check(&ctx("SELECT a AS \"x\", b AS\n\"y\" FROM t"))
+        .is_empty());
 }
 
 #[test]
 fn cte_body_no_violation() {
-    assert!(SpaceAfterAs.check(&ctx("WITH a AS(SELECT 1) SELECT * FROM a")).is_empty());
+    assert!(SpaceAfterAs
+        .check(&ctx("WITH a AS(SELECT 1) SELECT * FROM a"))
+        .is_empty());
 }

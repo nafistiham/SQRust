@@ -3,7 +3,8 @@ mod jinja;
 pub mod scan;
 pub use config::Config;
 pub use scan::{
-    apply_edits, is_word_byte, line_col, line_spans, next_char, LineSpan, Region, SkipMap, Token, TokenKind,
+    apply_edits, is_word_byte, line_col, line_spans, next_char, LineSpan, Region, SkipMap, Token,
+    TokenKind,
 };
 
 use sqlparser::ast::Statement;
@@ -181,14 +182,19 @@ impl FileContext {
             ParserToken::Word(word) if word.quote_style.is_none() => None,
             ParserToken::Word(_) => Some(token.to_string()),
             ParserToken::Whitespace(_) | ParserToken::Number(..) | ParserToken::Char(_) => None,
-            _ => format!("{token:?}").contains("String").then(|| token.to_string()),
+            _ => format!("{token:?}")
+                .contains("String")
+                .then(|| token.to_string()),
         });
         Some(strings.collect())
     }
 
     /// Returns (1-indexed line number, line content) for each line.
     pub fn lines(&self) -> impl Iterator<Item = (usize, &str)> {
-        self.source.lines().enumerate().map(|(i, line)| (i + 1, line))
+        self.source
+            .lines()
+            .enumerate()
+            .map(|(i, line)| (i + 1, line))
     }
 }
 
@@ -287,7 +293,11 @@ mod tests {
         assert!(!same(None, "SELECT \"a  b\"", "SELECT \"a b\""));
         assert!(!same(Some("postgres"), "SELECT $$a  b$$", "SELECT $$a b$$"));
         assert!(!same(None, "{{ ref('a') }}", "{{ ref('b') }}"));
-        assert!(same(None, "{# don't #}\nSELECT 'a' ,'b'", "{# don't #}\nSELECT 'a','b'"));
+        assert!(same(
+            None,
+            "{# don't #}\nSELECT 'a' ,'b'",
+            "{# don't #}\nSELECT 'a','b'"
+        ));
     }
 
     #[test]

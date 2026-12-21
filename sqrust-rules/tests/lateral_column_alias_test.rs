@@ -70,17 +70,15 @@ fn parse_error_no_violation() {
 
 #[test]
 fn alias_in_subquery_where_one_violation() {
-    let diags = check(
-        "SELECT outer_alias FROM (SELECT a * 2 AS doubled, b FROM t WHERE doubled > 5) sub",
-    );
+    let diags =
+        check("SELECT outer_alias FROM (SELECT a * 2 AS doubled, b FROM t WHERE doubled > 5) sub");
     assert_eq!(diags.len(), 1);
 }
 
 #[test]
 fn alias_in_cte_where_one_violation() {
-    let diags = check(
-        "WITH c AS (SELECT a * 2 AS doubled FROM t WHERE doubled > 5) SELECT * FROM c",
-    );
+    let diags =
+        check("WITH c AS (SELECT a * 2 AS doubled FROM t WHERE doubled > 5) SELECT * FROM c");
     assert_eq!(diags.len(), 1);
 }
 

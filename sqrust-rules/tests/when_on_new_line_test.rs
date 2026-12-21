@@ -40,7 +40,8 @@ fn multiple_violations() {
 
 #[test]
 fn when_in_subquery_on_same_line_violation() {
-    let sql = "SELECT *\nFROM (SELECT CASE x WHEN 1 THEN 'a'\nEND AS v FROM t) sub\nWHERE v IS NOT NULL";
+    let sql =
+        "SELECT *\nFROM (SELECT CASE x WHEN 1 THEN 'a'\nEND AS v FROM t) sub\nWHERE v IS NOT NULL";
     let diags = WhenOnNewLine.check(&ctx(sql));
     assert!(!diags.is_empty(), "expected violation inside subquery");
 }

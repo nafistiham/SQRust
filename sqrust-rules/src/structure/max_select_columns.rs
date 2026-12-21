@@ -1,5 +1,5 @@
-use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{Expr, Query, Select, SelectItem, SetExpr, Statement, TableFactor};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct MaxSelectColumns {
     /// Maximum number of non-wildcard columns allowed in a single SELECT list.
@@ -101,9 +101,16 @@ fn check_select(
     *idx += 1;
 
     // Count only non-wildcard items.
-    let count = sel.projection.iter().filter(|item| {
-        !matches!(item, SelectItem::Wildcard(_) | SelectItem::QualifiedWildcard(..))
-    }).count();
+    let count = sel
+        .projection
+        .iter()
+        .filter(|item| {
+            !matches!(
+                item,
+                SelectItem::Wildcard(_) | SelectItem::QualifiedWildcard(..)
+            )
+        })
+        .count();
 
     if count > max {
         let (line, col) = line_col(source, offset);

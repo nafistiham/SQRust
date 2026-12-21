@@ -16,11 +16,52 @@ use crate::scan::{is_word_byte, SkipMap, Tag};
 /// Words after which a tag is an operand. After any other word it is taken for
 /// an extra clause, such as `FROM t {{ dbt_utils.group_by(2) }}`, and dropped.
 const BEFORE_OPERAND: &[&str] = &[
-    "ALL", "AND", "ANY", "AS", "BETWEEN", "BY", "CASE", "DATABASE", "DISTINCT", "ELSE", "EXISTS",
-    "FROM", "HAVING", "ILIKE", "IN", "INTERVAL", "INTO", "IS", "JOIN", "LIKE", "LIMIT", "NOT",
-    "OFFSET", "ON", "OR", "OVER", "QUALIFY", "RETURNING", "RLIKE", "ROLE", "SCHEMA", "SELECT",
-    "SET", "TABLE", "THEN", "TO", "TOP", "UPDATE", "USE", "USING", "VALUES", "VIEW", "WAREHOUSE",
-    "WHEN", "WHERE", "WITH",
+    "ALL",
+    "AND",
+    "ANY",
+    "AS",
+    "BETWEEN",
+    "BY",
+    "CASE",
+    "DATABASE",
+    "DISTINCT",
+    "ELSE",
+    "EXISTS",
+    "FROM",
+    "HAVING",
+    "ILIKE",
+    "IN",
+    "INTERVAL",
+    "INTO",
+    "IS",
+    "JOIN",
+    "LIKE",
+    "LIMIT",
+    "NOT",
+    "OFFSET",
+    "ON",
+    "OR",
+    "OVER",
+    "QUALIFY",
+    "RETURNING",
+    "RLIKE",
+    "ROLE",
+    "SCHEMA",
+    "SELECT",
+    "SET",
+    "TABLE",
+    "THEN",
+    "TO",
+    "TOP",
+    "UPDATE",
+    "USE",
+    "USING",
+    "VALUES",
+    "VIEW",
+    "WAREHOUSE",
+    "WHEN",
+    "WHERE",
+    "WITH",
 ];
 
 /// Words that start a statement. A tag before one, like `{{ config(...) }}`,
@@ -191,7 +232,9 @@ impl Mask<'_> {
         } else if starts_statement || ((holds_query || before.0 == ")") && precedes_statement) {
             self.blank(tag.start, tag.end);
         } else {
-            let ends_operand = before.0.ends_with(|c: char| is_word(c) || ")]'\"`".contains(c));
+            let ends_operand = before
+                .0
+                .ends_with(|c: char| is_word(c) || ")]'\"`".contains(c));
             if ends_operand && !is_after(BEFORE_OPERAND) {
                 self.blank(tag.start, tag.end);
             } else {
@@ -226,10 +269,8 @@ impl Mask<'_> {
         self.blank(tag.start, tag.end);
         self.out[start..end].copy_from_slice(&name);
         let words: Vec<&str> = text.split_whitespace().collect();
-        self.names.push((
-            String::from_utf8_lossy(&name).into_owned(),
-            words.join(" "),
-        ));
+        self.names
+            .push((String::from_utf8_lossy(&name).into_owned(), words.join(" ")));
     }
 
     /// Write fixed SQL over a tag, on its first line with room for it.
@@ -393,22 +434,40 @@ mod tests {
 
     #[test]
     fn a_tag_can_be_part_of_a_name() {
-        assert_eq!(sql("SELECT a_{{x}}_b FROM {{s}}.t"), "SELECT a_j_x___b FROM j_s__.t");
+        assert_eq!(
+            sql("SELECT a_{{x}}_b FROM {{s}}.t"),
+            "SELECT a_j_x___b FROM j_s__.t"
+        );
         assert_eq!(sql("SELECT a FROM t_{{ y }}"), "SELECT a FROM t_j__y___");
     }
 
     #[test]
     fn config_before_the_query_is_dropped() {
-        assert_eq!(sql("{{ config(a='b') }}\n\nWITH x AS (SELECT 1)"), "WITH x AS (SELECT 1)");
-        assert_eq!(sql("{{ config(a=1) }}\n-- note\nSELECT 1"), "-- note SELECT 1");
+        assert_eq!(
+            sql("{{ config(a='b') }}\n\nWITH x AS (SELECT 1)"),
+            "WITH x AS (SELECT 1)"
+        );
+        assert_eq!(
+            sql("{{ config(a=1) }}\n-- note\nSELECT 1"),
+            "-- note SELECT 1"
+        );
     }
 
     #[test]
     fn a_tag_that_is_a_whole_query() {
         assert_eq!(sql("{{ dbt_utils.date_spine(1) }}"), "VALUES (1)");
-        assert_eq!(sql("WITH d AS ({{ spine(1) }}) SELECT 1"), "WITH d AS (VALUES (1) ) SELECT 1");
-        assert_eq!(sql("SELECT 1 UNION ALL {{ other() }}"), "SELECT 1 UNION ALL VALUES (1)");
-        assert_eq!(sql("WITH d AS (\n{{\n  spine(1)\n}}\n) SELECT 1"), "WITH d AS ( VALUES (1) ) SELECT 1");
+        assert_eq!(
+            sql("WITH d AS ({{ spine(1) }}) SELECT 1"),
+            "WITH d AS (VALUES (1) ) SELECT 1"
+        );
+        assert_eq!(
+            sql("SELECT 1 UNION ALL {{ other() }}"),
+            "SELECT 1 UNION ALL VALUES (1)"
+        );
+        assert_eq!(
+            sql("WITH d AS (\n{{\n  spine(1)\n}}\n) SELECT 1"),
+            "WITH d AS ( VALUES (1) ) SELECT 1"
+        );
     }
 
     #[test]
@@ -438,7 +497,10 @@ mod tests {
     #[test]
     fn an_extra_clause_is_dropped() {
         assert_eq!(sql("SELECT a FROM t {{ group_by(2) }}"), "SELECT a FROM t");
-        assert_eq!(sql("SELECT a FROM f(1) {{ x }} ORDER BY 1"), "SELECT a FROM f(1) ORDER BY 1");
+        assert_eq!(
+            sql("SELECT a FROM f(1) {{ x }} ORDER BY 1"),
+            "SELECT a FROM f(1) ORDER BY 1"
+        );
         assert_eq!(
             sql("WITH c AS (SELECT a FROM f(1) {{ dbt_utils.group_by(2) }}) SELECT 1"),
             "WITH c AS (SELECT a FROM f(1) ) SELECT 1"
@@ -447,8 +509,14 @@ mod tests {
 
     #[test]
     fn a_tag_as_an_operand_stays() {
-        assert_eq!(sql("SELECT a WHERE b > {{ x }} AND {{ y }}"), "SELECT a WHERE b > j__x___ AND j__y___");
-        assert_eq!(sql("SELECT f({{ x }}, {{ y }})"), "SELECT f(j__x___, j__y___)");
+        assert_eq!(
+            sql("SELECT a WHERE b > {{ x }} AND {{ y }}"),
+            "SELECT a WHERE b > j__x___ AND j__y___"
+        );
+        assert_eq!(
+            sql("SELECT f({{ x }}, {{ y }})"),
+            "SELECT f(j__x___, j__y___)"
+        );
     }
 
     #[test]
@@ -461,7 +529,10 @@ mod tests {
             sql("SELECT 1 {% if a %}{% if b %}x{% else %}y{% endif %}{% else %}z{% endif %}"),
             "SELECT 1 x"
         );
-        assert_eq!(sql("SELECT 1 {% if inc() %}WHERE a{% endif %}"), "SELECT 1 WHERE a");
+        assert_eq!(
+            sql("SELECT 1 {% if inc() %}WHERE a{% endif %}"),
+            "SELECT 1 WHERE a"
+        );
     }
 
     #[test]
@@ -480,7 +551,10 @@ mod tests {
 
     #[test]
     fn a_tag_inside_a_string_loses_its_quotes() {
-        assert_eq!(sql("SELECT '{{ var('d') }}' AS x"), "SELECT 'j__var__d_____' AS x");
+        assert_eq!(
+            sql("SELECT '{{ var('d') }}' AS x"),
+            "SELECT 'j__var__d_____' AS x"
+        );
     }
 
     #[test]
@@ -499,13 +573,22 @@ mod tests {
             parsed.restore_tags("Table 'j__ref__orders_____' is unused"),
             "Table '{{ ref('orders') }}' is unused"
         );
-        assert_eq!(parsed.restore_tags("Column 'x_jb___'"), "Column 'x_{{ b }}'");
+        assert_eq!(
+            parsed.restore_tags("Column 'x_jb___'"),
+            "Column 'x_{{ b }}'"
+        );
         assert_eq!(parsed.restore_tags("no names"), "no names");
     }
 
     #[test]
     fn unbalanced_blocks_do_not_panic() {
-        for source in ["{% endif %}SELECT 1", "{% if a %}SELECT 1", "{% else %}", "é{{ é }}é", "{{}}"] {
+        for source in [
+            "{% endif %}SELECT 1",
+            "{% if a %}SELECT 1",
+            "{% else %}",
+            "é{{ é }}é",
+            "{{}}",
+        ] {
             sql(source);
         }
     }

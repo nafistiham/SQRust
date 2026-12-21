@@ -9,7 +9,10 @@ fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
 
 #[test]
 fn rule_name_is_correct() {
-    assert_eq!(YearMonthDayFunction.name(), "Ambiguous/YearMonthDayFunction");
+    assert_eq!(
+        YearMonthDayFunction.name(),
+        "Ambiguous/YearMonthDayFunction"
+    );
 }
 
 #[test]

@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::convention::no_ilike::NoIlike;
 use sqrust_core::Rule;
+use sqrust_rules::convention::no_ilike::NoIlike;
 
 fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
     let ctx = FileContext::from_source(sql, "test.sql");
@@ -64,9 +64,7 @@ fn ilike_word_boundary_no_violation() {
 
 #[test]
 fn multiple_ilike_two_violations() {
-    let diags = check(
-        "SELECT * FROM t WHERE name ILIKE '%foo%' OR name ILIKE '%bar%'",
-    );
+    let diags = check("SELECT * FROM t WHERE name ILIKE '%foo%' OR name ILIKE '%bar%'");
     assert_eq!(diags.len(), 2);
 }
 
@@ -96,7 +94,11 @@ fn empty_file_no_violation() {
 #[test]
 fn silent_where_the_dialect_has_it() {
     let sql = "SELECT a FROM t WHERE a ILIKE 'x%'";
-    let check = |dialect| NoIlike.check(&FileContext::from_source_with_dialect(sql, "t.sql", dialect));
+    let check = |dialect| {
+        NoIlike.check(&FileContext::from_source_with_dialect(
+            sql, "t.sql", dialect,
+        ))
+    };
     assert_eq!(check(None).len(), 1);
     assert_eq!(check(Some("mysql")).len(), 1);
     for dialect in ["postgres", "snowflake", "duckdb"] {

@@ -89,7 +89,9 @@ fn qualified_col_three_or_flagged() {
 fn mixed_qualified_unqualified_three_no_violation() {
     // Different column name forms — conservative: don't flag if mixed qualified/unqualified
     // (treating t.status and status as different for simplicity)
-    assert!(check("SELECT id FROM t WHERE t.status = 'a' OR status = 'b' OR t.status = 'c'").is_empty());
+    assert!(
+        check("SELECT id FROM t WHERE t.status = 'a' OR status = 'b' OR t.status = 'c'").is_empty()
+    );
 }
 
 #[test]

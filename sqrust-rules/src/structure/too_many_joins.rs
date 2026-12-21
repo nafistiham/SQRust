@@ -1,5 +1,5 @@
-use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Expr, Query, Select, SelectItem, SetExpr, Statement, TableFactor};
+use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
 
 pub struct TooManyJoins {
     /// Maximum number of JOINs allowed per query. Queries with more JOINs than
@@ -37,12 +37,7 @@ impl Rule for TooManyJoins {
 
 // ── AST walking ───────────────────────────────────────────────────────────────
 
-fn check_query(
-    query: &Query,
-    max_joins: usize,
-    ctx: &FileContext,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_query(query: &Query, max_joins: usize, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     // Visit CTEs.
     if let Some(with) = &query.with {
         for cte in &with.cte_tables {
@@ -74,12 +69,7 @@ fn check_set_expr(
     }
 }
 
-fn check_select(
-    sel: &Select,
-    max_joins: usize,
-    ctx: &FileContext,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_select(sel: &Select, max_joins: usize, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     // Count total JOINs across all FROM items for this SELECT.
     let n: usize = sel.from.iter().map(|twj| twj.joins.len()).sum();
 

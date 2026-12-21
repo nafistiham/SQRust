@@ -59,10 +59,7 @@ fn parse_error_returns_no_violations() {
 #[test]
 fn one_condition_default_max_no_violation() {
     let diags = check(&make_join(1));
-    assert!(
-        diags.is_empty(),
-        "1 condition should not trigger at max=3"
-    );
+    assert!(diags.is_empty(), "1 condition should not trigger at max=3");
 }
 
 // ── exactly 3 conditions at default max — no violation ───────────────────────
@@ -70,10 +67,7 @@ fn one_condition_default_max_no_violation() {
 #[test]
 fn three_conditions_at_default_max_no_violation() {
     let diags = check(&make_join(3));
-    assert!(
-        diags.is_empty(),
-        "3 conditions at max=3 should not trigger"
-    );
+    assert!(diags.is_empty(), "3 conditions at max=3 should not trigger");
 }
 
 // ── 4 conditions over default max — 1 violation ───────────────────────────────
@@ -108,11 +102,7 @@ fn two_joins_one_complex_one_simple_one_violation() {
 fn two_joins_both_complex_two_violations() {
     // both joins have 4 conditions — both flagged
     let diags = check(&make_two_joins(4, 4));
-    assert_eq!(
-        diags.len(),
-        2,
-        "Both complex JOINs should be flagged"
-    );
+    assert_eq!(diags.len(), 2, "Both complex JOINs should be flagged");
 }
 
 // ── no JOIN — no violation ────────────────────────────────────────────────────
@@ -188,5 +178,9 @@ fn inner_join_and_left_join_each_flagged() {
         conds2.join(" AND ")
     );
     let diags = check(&sql);
-    assert_eq!(diags.len(), 2, "Both INNER and LEFT JOINs should be flagged");
+    assert_eq!(
+        diags.len(),
+        2,
+        "Both INNER and LEFT JOINs should be flagged"
+    );
 }

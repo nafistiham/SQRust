@@ -30,7 +30,10 @@ fn project(config: &str) -> TempDir {
 fn a_misspelled_rule_is_reported() {
     let dir = project("[rules]\ndisable = ['Convention/SelectStarr']\n");
     let (_, stdout, stderr) = sqrust(&dir, &["check", "."]);
-    assert!(stderr.contains("'Convention/SelectStarr', which is not a rule"), "{stderr}");
+    assert!(
+        stderr.contains("'Convention/SelectStarr', which is not a rule"),
+        "{stderr}"
+    );
     assert!(stdout.contains("[Convention/SelectStar]"));
 }
 
@@ -43,13 +46,17 @@ fn a_rule_can_be_disabled_and_enabled_again() {
     assert_eq!(code, 0);
     assert!(stdout.starts_with("Disabled: Convention/SelectStar"));
     assert!(config().contains("# keep this comment"));
-    assert!(!sqrust(&dir, &["check", "."]).1.contains("[Convention/SelectStar]"));
+    assert!(!sqrust(&dir, &["check", "."])
+        .1
+        .contains("[Convention/SelectStar]"));
 
     let (_, stdout, _) = sqrust(&dir, &["rules", "--disable", "Convention/SelectStar"]);
     assert!(stdout.contains("already disabled"));
 
     sqrust(&dir, &["rules", "--enable", "Convention/SelectStar"]);
-    assert!(sqrust(&dir, &["check", "."]).1.contains("[Convention/SelectStar]"));
+    assert!(sqrust(&dir, &["check", "."])
+        .1
+        .contains("[Convention/SelectStar]"));
 }
 
 #[test]

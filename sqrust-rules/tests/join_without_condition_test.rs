@@ -9,7 +9,10 @@ fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
 
 #[test]
 fn rule_name_is_correct() {
-    assert_eq!(JoinWithoutCondition.name(), "Ambiguous/JoinWithoutCondition");
+    assert_eq!(
+        JoinWithoutCondition.name(),
+        "Ambiguous/JoinWithoutCondition"
+    );
 }
 
 #[test]
@@ -64,8 +67,7 @@ fn join_using_no_violation() {
 
 #[test]
 fn multiple_joins_only_one_without_condition_one_violation() {
-    let diags =
-        check("SELECT * FROM t1 JOIN t2 ON t1.id = t2.id LEFT JOIN t3");
+    let diags = check("SELECT * FROM t1 JOIN t2 ON t1.id = t2.id LEFT JOIN t3");
     assert_eq!(diags.len(), 1);
 }
 

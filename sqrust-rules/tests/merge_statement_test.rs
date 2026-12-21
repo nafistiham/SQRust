@@ -155,7 +155,11 @@ fn merge_in_multi_statement_file() {
 }
 
 fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
-    MergeStatement.check(&FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect)))
+    MergeStatement.check(&FileContext::from_source_with_dialect(
+        sql,
+        "test.sql",
+        Some(dialect),
+    ))
 }
 
 /// The line and column of each violation.

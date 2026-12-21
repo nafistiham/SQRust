@@ -1,7 +1,7 @@
 use super::duplicate_group_by_column::comparison_key;
 use super::{clause_position, start_of};
-use sqrust_core::{Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Query, SetExpr, Spanned, Statement};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct DuplicateOrderByColumn;
 

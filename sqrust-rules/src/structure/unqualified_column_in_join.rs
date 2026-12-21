@@ -1,9 +1,9 @@
 use super::start_of;
-use sqrust_core::{Diagnostic, FileContext, Rule};
 use sqlparser::ast::{
-    Expr, FunctionArgExpr, GroupByExpr, Query, Select, SelectItem, SetExpr,
-    Statement, TableFactor, With,
+    Expr, FunctionArgExpr, GroupByExpr, Query, Select, SelectItem, SetExpr, Statement, TableFactor,
+    With,
 };
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct UnqualifiedColumnInJoin;
 
@@ -143,7 +143,9 @@ fn find_unqualified(expr: &Expr, rule: &'static str, diags: &mut Vec<Diagnostic>
             }
         }
         Expr::IsNull(e) | Expr::IsNotNull(e) => find_unqualified(e, rule, diags),
-        Expr::Between { expr, low, high, .. } => {
+        Expr::Between {
+            expr, low, high, ..
+        } => {
             find_unqualified(expr, rule, diags);
             find_unqualified(low, rule, diags);
             find_unqualified(high, rule, diags);
@@ -154,7 +156,12 @@ fn find_unqualified(expr: &Expr, rule: &'static str, diags: &mut Vec<Diagnostic>
                 find_unqualified(e, rule, diags);
             }
         }
-        Expr::Case { operand, conditions, results, else_result } => {
+        Expr::Case {
+            operand,
+            conditions,
+            results,
+            else_result,
+        } => {
             if let Some(e) = operand {
                 find_unqualified(e, rule, diags);
             }

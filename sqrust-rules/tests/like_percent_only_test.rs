@@ -1,6 +1,6 @@
 use sqrust_core::FileContext;
-use sqrust_rules::convention::like_percent_only::LikePercentOnly;
 use sqrust_core::Rule;
+use sqrust_rules::convention::like_percent_only::LikePercentOnly;
 
 fn ctx(src: &str) -> FileContext {
     FileContext::from_source(src, "test.sql")
