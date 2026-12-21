@@ -169,3 +169,13 @@ fn no_where_clause_no_violation() {
     let diags = check("SELECT ROW_NUMBER() OVER (ORDER BY id) AS rn FROM t");
     assert!(diags.is_empty());
 }
+
+#[test]
+fn window_function_after_accented_text_one_violation() {
+    let sql = "SELECT 'café' AS label FROM orders WHERE ROW_NUMBER() OVER (ORDER BY id) = 1;";
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some("postgres"));
+    assert!(ctx.parse_errors.is_empty(), "{:?}", ctx.parse_errors);
+    let diags = WindowFunctionInWhere.check(&ctx);
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (1, 42));
+}
