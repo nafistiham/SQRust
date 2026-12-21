@@ -159,3 +159,8 @@ fn empty_source_no_violation() {
     let diags = JoinOnNewLine.check(&ctx(""));
     assert!(diags.is_empty());
 }
+
+#[test]
+fn is_off_by_default() {
+    assert!(!JoinOnNewLine.enabled_by_default());
+}

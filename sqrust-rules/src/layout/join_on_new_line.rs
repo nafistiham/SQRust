@@ -8,6 +8,11 @@ impl Rule for JoinOnNewLine {
         "Layout/JoinOnNewLine"
     }
 
+    /// Most projects write `JOIN b ON a.id = b.id` on one line.
+    fn enabled_by_default(&self) -> bool {
+        false
+    }
+
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
         clause_after_on_same_line(ctx, &["ON"], &[&["JOIN"]])
             .map(|(line, col)| Diagnostic {
