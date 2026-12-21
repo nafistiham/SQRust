@@ -81,3 +81,52 @@ fn subquery_alias_unused_flagged() {
     let d = check("SELECT id FROM (SELECT id FROM t) AS sub");
     assert_eq!(d.len(), 1);
 }
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    UnusedTableAlias.check(&FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect)))
+}
+
+/// The line and column of each violation.
+fn places(diags: &[sqrust_core::Diagnostic]) -> Vec<(usize, usize)> {
+    diags.iter().map(|d| (d.line, d.col)).collect()
+}
+
+#[test]
+fn an_alias_can_stand_for_whole_rows() {
+    for sql in [
+        "SELECT row_to_json(u) FROM users AS u;",
+        "SELECT u FROM users AS u",
+        "SELECT count(DISTINCT u) FROM users AS u",
+        "SELECT to_jsonb(u) || '{}' FROM users AS u",
+        "SELECT id FROM users AS u ORDER BY u",
+        "SELECT (SELECT row_to_json(u)) FROM users AS u",
+        "SELECT id FROM users AS u JOIN orders ON is_owner(u, orders.id)",
+        "SELECT json_agg(row ORDER BY u) FROM users AS u",
+    ] {
+        assert!(check_in("postgres", sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn a_longer_name_that_ends_in_the_alias_is_no_use_of_it() {
+    let sql = "SELECT menu.id FROM users AS u JOIN menu ON menu.id = user_id";
+    assert_eq!(places(&check(sql)), [(1, 30)]);
+}
+
+#[test]
+fn a_function_or_string_is_no_use_of_the_alias() {
+    let sql = "SELECT u(id), 'u.id' FROM users AS u -- u.id";
+    assert_eq!(places(&check(sql)), [(1, 36)]);
+}
+
+#[test]
+fn a_macro_can_take_the_alias_by_name() {
+    let sql = "SELECT {{ dbt_utils.star(ref('users'), relation_alias='u') }} FROM {{ ref('users') }} AS u";
+    assert!(check(sql).is_empty());
+}
+
+#[test]
+fn the_alias_is_reported_where_it_is() {
+    let sql = "SELECT id AS o FROM t;\nSELECT id\nFROM orders o";
+    assert_eq!(places(&check(sql)), [(3, 13)]);
+}

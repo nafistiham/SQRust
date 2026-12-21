@@ -63,7 +63,7 @@ fn is_used(ctx: &FileContext, name: &str, definition: Token) -> bool {
         })
 }
 
-fn is_name(ctx: &FileContext, token: &Token, name: &str) -> bool {
+pub(super) fn is_name(ctx: &FileContext, token: &Token, name: &str) -> bool {
     match token.kind {
         TokenKind::Word => token.is_word(&ctx.source, name),
         TokenKind::QuotedIdentifier => {
@@ -79,7 +79,7 @@ fn name_start(token: &Token) -> usize {
     token.start + usize::from(token.kind == TokenKind::QuotedIdentifier)
 }
 
-fn contains_word(text: &str, word: &str) -> bool {
+pub(super) fn contains_word(text: &str, word: &str) -> bool {
     let is_boundary = |b: Option<&u8>| !b.is_some_and(|&b| is_word_byte(b));
     let bytes = text.as_bytes();
     text.match_indices(word).any(|(start, _)| {
