@@ -106,3 +106,34 @@ fn trailing_comma_before_except_is_flagged() {
     let diags = check("SELECT col1, col2, EXCEPT SELECT col1, col2");
     assert_eq!(diags.len(), 1);
 }
+
+#[test]
+fn a_name_that_starts_like_a_keyword_keeps_its_comma() {
+    // Without the comma, two columns become one with an alias.
+    for sql in [
+        "SELECT a, fromé FROM t",
+        "SELECT a, order$id FROM t",
+        "SELECT a, limit.val FROM t",
+        "SELECT a, limit AS b FROM t",
+    ] {
+        let ctx = FileContext::from_source(sql, "test.sql");
+        assert!(TrailingComma.check(&ctx).is_empty(), "{sql}");
+        assert_eq!(TrailingComma.fix(&ctx), None, "{sql}");
+    }
+}
+
+#[test]
+fn a_comma_inside_a_loop_separates_columns() {
+    let sql = "SELECT {% for c in cs %}{{ c }}, {% endfor %} FROM t";
+    let ctx = FileContext::from_source(sql, "test.sql");
+    assert_eq!(TrailingComma.fix(&ctx), None);
+}
+
+#[test]
+fn fix_works_across_a_comment() {
+    let ctx = FileContext::from_source("SELECT a, -- last\nFROM t", "test.sql");
+    assert_eq!(
+        TrailingComma.fix(&ctx).as_deref(),
+        Some("SELECT a -- last\nFROM t")
+    );
+}
