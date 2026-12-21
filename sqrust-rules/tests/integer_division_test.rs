@@ -109,3 +109,47 @@ fn multiple_divisions_multiple_violations() {
     let diags = check("SELECT 1/2, 3/4 FROM t");
     assert_eq!(diags.len(), 2);
 }
+
+#[test]
+fn views_new_tables_and_inserts_are_checked() {
+    let query = "SELECT 1 / 4 AS x FROM t";
+    for start in [
+        "",
+        "CREATE VIEW v AS ",
+        "CREATE TABLE v AS ",
+        "INSERT INTO v ",
+    ] {
+        assert_eq!(check(&format!("{start}{query}")).len(), 1, "{start}");
+    }
+}
+
+#[test]
+fn position_is_that_of_the_offending_part() {
+    let diags = check("SELECT '1 / 4' AS x FROM t;\nSELECT 1 / 4 AS x FROM t");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 10));
+}
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    IntegerDivision.check(&ctx)
+}
+
+#[test]
+fn a_dialect_that_divides_exactly_is_fine() {
+    for dialect in ["bigquery", "snowflake", "duckdb", "mysql"] {
+        assert!(
+            check_in(dialect, "SELECT 1 / 4 AS q FROM t").is_empty(),
+            "{dialect}"
+        );
+    }
+    assert_eq!(check_in("postgres", "SELECT 1 / 4 AS q FROM t").len(), 1);
+    assert_eq!(check_in("ansi", "SELECT 1 / 4 AS q FROM t").len(), 1);
+}
+
+#[test]
+fn every_division_is_found_at_its_own_place() {
+    let diags = check("SELECT ROUND(1 / 3, 2) AS a, x / 2 AS b, (1 / 3) AS c,\n  SUM(y) OVER (ORDER BY z ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) / 2 + 1 / 3 AS d,\n  y::NUMERIC(4, 2) / 5 - 1 / 3 AS e FROM t");
+    let places: Vec<_> = diags.iter().map(|d| (d.line, d.col)).collect();
+    assert_eq!(places, [(1, 16), (1, 45), (2, 77), (3, 28)]);
+}
