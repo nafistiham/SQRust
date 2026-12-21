@@ -1,4 +1,5 @@
-use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{apply_edits, is_word_byte, line_col, Diagnostic, FileContext, Rule};
+use std::ops::Range;
 
 pub struct NegatedIsNull;
 
@@ -8,234 +9,87 @@ impl Rule for NegatedIsNull {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        let source = &ctx.source;
-        let bytes = source.as_bytes();
-        let len = bytes.len();
-        let skip = ctx.skip_map();
-
-        let mut diags = Vec::new();
-        let mut i = 0;
-
-        while i < len {
-            // Skip positions inside strings/comments.
-            if skip[i] {
-                i += 1;
-                continue;
-            }
-
-            // Check for `NOT` keyword (case-insensitive, word boundary).
-            if !is_word_boundary_before(bytes, i)
-                || !starts_with_ci(bytes, i, b"NOT")
-                || is_word_char_at(bytes, i + 3)
-            {
-                i += 1;
-                continue;
-            }
-
-            // Found `NOT`. Record its position and advance past it.
-            let not_start = i;
-            let mut j = i + 3; // past "NOT"
-
-            // Skip whitespace (including zero whitespace — `NOT(` is valid).
-            while j < len && bytes[j].is_ascii_whitespace() && !skip[j] {
-                j += 1;
-            }
-
-            // Optionally consume `(`.
-            let mut had_paren = false;
-            if j < len && bytes[j] == b'(' && !skip[j] {
-                had_paren = true;
-                j += 1;
-            }
-
-            // Skip whitespace after optional paren.
-            while j < len && bytes[j].is_ascii_whitespace() && !skip[j] {
-                j += 1;
-            }
-
-            // Try to match a column reference: word chars and dots (e.g. `col` or `t.col`).
-            if j >= len || !is_word_char_at(bytes, j) {
-                i += 1;
-                continue;
-            }
-            while j < len && (is_word_char_at(bytes, j) || (bytes[j] == b'.' && !skip[j])) {
-                j += 1;
-            }
-
-            // Skip whitespace.
-            while j < len && bytes[j].is_ascii_whitespace() && !skip[j] {
-                j += 1;
-            }
-
-            // Match `IS` keyword.
-            if !starts_with_ci(bytes, j, b"IS") || is_word_char_at(bytes, j + 2) || skip[j] {
-                i += 1;
-                continue;
-            }
-            j += 2;
-
-            // Require whitespace after `IS`.
-            if j >= len || !bytes[j].is_ascii_whitespace() {
-                i += 1;
-                continue;
-            }
-            while j < len && bytes[j].is_ascii_whitespace() && !skip[j] {
-                j += 1;
-            }
-
-            // Match `NULL` keyword — but NOT if followed by a space and then `NOT`
-            // (i.e. `IS NOT NULL` — the already-correct form). We want `IS NULL` only.
-            if !starts_with_ci(bytes, j, b"NULL") || skip[j] {
-                i += 1;
-                continue;
-            }
-            // Make sure it really is `NULL` and not `NOT` preceded by `IS ` (already handled above).
-            // Also make sure `NOT` doesn't appear between `IS` and `NULL` (that would be IS NOT NULL).
-            // Since we already matched whitespace + "NULL" directly, this is the `IS NULL` sub-pattern.
-            if is_word_char_at(bytes, j + 4) {
-                i += 1;
-                continue;
-            }
-
-            // We have `NOT [whitespace] [(] [whitespace] <col> [whitespace] IS [whitespace] NULL`.
-            // Emit diagnostic at the `NOT` position.
-            let (line, col) = line_col(source, not_start);
-            diags.push(Diagnostic {
-                rule: self.name(),
-                message: "Use IS NOT NULL instead of NOT ... IS NULL".to_string(),
-                line,
-                col,
-            });
-
-            // Advance past the full match so we don't re-scan inside it.
-            // Close paren will be consumed naturally; just move past `NULL`.
-            i = j + 4;
-            // If there was a paren, skip the closing `)` if present.
-            if had_paren {
-                // Skip optional whitespace then optional `)`.
-                while i < len && bytes[i].is_ascii_whitespace() && !skip[i] {
-                    i += 1;
+        find_negated(ctx)
+            .into_iter()
+            .map(|(range, _)| {
+                let (line, col) = line_col(&ctx.source, range.start);
+                Diagnostic {
+                    rule: self.name(),
+                    message: "Use IS NOT NULL instead of NOT ... IS NULL".to_string(),
+                    line,
+                    col,
                 }
-                if i < len && bytes[i] == b')' && !skip[i] {
-                    i += 1;
-                }
-            }
-            continue;
-        }
-
-        diags
+            })
+            .collect()
     }
 
     fn fix(&self, ctx: &FileContext) -> Option<String> {
-        let source = &ctx.source;
-        let diags = self.check(ctx);
-        if diags.is_empty() {
-            return None;
+        apply_edits(&ctx.source, &find_negated(ctx))
+    }
+}
+
+/// Every `NOT col IS NULL` or `NOT (col IS NULL)`, with its replacement.
+///
+/// A parenthesis has to close right after `NULL`. In `NOT (a IS NULL OR b)`
+/// the `NOT` applies to more than the null test, so there is nothing to
+/// simplify.
+fn find_negated(ctx: &FileContext) -> Vec<(Range<usize>, String)> {
+    let bytes = ctx.source.as_bytes();
+    let skip = ctx.skip_map();
+    let is_space = |i: usize| skip.is_code(i) && bytes[i].is_ascii_whitespace();
+    let skip_spaces = |mut i: usize| {
+        while is_space(i) {
+            i += 1;
+        }
+        i
+    };
+    let keyword = |i: usize, word: &[u8]| {
+        skip.is_code(i)
+            && is_word_boundary_before(bytes, i)
+            && starts_with_ci(bytes, i, word)
+            && !is_word_char_at(bytes, i + word.len())
+    };
+
+    let mut found = Vec::new();
+    let mut i = 0;
+    while i < bytes.len() {
+        let not_start = i;
+        i += 1;
+        if !keyword(not_start, b"NOT") {
+            continue;
+        }
+        let mut j = skip_spaces(not_start + 3);
+        let has_paren = skip.is_code(j) && bytes[j] == b'(';
+        if has_paren {
+            j = skip_spaces(j + 1);
         }
 
-        // For each violation, find and replace the pattern in source.
-        // We collect replacements and apply them in reverse order so offsets stay valid.
-        let bytes = source.as_bytes();
-        let len = bytes.len();
-        let skip = ctx.skip_map();
-
-        let mut replacements: Vec<(usize, usize, String)> = Vec::new();
-        let mut i = 0;
-
-        while i < len {
-            if skip[i] {
-                i += 1;
-                continue;
-            }
-
-            if !is_word_boundary_before(bytes, i)
-                || !starts_with_ci(bytes, i, b"NOT")
-                || is_word_char_at(bytes, i + 3)
-            {
-                i += 1;
-                continue;
-            }
-
-            let pattern_start = i;
-            let mut j = i + 3;
-
-            while j < len && bytes[j].is_ascii_whitespace() && !skip[j] {
-                j += 1;
-            }
-
-            let mut had_paren = false;
-            if j < len && bytes[j] == b'(' && !skip[j] {
-                had_paren = true;
-                j += 1;
-            }
-
-            while j < len && bytes[j].is_ascii_whitespace() && !skip[j] {
-                j += 1;
-            }
-
-            if j >= len || !is_word_char_at(bytes, j) {
-                i += 1;
-                continue;
-            }
-
-            let col_start = j;
-            while j < len && (is_word_char_at(bytes, j) || (bytes[j] == b'.' && !skip[j])) {
-                j += 1;
-            }
-            let col_end = j;
-            let col_name = &source[col_start..col_end];
-
-            while j < len && bytes[j].is_ascii_whitespace() && !skip[j] {
-                j += 1;
-            }
-
-            if !starts_with_ci(bytes, j, b"IS") || is_word_char_at(bytes, j + 2) || skip[j] {
-                i += 1;
-                continue;
-            }
-            j += 2;
-
-            if j >= len || !bytes[j].is_ascii_whitespace() {
-                i += 1;
-                continue;
-            }
-            while j < len && bytes[j].is_ascii_whitespace() && !skip[j] {
-                j += 1;
-            }
-
-            if !starts_with_ci(bytes, j, b"NULL") || skip[j] || is_word_char_at(bytes, j + 4) {
-                i += 1;
-                continue;
-            }
-            j += 4;
-
-            // Capture the closing `)` if we had an opening paren.
-            if had_paren {
-                let mut k = j;
-                while k < len && bytes[k].is_ascii_whitespace() && !skip[k] {
-                    k += 1;
-                }
-                if k < len && bytes[k] == b')' && !skip[k] {
-                    j = k + 1;
-                }
-            }
-
-            let replacement = format!("{} IS NOT NULL", col_name);
-            replacements.push((pattern_start, j, replacement));
-            i = j;
+        let column_start = j;
+        while skip.is_code(j) && (is_word_byte(bytes[j]) || bytes[j] == b'.') {
+            j += 1;
+        }
+        let column = column_start..j;
+        let is = skip_spaces(j);
+        let null = skip_spaces(is + 2);
+        if column.is_empty() || !keyword(is, b"IS") || !keyword(null, b"NULL") {
             continue;
         }
 
-        if replacements.is_empty() {
-            return None;
+        let mut end = null + 4;
+        if has_paren {
+            let close = skip_spaces(end);
+            if !skip.is_code(close) || bytes[close] != b')' {
+                continue;
+            }
+            end = close + 1;
         }
-
-        let mut result = source.clone();
-        for (start, end, rep) in replacements.into_iter().rev() {
-            result.replace_range(start..end, &rep);
-        }
-        Some(result)
+        found.push((
+            not_start..end,
+            format!("{} IS NOT NULL", &ctx.source[column]),
+        ));
+        i = end;
     }
+    found
 }
 
 /// Returns `true` if `bytes[pos]` is a word character (returns false if out of bounds).

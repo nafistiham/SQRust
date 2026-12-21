@@ -112,3 +112,24 @@ fn not_followed_by_other_expression_no_violation() {
     let diags = check(sql);
     assert!(diags.is_empty());
 }
+
+#[test]
+fn not_applied_to_more_than_the_null_test_is_left_alone() {
+    for sql in [
+        "SELECT * FROM t WHERE NOT (a IS NULL OR b = 1)",
+        "SELECT * FROM t WHERE NOT (a IS NULL AND b IS NULL)",
+    ] {
+        assert!(check(sql).is_empty(), "{sql}");
+        let ctx = FileContext::from_source(sql, "test.sql");
+        assert_eq!(NegatedIsNull.fix(&ctx), None, "{sql}");
+    }
+}
+
+#[test]
+fn fix_replaces_the_closing_parenthesis_too() {
+    let ctx = FileContext::from_source("SELECT * FROM t WHERE NOT ( t.a IS NULL ) AND b", "test.sql");
+    assert_eq!(
+        NegatedIsNull.fix(&ctx).as_deref(),
+        Some("SELECT * FROM t WHERE t.a IS NOT NULL AND b")
+    );
+}
