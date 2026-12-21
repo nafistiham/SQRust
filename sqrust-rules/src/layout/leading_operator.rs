@@ -7,6 +7,12 @@ impl Rule for LeadingOperator {
         "Layout/LeadingOperator"
     }
 
+    /// `OperatorAtLineStart` asks for the opposite, and an AND at the start of
+    /// a line is the common style.
+    fn enabled_by_default(&self) -> bool {
+        false
+    }
+
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
         let mut diags = Vec::new();
         let skip_map = ctx.skip_map();

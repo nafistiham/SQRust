@@ -137,3 +137,9 @@ fn operator_at_start_with_no_space_but_newline() {
     let diags_or = check(sql_or);
     assert_eq!(diags_or.len(), 1);
 }
+
+#[test]
+fn is_off_by_default() {
+    // It contradicts `OperatorAtLineStart`, which is on.
+    assert!(!LeadingOperator.enabled_by_default());
+}
