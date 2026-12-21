@@ -123,3 +123,13 @@ fn longer_operators_are_not_split() {
         assert_eq!(SpaceAroundEquals.fix(&c), None, "{sql}");
     }
 }
+
+#[test]
+fn assignment_is_one_operator_in_every_dialect() {
+    let sql = "SELECT make_interval(days := 10)\nFROM users;\n";
+    for dialect in ["postgres", "mysql", "snowflake", "duckdb"] {
+        let c = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+        assert!(SpaceAroundEquals.check(&c).is_empty(), "{dialect}");
+        assert_eq!(SpaceAroundEquals.fix(&c), None, "{dialect}");
+    }
+}

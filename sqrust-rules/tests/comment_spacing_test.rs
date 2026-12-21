@@ -124,3 +124,14 @@ fn double_minus_is_arithmetic_in_mysql() {
 fn optimizer_hint_is_left_alone() {
     assert_eq!(CommentSpacing.fix(&ctx("SELECT --+ index(t)\n a FROM t")), None);
 }
+
+#[test]
+fn dashes_in_quoted_text_or_jinja_are_left_alone() {
+    let sql = "SELECT id\nFROM products\nWHERE sku = \"AB--12\"\n  AND path = \"x ;\";\n";
+    let c = FileContext::from_source_with_dialect(sql, "test.sql", Some("bigquery"));
+    assert!(CommentSpacing.check(&c).is_empty());
+    assert_eq!(CommentSpacing.fix(&c), None);
+    let c = ctx("{% set sep = \"a--b\" %}\nSELECT \"it's\", 'x--y'\n");
+    assert!(CommentSpacing.check(&c).is_empty());
+    assert_eq!(CommentSpacing.fix(&c), None);
+}

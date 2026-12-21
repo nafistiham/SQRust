@@ -125,3 +125,11 @@ fn semicolon_in_a_dollar_quoted_body_is_left_alone() {
         Some("CREATE FUNCTION f() RETURNS int AS $$ SELECT 1 ; $$ LANGUAGE sql;")
     );
 }
+
+#[test]
+fn semicolon_in_a_double_quoted_string_is_left_alone() {
+    let sql = "SELECT id FROM products WHERE path = \"x ;\";\n";
+    let c = FileContext::from_source_with_dialect(sql, "test.sql", Some("bigquery"));
+    assert!(WhitespaceBeforeSemicolon.check(&c).is_empty());
+    assert_eq!(WhitespaceBeforeSemicolon.fix(&c), None);
+}

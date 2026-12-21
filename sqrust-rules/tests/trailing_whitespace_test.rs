@@ -116,3 +116,11 @@ fn whitespace_after_a_string_is_still_trimmed() {
         Some("SELECT 'a'\r\nFROM t\r\n")
     );
 }
+
+#[test]
+fn everything_reported_is_fixed() {
+    let ctx = FileContext::from_source("SELECT 1\u{a0}\nFROM t \u{3000}\r\n", "test.sql");
+    assert_eq!(TrailingWhitespace.check(&ctx).len(), 2);
+    let fixed = TrailingWhitespace.fix(&ctx).unwrap();
+    assert_eq!(fixed, "SELECT 1\nFROM t\r\n");
+}

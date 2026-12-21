@@ -160,3 +160,13 @@ fn fix_collapses_triple_space_to_single() {
     let fixed = NoDoubleSpaces.fix(&c).expect("fix should return Some");
     assert_eq!(fixed, "SELECT col");
 }
+
+#[test]
+fn quote_in_a_comment_does_not_expose_later_strings() {
+    let sql = "# don't dedupe here\nSELECT REPLACE(name, '  ', ' ') AS name\nFROM users\nWHERE qs = 'a=b';\n";
+    let c = FileContext::from_source_with_dialect(sql, "test.sql", Some("bigquery"));
+    assert!(NoDoubleSpaces.check(&c).is_empty());
+    assert_eq!(NoDoubleSpaces.fix(&c), None);
+    let c = ctx("{# don't include test users #}\nSELECT '  ' AS a\n");
+    assert_eq!(NoDoubleSpaces.fix(&c), None);
+}
