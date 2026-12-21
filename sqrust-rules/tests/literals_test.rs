@@ -140,3 +140,19 @@ fn fix_mixed_literals() {
 fn fix_returns_none_when_no_violations() {
     assert_eq!(fix("SELECT * FROM t WHERE active = TRUE"), None);
 }
+
+#[test]
+fn fix_keeps_multibyte_characters() {
+    // The rest of the file was once rebuilt byte by byte, which turned
+    // every `é` into `Ã©`.
+    assert_eq!(
+        fix("SELECT null AS a, 'café' AS b -- naïve"),
+        Some("SELECT NULL AS a, 'café' AS b -- naïve".to_string())
+    );
+}
+
+#[test]
+fn column_named_like_a_literal_is_left_alone() {
+    assert!(check("SELECT t.null FROM t").is_empty());
+    assert_eq!(fix("SELECT t.null FROM t"), None);
+}
