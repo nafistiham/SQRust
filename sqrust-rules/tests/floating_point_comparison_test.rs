@@ -98,3 +98,32 @@ fn negative_float_flagged() {
     let d = check("SELECT id FROM t WHERE ratio = -0.5");
     assert_eq!(d.len(), 1);
 }
+
+#[test]
+fn an_assignment_or_option_is_not_a_comparison() {
+    let queries = [
+        "UPDATE users SET is_active = TRUE, discount = 0.15 WHERE id = 7",
+        "CREATE TABLE d.t (a INT64) OPTIONS (require_partition_filter = TRUE, ratio = 0.5)",
+        "INSERT INTO t (a) VALUES (1) ON CONFLICT (a) DO UPDATE SET b = TRUE, c = 0.5",
+        "CREATE TABLE t (a INT) WITH (autovacuum_enabled = false, fillfactor = 0.9)",
+        "COPY INTO t FROM @s FILE_FORMAT = (TYPE = CSV TRIM_SPACE = TRUE RATIO = 0.5) PURGE = TRUE",
+        "SELECT a FROM read_csv('a.csv', header = true, ratio = 0.5)",
+        "SELECT f(x => TRUE, y => 0.5) FROM t",
+        "SET autocommit = FALSE; SET ratio = 0.5",
+    ];
+    for sql in queries {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn a_comparison_is_found_in_any_statement() {
+    let queries = [
+        "UPDATE t SET a = 1.5 WHERE b = 1.5",
+        "SELECT a FROM t WHERE b <> /* x */ - 1.5",
+        "SELECT SUM(CASE WHEN a = .5 THEN 1 END) AS n FROM t",
+    ];
+    for sql in queries {
+        assert_eq!(check(sql).len(), 1, "{sql}");
+    }
+}

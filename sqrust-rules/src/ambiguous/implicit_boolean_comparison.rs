@@ -1,6 +1,9 @@
-use sqrust_core::{is_word_byte, Diagnostic, FileContext, Rule};
+use super::{diagnostics, is_keyword};
+use sqrust_core::{Diagnostic, FileContext, Rule, Token, TokenKind};
 
 pub struct ImplicitBooleanComparison;
+
+const MESSAGE: &str = "Comparing to TRUE/FALSE is redundant and dialect-specific; use the expression directly or add IS TRUE / IS FALSE";
 
 impl Rule for ImplicitBooleanComparison {
     fn name(&self) -> &'static str {
@@ -8,116 +11,88 @@ impl Rule for ImplicitBooleanComparison {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        let source = &ctx.source;
-        let bytes = source.as_bytes();
-        let len = bytes.len();
-
-        if len == 0 {
-            return Vec::new();
-        }
-
-        let skip = ctx.skip_map();
-        let mut diags = Vec::new();
-        let mut line: usize = 1;
-        let mut line_start: usize = 0;
-        let mut i = 0;
-
-        while i < len {
-            if bytes[i] == b'\n' {
-                line += 1;
-                line_start = i + 1;
-                i += 1;
-                continue;
-            }
-
-            if skip[i] {
-                i += 1;
-                continue;
-            }
-
-            // Try to match a comparison operator: =, !=, <>
-            let op_len = if bytes[i] == b'='
-                && (i == 0
-                    || (bytes[i - 1] != b'!'
-                        && bytes[i - 1] != b'<'
-                        && bytes[i - 1] != b'>'))
-            {
-                1
-            } else if i + 1 < len && bytes[i] == b'!' && bytes[i + 1] == b'=' {
-                2
-            } else if i + 1 < len && bytes[i] == b'<' && bytes[i + 1] == b'>' {
-                2
-            } else {
-                i += 1;
-                continue;
-            };
-
-            let op_start = i;
-            let op_col = source[line_start..op_start].chars().count() + 1;
-            i += op_len;
-
-            // Skip whitespace after operator
-            while i < len
-                && (bytes[i] == b' '
-                    || bytes[i] == b'\t'
-                    || bytes[i] == b'\n'
-                    || bytes[i] == b'\r')
-            {
-                if bytes[i] == b'\n' {
-                    line += 1;
-                    line_start = i + 1;
-                }
-                i += 1;
-            }
-
-            if i >= len || skip[i] {
-                continue;
-            }
-
-            // Try to match TRUE or FALSE (case-insensitive), with word boundary after
-            if let Some(end) = match_bool_keyword(bytes, skip, i) {
-                let col = op_col;
-                diags.push(Diagnostic {
-                    rule: self.name(),
-                    message: "Comparing to TRUE/FALSE is redundant and dialect-specific; use the expression directly or add IS TRUE / IS FALSE".to_string(),
-                    line,
-                    col,
-                });
-                i = end;
-            }
-            // else: continue from current i (no match, already advanced past operator)
-        }
-
-        diags
+        let tokens = ctx.tokens();
+        let is_boolean = |i: usize| {
+            tokens.get(i).is_some_and(|token| {
+                token.is_word(&ctx.source, "TRUE") || token.is_word(&ctx.source, "FALSE")
+            })
+        };
+        let found = equality_checks(ctx)
+            .into_iter()
+            .filter(|(_, value)| is_boolean(*value))
+            .map(|(operator, _)| (tokens[operator].start, MESSAGE.to_string()))
+            .collect();
+        diagnostics(ctx, self.name(), found)
     }
 }
 
-/// Match "TRUE" or "FALSE" at position i, case-insensitive, with word-boundary check.
-/// Returns offset just past the match, or None.
-fn match_bool_keyword(bytes: &[u8], skip: &[bool], i: usize) -> Option<usize> {
-    let len = bytes.len();
+/// Each `=`, `!=` and `<>` that compares two values: its token and the one after
+/// it. An `=` can also assign a value, as in `UPDATE t SET a = 1`, or belong to
+/// an option, as in `WITH (fillfactor = 0.9)`.
+pub(super) fn equality_checks(ctx: &FileContext) -> Vec<(usize, usize)> {
+    const BEFORE_CONDITION: &[&str] = &[
+        "WHERE",
+        "ON",
+        "HAVING",
+        "QUALIFY",
+        "WHEN",
+        "SELECT",
+        "BY",
+        "THEN",
+        "ELSE",
+        "CASE",
+        "IF",
+        "USING",
+        "PREWHERE",
+        "RETURNING",
+    ];
+    const BEFORE_OPTION: &[&str] = &["SET", "UPDATE", "FROM", "JOIN"];
+    let mut found = Vec::new();
+    // Whether an `=` compares, for each bracket that is open.
+    let mut compares = vec![false];
+    for (i, token) in ctx.tokens().iter().enumerate() {
+        if token.depth >= compares.len() {
+            compares.push(!opens_options(ctx, i - 1));
+        }
+        compares.truncate(token.depth + 1);
+        if is_keyword(ctx, i, BEFORE_CONDITION) {
+            compares[token.depth] = true;
+        } else if is_keyword(ctx, i, BEFORE_OPTION) || token.is_symbol(&ctx.source, ';') {
+            compares[token.depth] = false;
+        } else if let Some(operator) = equality_operator(ctx, token) {
+            if operator != "=" || compares[token.depth] {
+                found.push((i, i + operator.len()));
+            }
+        }
+    }
+    found
+}
 
-    if i >= len || skip[i] {
+/// The operator that starts at this token, if that is a kind of equality.
+fn equality_operator(ctx: &FileContext, token: &Token) -> Option<&'static str> {
+    let (before, rest) = ctx.source.split_at(token.start);
+    // Not the end of `<=` or `:=`, nor the start of `=>`.
+    let is_part = before.ends_with(['<', '>', '!', ':', '=']) || rest.starts_with("=>");
+    if token.kind != TokenKind::Symbol || is_part {
         return None;
     }
+    let mut operators = ["!=", "<>", "==", "="].into_iter();
+    operators.find(|operator| rest.starts_with(operator))
+}
 
-    for keyword in [b"TRUE".as_slice(), b"FALSE".as_slice()] {
-        let klen = keyword.len();
-        if i + klen > len {
-            continue;
-        }
-        let matches = (0..klen).all(|k| {
-            !skip[i + k] && bytes[i + k].eq_ignore_ascii_case(&keyword[k])
-        });
-        if matches {
-            let end = i + klen;
-            // Word boundary: next char must not be alphanumeric or underscore
-            if end < len && is_word_byte(bytes[end]) {
-                continue;
-            }
-            return Some(end);
-        }
-    }
-
-    None
+/// True for the bracket of `OPTIONS (`, `FORMAT = (` or `FROM read_csv(`, where
+/// each `name = value` is an option.
+fn opens_options(ctx: &FileContext, open: usize) -> bool {
+    const LISTS: &[&str] = &[
+        "OPTIONS",
+        "WITH",
+        "SET",
+        "PROPERTIES",
+        "TBLPROPERTIES",
+        "SERDEPROPERTIES",
+    ];
+    let is_table_function = open >= 2 && is_keyword(ctx, open - 2, &["FROM", "JOIN"]);
+    let is_list = open >= 1
+        && (is_keyword(ctx, open - 1, LISTS) || ctx.tokens()[open - 1].is_symbol(&ctx.source, '='));
+    is_list || is_table_function
 }
