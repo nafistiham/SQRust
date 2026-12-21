@@ -1,0 +1,441 @@
+//! A single lexical scan that tells SQL code apart from text that only looks
+//! like code: string literals, quoted identifiers, comments and Jinja tags.
+//!
+//! Text rules used to carry their own copy of this scan, and the copies
+//! disagreed about block comments, dollar quotes and backslash escapes. A rule
+//! that gets this wrong either reports SQL that is not there or, in `fix()`,
+//! edits the inside of a string. There is now one implementation, and it knows
+//! the dialect.
+
+use std::ops::Deref;
+
+/// What a byte of the source belongs to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Region {
+    Code,
+    /// A string literal, delimiters included.
+    String,
+    /// A quoted identifier, delimiters included.
+    QuotedIdentifier,
+    /// `-- ...`, and `# ...` or `// ...` where the dialect has them. The
+    /// newline that ends it is `Code`.
+    LineComment,
+    BlockComment,
+    /// `{{ ... }}`, `{% ... %}` or `{# ... #}`, delimiters included.
+    Jinja,
+}
+
+/// The parts of a dialect that change where strings and comments end.
+#[derive(Clone, Copy, Debug, Default)]
+struct Lexis {
+    backslash_escapes: bool,
+    triple_quotes: bool,
+    double_quote_is_string: bool,
+    hash_comments: bool,
+    slash_comments: bool,
+    nested_comments: bool,
+}
+
+impl Lexis {
+    fn of(dialect: Option<&str>) -> Self {
+        match dialect {
+            Some("bigquery") => Lexis {
+                backslash_escapes: true,
+                triple_quotes: true,
+                double_quote_is_string: true,
+                hash_comments: true,
+                ..Lexis::default()
+            },
+            Some("mysql") => Lexis {
+                backslash_escapes: true,
+                double_quote_is_string: true,
+                hash_comments: true,
+                ..Lexis::default()
+            },
+            Some("snowflake") => Lexis {
+                backslash_escapes: true,
+                hash_comments: true,
+                slash_comments: true,
+                ..Lexis::default()
+            },
+            Some("postgres") | Some("postgresql") | Some("duckdb") => Lexis {
+                nested_comments: true,
+                ..Lexis::default()
+            },
+            _ => Lexis::default(),
+        }
+    }
+}
+
+/// Marks every byte of a source text that is not SQL code.
+///
+/// Dereferences to `[bool]`, where `true` means "skip this byte".
+#[derive(Clone, Debug)]
+pub struct SkipMap {
+    regions: Vec<Region>,
+    skip: Vec<bool>,
+}
+
+impl Deref for SkipMap {
+    type Target = [bool];
+
+    fn deref(&self) -> &[bool] {
+        &self.skip
+    }
+}
+
+impl SkipMap {
+    pub fn build(source: &str, dialect: Option<&str>) -> Self {
+        let mut scanner = Scanner {
+            bytes: source.as_bytes(),
+            regions: vec![Region::Code; source.len()],
+            lexis: Lexis::of(dialect),
+        };
+        scanner.run();
+        let skip = scanner.regions.iter().map(|r| *r != Region::Code).collect();
+        SkipMap {
+            regions: scanner.regions,
+            skip,
+        }
+    }
+
+    /// True if the byte at `offset` is SQL code. False past the end.
+    #[inline]
+    pub fn is_code(&self, offset: usize) -> bool {
+        self.region(offset) == Some(Region::Code)
+    }
+
+    /// True if the byte at `offset` is inside a string, a quoted identifier, a
+    /// comment or a Jinja tag. False past the end.
+    #[inline]
+    pub fn is_skipped(&self, offset: usize) -> bool {
+        self.skip.get(offset).copied().unwrap_or(false)
+    }
+
+    /// What the byte at `offset` belongs to, or `None` past the end.
+    #[inline]
+    pub fn region(&self, offset: usize) -> Option<Region> {
+        self.regions.get(offset).copied()
+    }
+}
+
+struct Scanner<'a> {
+    bytes: &'a [u8],
+    regions: Vec<Region>,
+    lexis: Lexis,
+}
+
+impl Scanner<'_> {
+    fn run(&mut self) {
+        let mut i = 0;
+        while i < self.bytes.len() {
+            i = self.step(i);
+        }
+    }
+
+    fn at(&self, i: usize, text: &[u8]) -> bool {
+        self.bytes[i.min(self.bytes.len())..].starts_with(text)
+    }
+
+    fn mark(&mut self, from: usize, to: usize, region: Region) -> usize {
+        self.regions[from..to].fill(region);
+        to
+    }
+
+    /// Classify whatever starts at `i` and return the offset after it.
+    fn step(&mut self, i: usize) -> usize {
+        match self.bytes[i] {
+            b'-' if self.at(i, b"--") => self.line_comment(i),
+            b'#' if self.lexis.hash_comments => self.line_comment(i),
+            b'/' if self.at(i, b"/*") => self.block_comment(i),
+            b'/' if self.lexis.slash_comments && self.at(i, b"//") => self.line_comment(i),
+            b'\'' => {
+                let backslash = self.lexis.backslash_escapes || self.has_escape_prefix(i);
+                self.quoted(i, Region::String, backslash)
+            }
+            b'"' if self.lexis.double_quote_is_string => {
+                self.quoted(i, Region::String, self.lexis.backslash_escapes)
+            }
+            b'"' | b'`' => self.quoted(i, Region::QuotedIdentifier, false),
+            b'$' => self.dollar_quoted(i),
+            b'{' => match self.jinja_end(i) {
+                Some(end) => self.mark(i, end, Region::Jinja),
+                None => i + 1,
+            },
+            _ => i + 1,
+        }
+    }
+
+    fn line_comment(&mut self, start: usize) -> usize {
+        let end = find(self.bytes, start, b"\n").unwrap_or(self.bytes.len());
+        self.mark(start, end, Region::LineComment)
+    }
+
+    fn block_comment(&mut self, start: usize) -> usize {
+        let mut depth = 1;
+        let mut i = start + 2;
+        while i < self.bytes.len() {
+            if self.at(i, b"*/") {
+                i += 2;
+                depth -= 1;
+                if depth == 0 {
+                    break;
+                }
+            } else if self.lexis.nested_comments && self.at(i, b"/*") {
+                i += 2;
+                depth += 1;
+            } else {
+                i += 1;
+            }
+        }
+        self.mark(start, i, Region::BlockComment)
+    }
+
+    /// `E'...'` turns on backslash escapes in dialects that lack them.
+    fn has_escape_prefix(&self, quote: usize) -> bool {
+        quote > 0
+            && matches!(self.bytes[quote - 1], b'e' | b'E')
+            && !(quote > 1 && is_word_byte(self.bytes[quote - 2]))
+    }
+
+    /// A string or identifier that starts with the quote at `start`. The quote
+    /// is escaped by doubling it, or by a backslash where `backslash` is set.
+    fn quoted(&mut self, start: usize, region: Region, backslash: bool) -> usize {
+        let quote = self.bytes[start];
+        let triple = [quote; 3];
+        let is_triple =
+            self.lexis.triple_quotes && region == Region::String && self.at(start, &triple);
+        let mut i = start + if is_triple { 3 } else { 1 };
+
+        while i < self.bytes.len() {
+            let b = self.bytes[i];
+            if b == b'\\' && backslash {
+                i += 2;
+            } else if b == b'{' {
+                // dbt writes '{{ var('start_date') }}'. The inner quotes belong
+                // to the template, so they don't end the SQL string.
+                i = self.jinja_end(i).unwrap_or(i + 1);
+            } else if b != quote {
+                i += 1;
+            } else if is_triple {
+                if self.at(i, &triple) {
+                    i += 3;
+                    break;
+                }
+                i += 1;
+            } else if self.at(i + 1, &[quote]) {
+                i += 2;
+            } else {
+                i += 1;
+                break;
+            }
+        }
+        let end = i.min(self.bytes.len());
+        self.mark(start, end, region)
+    }
+
+    /// `$$...$$` or `$tag$...$tag$`. A `$` that opens neither is code, such as
+    /// the placeholder `$1` or the name `v$session`.
+    fn dollar_quoted(&mut self, start: usize) -> usize {
+        if start > 0 && is_word_byte(self.bytes[start - 1]) {
+            return start + 1;
+        }
+        let mut i = start + 1;
+        while i < self.bytes.len() && is_word_byte(self.bytes[i]) {
+            i += 1;
+        }
+        let tag_is_name = i == start + 1 || !self.bytes[start + 1].is_ascii_digit();
+        if !tag_is_name || !self.at(i, b"$") {
+            return start + 1;
+        }
+        let delimiter = &self.bytes[start..=i];
+        match find(self.bytes, i + 1, delimiter) {
+            Some(close) => self.mark(start, close + delimiter.len(), Region::String),
+            None => start + 1,
+        }
+    }
+
+    /// The offset after the Jinja tag that starts at `start`, if one does and
+    /// it is closed.
+    fn jinja_end(&self, start: usize) -> Option<usize> {
+        let close: &[u8] = match self.bytes.get(start + 1)? {
+            b'{' => b"}}",
+            b'%' => b"%}",
+            b'#' => return find(self.bytes, start + 2, b"#}").map(|p| p + 2),
+            _ => return None,
+        };
+        // Skip quoted text first, since it may hold the closing delimiter. An
+        // unbalanced quote falls back to the first delimiter.
+        let mut i = start + 2;
+        while i < self.bytes.len() {
+            match self.bytes[i] {
+                q @ (b'\'' | b'"') => match find(self.bytes, i + 1, &[q]) {
+                    Some(p) => i = p + 1,
+                    None => break,
+                },
+                _ if self.at(i, close) => return Some(i + 2),
+                _ => i += 1,
+            }
+        }
+        find(self.bytes, start + 2, close).map(|p| p + 2)
+    }
+}
+
+fn find(haystack: &[u8], from: usize, needle: &[u8]) -> Option<usize> {
+    haystack
+        .get(from..)?
+        .windows(needle.len())
+        .position(|w| w == needle)
+        .map(|p| p + from)
+}
+
+/// True for `[a-zA-Z0-9_]`.
+#[inline]
+pub fn is_word_byte(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b == b'_'
+}
+
+/// The 1-indexed line and column of a byte offset. The column counts
+/// characters, so it matches what an editor shows on a line with accents.
+pub fn line_col(source: &str, offset: usize) -> (usize, usize) {
+    let mut offset = offset.min(source.len());
+    while !source.is_char_boundary(offset) {
+        offset -= 1;
+    }
+    let before = &source[..offset];
+    let line = before.bytes().filter(|&b| b == b'\n').count() + 1;
+    let line_start = before.rfind('\n').map_or(0, |p| p + 1);
+    (line, before[line_start..].chars().count() + 1)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The source with every skipped byte replaced by `~`.
+    fn masked(source: &str, dialect: Option<&str>) -> String {
+        let map = SkipMap::build(source, dialect);
+        assert_eq!(map.len(), source.len());
+        source
+            .bytes()
+            .enumerate()
+            .map(|(i, b)| if map.is_code(i) { b as char } else { '~' })
+            .collect()
+    }
+
+    #[test]
+    fn single_quoted_string_with_doubled_quote() {
+        assert_eq!(masked("a 'it''s' b", None), "a ~~~~~~~ b");
+    }
+
+    #[test]
+    fn string_spans_lines() {
+        assert_eq!(masked("'a  \nb' c", None), "~~~~~~~ c");
+    }
+
+    #[test]
+    fn backslash_escapes_only_where_the_dialect_has_them() {
+        let sql = r"'it\'s' x";
+        for d in ["mysql", "bigquery", "snowflake"] {
+            assert_eq!(masked(sql, Some(d)), "~~~~~~~ x", "{d}");
+        }
+        // Elsewhere the backslash is an ordinary character, so `\'` ends it.
+        assert_eq!(masked(r"'c:\' x", Some("postgres")), "~~~~~ x");
+    }
+
+    #[test]
+    fn escape_string_prefix_enables_backslashes() {
+        assert_eq!(masked(r"E'it\'s' x", Some("postgres")), "E~~~~~~~ x");
+        // `date'...'` ends in `e` but isn't the prefix.
+        assert_eq!(masked(r"date'\' x", Some("postgres")), "date~~~ x");
+    }
+
+    #[test]
+    fn dollar_quotes_with_and_without_a_tag() {
+        assert_eq!(masked("$$a 'b$$ c", Some("postgres")), "~~~~~~~~ c");
+        assert_eq!(
+            masked("$t$a $$ b$t$ c", Some("postgres")),
+            "~~~~~~~~~~~~ c"
+        );
+    }
+
+    #[test]
+    fn dollar_that_opens_no_string_is_code() {
+        for sql in ["$1 + $2", "v$session x$y", "a $$ b", "$1$ x $1$"] {
+            assert_eq!(masked(sql, None), sql);
+        }
+    }
+
+    #[test]
+    fn bigquery_triple_quotes() {
+        assert_eq!(
+            masked("'''it's a''' x", Some("bigquery")),
+            "~~~~~~~~~~~~ x"
+        );
+        assert_eq!(
+            masked("\"\"\"a \"b\" c\"\"\" x", Some("bigquery")),
+            "~~~~~~~~~~~~~ x"
+        );
+    }
+
+    #[test]
+    fn double_quotes_are_strings_or_identifiers_by_dialect() {
+        let region = |d| SkipMap::build("\"a\"", Some(d)).region(1);
+        assert_eq!(region("postgres"), Some(Region::QuotedIdentifier));
+        assert_eq!(region("bigquery"), Some(Region::String));
+    }
+
+    #[test]
+    fn comments() {
+        assert_eq!(masked("a -- b\nc", None), "a ~~~~\nc");
+        assert_eq!(masked("a /* b\n */ c", None), "a ~~~~~~~~ c");
+        assert_eq!(masked("a # b\nc", Some("mysql")), "a ~~~\nc");
+        assert_eq!(masked("a # b", Some("postgres")), "a # b");
+        assert_eq!(masked("a // b\nc", Some("snowflake")), "a ~~~~\nc");
+    }
+
+    #[test]
+    fn block_comments_nest_only_where_the_dialect_nests_them() {
+        let sql = "/* a /* b */ c */ d";
+        assert_eq!(masked(sql, Some("postgres")), "~~~~~~~~~~~~~~~~~ d");
+        assert_eq!(masked(sql, Some("mysql")), "~~~~~~~~~~~~ c */ d");
+    }
+
+    #[test]
+    fn jinja_tags() {
+        assert_eq!(masked("{{ ref('a') }} b", None), "~~~~~~~~~~~~~~ b");
+        assert_eq!(masked("{%- if x -%} b", None), "~~~~~~~~~~~~ b");
+        assert_eq!(masked("{# don't #} b", None), "~~~~~~~~~~~ b");
+        assert_eq!(masked("{{ '}}' }} b", None), "~~~~~~~~~~ b");
+    }
+
+    #[test]
+    fn jinja_inside_a_string_does_not_end_it() {
+        assert_eq!(masked("'{{ var('d') }}' b", None), "~~~~~~~~~~~~~~~~ b");
+    }
+
+    #[test]
+    fn unterminated_text() {
+        assert_eq!(masked("a 'b", None), "a ~~");
+        assert_eq!(masked("a /* b", None), "a ~~~~");
+        assert_eq!(masked("{{ a", None), "{{ a");
+        assert_eq!(masked(r"'a\", Some("mysql")), "~~~");
+    }
+
+    #[test]
+    fn past_the_end_is_neither_code_nor_skipped() {
+        let map = SkipMap::build("a", None);
+        assert!(!map.is_code(1));
+        assert!(!map.is_skipped(1));
+    }
+
+    #[test]
+    fn line_col_counts_characters() {
+        let sql = "SELECT 1\nFROM café x";
+        assert_eq!(line_col(sql, 0), (1, 1));
+        assert_eq!(line_col(sql, sql.find('x').unwrap()), (2, 11));
+        // Inside the two bytes of `é`, and past the end.
+        assert_eq!(line_col(sql, sql.find('é').unwrap() + 1), (2, 9));
+        assert_eq!(line_col(sql, 999), (2, 12));
+    }
+}

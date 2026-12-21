@@ -1,10 +1,13 @@
 pub mod config;
+pub mod scan;
 pub use config::Config;
+pub use scan::{line_col, Region, SkipMap};
 
 use sqlparser::ast::Statement;
 use sqlparser::dialect::{BigQueryDialect, GenericDialect, SnowflakeDialect, DuckDbDialect, PostgreSqlDialect, MySqlDialect, AnsiDialect};
 use sqlparser::parser::Parser;
 use std::path::PathBuf;
+use std::sync::OnceLock;
 
 /// A single lint violation produced by a Rule.
 pub struct Diagnostic {
@@ -24,6 +27,9 @@ pub struct FileContext {
     pub statements: Vec<Statement>,
     /// Parse error messages, if parsing failed.
     pub parse_errors: Vec<String>,
+    /// The dialect the file was parsed with, or `None` for the generic one.
+    pub dialect: Option<String>,
+    skip_map: OnceLock<SkipMap>,
 }
 
 impl FileContext {
@@ -46,7 +52,16 @@ impl FileContext {
             source: source.to_string(),
             statements,
             parse_errors,
+            dialect: dialect.map(str::to_string),
+            skip_map: OnceLock::new(),
         }
+    }
+
+    /// Which bytes of `source` are strings, comments or Jinja rather than SQL
+    /// code. Scanned once per file and shared by every rule.
+    pub fn skip_map(&self) -> &SkipMap {
+        self.skip_map
+            .get_or_init(|| SkipMap::build(&self.source, self.dialect.as_deref()))
     }
 
     /// Returns (1-indexed line number, line content) for each line.
