@@ -1,5 +1,5 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
-use crate::capitalisation::{is_word_char, SkipMap};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use crate::capitalisation::is_word_char;
 
 pub struct SetOperatorNewLine;
 
@@ -12,7 +12,7 @@ impl Rule for SetOperatorNewLine {
         let source = &ctx.source;
         let bytes = source.as_bytes();
         let len = bytes.len();
-        let skip_map = SkipMap::build(source);
+        let skip_map = ctx.skip_map();
         let mut diags = Vec::new();
         let mut i = 0;
 
@@ -22,12 +22,12 @@ impl Rule for SetOperatorNewLine {
                 continue;
             }
 
-            if let Some((kw_start, kw_end)) = try_set_op(bytes, &skip_map, i) {
+            if let Some((kw_start, kw_end)) = try_set_op(bytes, skip_map, i) {
                 // Skip ALL or DISTINCT after operator (horizontal whitespace only).
                 let mut after_kw = skip_ws_h(bytes, kw_end);
-                if let Some(e) = match_kw(bytes, &skip_map, after_kw, b"ALL") {
+                if let Some(e) = match_kw(bytes, skip_map, after_kw, b"ALL") {
                     after_kw = skip_ws_h(bytes, e);
-                } else if let Some(e) = match_kw(bytes, &skip_map, after_kw, b"DISTINCT") {
+                } else if let Some(e) = match_kw(bytes, skip_map, after_kw, b"DISTINCT") {
                     after_kw = skip_ws_h(bytes, e);
                 }
 

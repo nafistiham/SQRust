@@ -1,5 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
-use crate::capitalisation::SkipMap;
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct SpaceAroundBitwiseOperator;
 
@@ -9,18 +8,17 @@ impl Rule for SpaceAroundBitwiseOperator {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        find_violations(&ctx.source, self.name())
+        find_violations(&ctx.source, ctx.skip_map(), self.name())
     }
 }
 
 const BITWISE_OPS: &[u8] = &[b'&', b'|', b'^', b'~'];
 
-fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
+fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec<Diagnostic> {
     if source.is_empty() {
         return Vec::new();
     }
 
-    let skip = SkipMap::build(source);
     let bytes = source.as_bytes();
     let len = bytes.len();
     let mut diags = Vec::new();

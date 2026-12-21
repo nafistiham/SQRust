@@ -1,5 +1,4 @@
 use sqrust_core::{Diagnostic, FileContext, Rule};
-use crate::capitalisation::SkipMap;
 
 pub struct LeadingOperator;
 
@@ -10,7 +9,7 @@ impl Rule for LeadingOperator {
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
         let mut diags = Vec::new();
-        let skip_map = SkipMap::build(&ctx.source);
+        let skip_map = ctx.skip_map();
         let mut offset = 0;
 
         // Text-based scan: works even when ctx.parse_errors is non-empty.

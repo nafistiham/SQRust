@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 
 use crate::capitalisation::build_depth;
 
@@ -10,11 +10,11 @@ impl Rule for GroupByColumnPerLine {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        find_violations(&ctx.source, self.name())
+        find_violations(&ctx.source, ctx.skip_map(), self.name())
     }
 }
 
-fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
+fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec<Diagnostic> {
     if !source.contains('\n') {
         return Vec::new();
     }
@@ -25,12 +25,10 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
     }
 
     let bytes = source.as_bytes();
-    let len = bytes.len();
-    let skip = build_skip_set(bytes, len);
-    let depth = build_depth(bytes, &skip);
+    let depth = build_depth(bytes, skip);
 
     // Find GROUP BY position outside strings/comments
-    let group_by_start = match find_clause_start(&upper, &skip, b"GROUP", b"BY") {
+    let group_by_start = match find_clause_start(&upper, skip, b"GROUP", b"BY") {
         Some(pos) => pos,
         None => return Vec::new(),
     };
@@ -53,7 +51,7 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
 
         let line_skip_offset = source_offset_of_region_line(source, after_group_by, rel_line_idx);
 
-        if let Some(col) = find_inline_comma(line, line_skip_offset, &skip, &depth) {
+        if let Some(col) = find_inline_comma(line, line_skip_offset, skip, &depth) {
             diags.push(Diagnostic {
                 rule: rule_name,
                 message: "In multi-line GROUP BY, each column should be on its own line"
@@ -220,88 +218,4 @@ fn contains_keyword(upper: &str, keyword: &[u8]) -> bool {
 #[inline]
 fn is_word_char(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_'
-}
-
-/// Build a boolean skip-set: `skip[i] == true` means byte `i` is inside a
-/// string literal, quoted identifier, or comment.
-fn build_skip_set(bytes: &[u8], len: usize) -> Vec<bool> {
-    let mut skip = vec![false; len];
-    let mut i = 0;
-
-    while i < len {
-        // Single-quoted string
-        if bytes[i] == b'\'' {
-            skip[i] = true;
-            i += 1;
-            while i < len {
-                skip[i] = true;
-                if bytes[i] == b'\'' {
-                    if i + 1 < len && bytes[i + 1] == b'\'' {
-                        i += 1;
-                        skip[i] = true;
-                        i += 1;
-                        continue;
-                    }
-                    i += 1;
-                    break;
-                }
-                i += 1;
-            }
-            continue;
-        }
-
-        // Double-quoted identifier
-        if bytes[i] == b'"' {
-            skip[i] = true;
-            i += 1;
-            while i < len {
-                skip[i] = true;
-                if bytes[i] == b'"' {
-                    if i + 1 < len && bytes[i + 1] == b'"' {
-                        i += 1;
-                        skip[i] = true;
-                        i += 1;
-                        continue;
-                    }
-                    i += 1;
-                    break;
-                }
-                i += 1;
-            }
-            continue;
-        }
-
-        // Block comment
-        if i + 1 < len && bytes[i] == b'/' && bytes[i + 1] == b'*' {
-            skip[i] = true;
-            skip[i + 1] = true;
-            i += 2;
-            while i < len {
-                skip[i] = true;
-                if i + 1 < len && bytes[i] == b'*' && bytes[i + 1] == b'/' {
-                    skip[i + 1] = true;
-                    i += 2;
-                    break;
-                }
-                i += 1;
-            }
-            continue;
-        }
-
-        // Line comment
-        if i + 1 < len && bytes[i] == b'-' && bytes[i + 1] == b'-' {
-            skip[i] = true;
-            skip[i + 1] = true;
-            i += 2;
-            while i < len && bytes[i] != b'\n' {
-                skip[i] = true;
-                i += 1;
-            }
-            continue;
-        }
-
-        i += 1;
-    }
-
-    skip
 }

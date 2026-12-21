@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct WhereOnNewLine;
 
@@ -8,11 +8,11 @@ impl Rule for WhereOnNewLine {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        find_violations(&ctx.source, self.name())
+        find_violations(&ctx.source, ctx.skip_map(), self.name())
     }
 }
 
-fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
+fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec<Diagnostic> {
     let bytes = source.as_bytes();
     let len = bytes.len();
 
@@ -20,7 +20,6 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
         return Vec::new();
     }
 
-    let skip = build_skip_set(bytes, len);
     let mut diags = Vec::new();
 
     for (line_idx, line) in source.split('\n').enumerate() {
@@ -28,11 +27,11 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
         let line_offset = line_offset_in_source(source, line_idx);
         let line_upper = line.to_uppercase();
 
-        if !line_contains_keyword(&line_upper, line_offset, b"FROM", 4, &skip) {
+        if !line_contains_keyword(&line_upper, line_offset, b"FROM", 4, skip) {
             continue;
         }
 
-        if !line_contains_keyword(&line_upper, line_offset, b"WHERE", 5, &skip) {
+        if !line_contains_keyword(&line_upper, line_offset, b"WHERE", 5, skip) {
             continue;
         }
 
@@ -93,88 +92,4 @@ fn line_contains_keyword(
 #[inline]
 fn is_word_char(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_'
-}
-
-/// Build a boolean skip-set: `skip[i] == true` means byte `i` is inside a
-/// single-quoted string, double-quoted identifier, block comment, or line comment.
-fn build_skip_set(bytes: &[u8], len: usize) -> Vec<bool> {
-    let mut skip = vec![false; len];
-    let mut i = 0;
-
-    while i < len {
-        // Single-quoted string: '...' with '' escape.
-        if bytes[i] == b'\'' {
-            skip[i] = true;
-            i += 1;
-            while i < len {
-                skip[i] = true;
-                if bytes[i] == b'\'' {
-                    if i + 1 < len && bytes[i + 1] == b'\'' {
-                        i += 1;
-                        skip[i] = true;
-                        i += 1;
-                        continue;
-                    }
-                    i += 1;
-                    break;
-                }
-                i += 1;
-            }
-            continue;
-        }
-
-        // Double-quoted identifier: "..." with "" escape.
-        if bytes[i] == b'"' {
-            skip[i] = true;
-            i += 1;
-            while i < len {
-                skip[i] = true;
-                if bytes[i] == b'"' {
-                    if i + 1 < len && bytes[i + 1] == b'"' {
-                        i += 1;
-                        skip[i] = true;
-                        i += 1;
-                        continue;
-                    }
-                    i += 1;
-                    break;
-                }
-                i += 1;
-            }
-            continue;
-        }
-
-        // Block comment: /* ... */
-        if i + 1 < len && bytes[i] == b'/' && bytes[i + 1] == b'*' {
-            skip[i] = true;
-            skip[i + 1] = true;
-            i += 2;
-            while i < len {
-                skip[i] = true;
-                if i + 1 < len && bytes[i] == b'*' && bytes[i + 1] == b'/' {
-                    skip[i + 1] = true;
-                    i += 2;
-                    break;
-                }
-                i += 1;
-            }
-            continue;
-        }
-
-        // Line comment: -- to end of line.
-        if i + 1 < len && bytes[i] == b'-' && bytes[i + 1] == b'-' {
-            skip[i] = true;
-            skip[i + 1] = true;
-            i += 2;
-            while i < len && bytes[i] != b'\n' {
-                skip[i] = true;
-                i += 1;
-            }
-            continue;
-        }
-
-        i += 1;
-    }
-
-    skip
 }

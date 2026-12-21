@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct ParenthesisSpacing;
 
@@ -8,18 +8,18 @@ impl Rule for ParenthesisSpacing {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        find_violations(&ctx.source, self.name())
+        find_violations(&ctx.source, ctx.skip_map(), self.name())
     }
 
     fn fix(&self, ctx: &FileContext) -> Option<String> {
-        let violations = find_violations(&ctx.source, self.name());
+        let violations = find_violations(&ctx.source, ctx.skip_map(), self.name());
         if violations.is_empty() {
             return None;
         }
 
         let bytes = ctx.source.as_bytes();
         let len = bytes.len();
-        let skip = build_skip_set(bytes, len);
+        let skip = ctx.skip_map();
 
         let mut result: Vec<u8> = Vec::with_capacity(len);
         let mut i = 0;
@@ -82,10 +82,9 @@ fn is_indentation_before(bytes: &[u8], idx: usize) -> bool {
 }
 
 /// Scans the source for paren spacing violations.
-fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
+fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec<Diagnostic> {
     let bytes = source.as_bytes();
     let len = bytes.len();
-    let skip = build_skip_set(bytes, len);
 
     let mut diags = Vec::new();
 
@@ -126,92 +125,6 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
     }
 
     diags
-}
-
-/// Builds a boolean skip-set (indexed by byte offset).
-/// A byte is in the skip set if it lies inside:
-///   - a single-quoted string `'...'` (with `''` escaping)
-///   - a double-quoted identifier `"..."` (with `""` escaping)
-///   - a block comment `/* ... */`
-///   - a line comment `-- ...` (until newline)
-fn build_skip_set(bytes: &[u8], len: usize) -> Vec<bool> {
-    let mut skip = vec![false; len];
-    let mut i = 0;
-
-    while i < len {
-        // Single-quoted string
-        if bytes[i] == b'\'' {
-            let start = i;
-            i += 1;
-            while i < len {
-                if bytes[i] == b'\'' {
-                    if i + 1 < len && bytes[i + 1] == b'\'' {
-                        // Escaped quote `''`
-                        skip[start..=i + 1].fill(true);
-                        i += 2;
-                        continue;
-                    }
-                    // Closing quote
-                    skip[start..=i].fill(true);
-                    i += 1;
-                    break;
-                }
-                i += 1;
-            }
-            continue;
-        }
-
-        // Double-quoted identifier
-        if bytes[i] == b'"' {
-            let start = i;
-            i += 1;
-            while i < len {
-                if bytes[i] == b'"' {
-                    if i + 1 < len && bytes[i + 1] == b'"' {
-                        // Escaped quote `""`
-                        skip[start..=i + 1].fill(true);
-                        i += 2;
-                        continue;
-                    }
-                    // Closing quote
-                    skip[start..=i].fill(true);
-                    i += 1;
-                    break;
-                }
-                i += 1;
-            }
-            continue;
-        }
-
-        // Block comment `/* ... */`
-        if i + 1 < len && bytes[i] == b'/' && bytes[i + 1] == b'*' {
-            let start = i;
-            i += 2;
-            while i + 1 < len {
-                if bytes[i] == b'*' && bytes[i + 1] == b'/' {
-                    skip[start..=i + 1].fill(true);
-                    i += 2;
-                    break;
-                }
-                i += 1;
-            }
-            continue;
-        }
-
-        // Line comment `-- ...`
-        if i + 1 < len && bytes[i] == b'-' && bytes[i + 1] == b'-' {
-            let start = i;
-            while i < len && bytes[i] != b'\n' {
-                i += 1;
-            }
-            skip[start..i].fill(true);
-            continue;
-        }
-
-        i += 1;
-    }
-
-    skip
 }
 
 /// Converts a byte offset into a 1-indexed (line, col) pair.

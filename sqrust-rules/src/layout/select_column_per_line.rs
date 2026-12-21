@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 
 use crate::capitalisation::build_depth;
 
@@ -10,11 +10,11 @@ impl Rule for SelectColumnPerLine {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        find_violations(&ctx.source, self.name())
+        find_violations(&ctx.source, ctx.skip_map(), self.name())
     }
 }
 
-fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
+fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec<Diagnostic> {
     let bytes = source.as_bytes();
     let len = bytes.len();
 
@@ -22,8 +22,7 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
         return Vec::new();
     }
 
-    let skip = build_skip_set(bytes, len);
-    let depth = build_depth(bytes, &skip);
+    let depth = build_depth(bytes, skip);
     let lines: Vec<&str> = source.split('\n').collect();
     let line_count = lines.len();
     let mut diags = Vec::new();
@@ -35,7 +34,7 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
         let line_offset = offset_of_line(&lines, i);
         let line_upper = lines[i].to_uppercase();
 
-        if !contains_keyword_on_line(&line_upper, "SELECT", lines[i], line_offset, &skip) {
+        if !contains_keyword_on_line(&line_upper, "SELECT", lines[i], line_offset, skip) {
             i += 1;
             continue;
         }
@@ -52,16 +51,16 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
             let candidate_upper = lines[i].to_uppercase();
 
             // Check if this line ends the SELECT list.
-            if line_starts_clause(&candidate_upper, lines[i], candidate_offset, &skip) {
+            if line_starts_clause(&candidate_upper, lines[i], candidate_offset, skip) {
                 break;
             }
 
             // This line is inside the SELECT list. Check if it has a comma
             // that is NOT the last non-whitespace/comment character on the line —
             // which would indicate multiple columns on the same line.
-            if has_inline_comma(lines[i], candidate_offset, &skip, &depth) {
+            if has_inline_comma(lines[i], candidate_offset, skip, &depth) {
                 // Find the column of the comma.
-                let col = find_inline_comma_col(lines[i], candidate_offset, &skip, &depth);
+                let col = find_inline_comma_col(lines[i], candidate_offset, skip, &depth);
                 diags.push(Diagnostic {
                     rule: rule_name,
                     message: "Multiple SELECT columns on one line; prefer placing each column expression on its own line".to_string(),
@@ -208,88 +207,4 @@ fn find_inline_comma_col(line: &str, line_offset: usize, skip: &[bool], depth: &
 #[inline]
 fn is_word_char(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_'
-}
-
-/// Build a boolean skip-set: `skip[i] == true` means byte `i` is inside a
-/// single-quoted string, double-quoted identifier, block comment, or line comment.
-fn build_skip_set(bytes: &[u8], len: usize) -> Vec<bool> {
-    let mut skip = vec![false; len];
-    let mut i = 0;
-
-    while i < len {
-        // Single-quoted string: '...' with '' escape.
-        if bytes[i] == b'\'' {
-            skip[i] = true;
-            i += 1;
-            while i < len {
-                skip[i] = true;
-                if bytes[i] == b'\'' {
-                    if i + 1 < len && bytes[i + 1] == b'\'' {
-                        i += 1;
-                        skip[i] = true;
-                        i += 1;
-                        continue;
-                    }
-                    i += 1;
-                    break;
-                }
-                i += 1;
-            }
-            continue;
-        }
-
-        // Double-quoted identifier: "..." with "" escape.
-        if bytes[i] == b'"' {
-            skip[i] = true;
-            i += 1;
-            while i < len {
-                skip[i] = true;
-                if bytes[i] == b'"' {
-                    if i + 1 < len && bytes[i + 1] == b'"' {
-                        i += 1;
-                        skip[i] = true;
-                        i += 1;
-                        continue;
-                    }
-                    i += 1;
-                    break;
-                }
-                i += 1;
-            }
-            continue;
-        }
-
-        // Block comment: /* ... */
-        if i + 1 < len && bytes[i] == b'/' && bytes[i + 1] == b'*' {
-            skip[i] = true;
-            skip[i + 1] = true;
-            i += 2;
-            while i < len {
-                skip[i] = true;
-                if i + 1 < len && bytes[i] == b'*' && bytes[i + 1] == b'/' {
-                    skip[i + 1] = true;
-                    i += 2;
-                    break;
-                }
-                i += 1;
-            }
-            continue;
-        }
-
-        // Line comment: -- to end of line.
-        if i + 1 < len && bytes[i] == b'-' && bytes[i + 1] == b'-' {
-            skip[i] = true;
-            skip[i + 1] = true;
-            i += 2;
-            while i < len && bytes[i] != b'\n' {
-                skip[i] = true;
-                i += 1;
-            }
-            continue;
-        }
-
-        i += 1;
-    }
-
-    skip
 }

@@ -1,6 +1,5 @@
 use sqrust_core::{Diagnostic, FileContext, Rule};
 
-use crate::capitalisation::SkipMap;
 
 pub struct ClauseOnNewLine;
 
@@ -29,7 +28,7 @@ impl Rule for ClauseOnNewLine {
         }
 
         let bytes = src.as_bytes();
-        let skip = SkipMap::build(src);
+        let skip = ctx.skip_map();
 
         // Paren nesting depth immediately before each byte, counting only
         // real code. Clause keywords nested inside parentheses belong to a

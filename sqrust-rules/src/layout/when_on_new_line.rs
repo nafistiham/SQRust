@@ -1,5 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
-use crate::capitalisation::SkipMap;
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct WhenOnNewLine;
 
@@ -9,11 +8,11 @@ impl Rule for WhenOnNewLine {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        find_violations(&ctx.source, self.name())
+        find_violations(&ctx.source, ctx.skip_map(), self.name())
     }
 }
 
-fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
+fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec<Diagnostic> {
     // Only check multi-line queries.
     if !source.contains('\n') {
         return Vec::new();
@@ -24,7 +23,6 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
         return Vec::new();
     }
 
-    let skip = SkipMap::build(source);
     let mut diags = Vec::new();
 
     let mut line_start_offset = 0usize;

@@ -1,5 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
-use crate::capitalisation::SkipMap;
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct SpaceAroundEquals;
 
@@ -9,7 +8,7 @@ impl Rule for SpaceAroundEquals {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        find_violations(&ctx.source, self.name())
+        find_violations(&ctx.source, ctx.skip_map(), self.name())
     }
 
     fn fix(&self, ctx: &FileContext) -> Option<String> {
@@ -20,7 +19,7 @@ impl Rule for SpaceAroundEquals {
             return None;
         }
 
-        let skip_map = SkipMap::build(source);
+        let skip_map = ctx.skip_map();
         let mut result: Vec<u8> = Vec::with_capacity(len + 16);
         let mut changed = false;
         let mut i = 0;
@@ -87,14 +86,13 @@ impl Rule for SpaceAroundEquals {
     }
 }
 
-fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
+fn find_violations(source: &str, skip_map: &SkipMap, rule_name: &'static str) -> Vec<Diagnostic> {
     let bytes = source.as_bytes();
     let len = bytes.len();
     if len == 0 {
         return Vec::new();
     }
 
-    let skip_map = SkipMap::build(source);
     let mut diags = Vec::new();
 
     for i in 0..len {

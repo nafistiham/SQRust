@@ -1,5 +1,4 @@
 use sqrust_core::{Diagnostic, FileContext, Rule};
-use crate::capitalisation::SkipMap;
 
 pub struct SpaceBeforeComma;
 
@@ -15,7 +14,7 @@ impl Rule for SpaceBeforeComma {
             return Vec::new();
         }
 
-        let skip_map = SkipMap::build(&ctx.source);
+        let skip_map = ctx.skip_map();
         let mut diags = Vec::new();
 
         for i in 0..len {
@@ -95,7 +94,7 @@ impl Rule for SpaceBeforeComma {
             return None;
         }
 
-        let skip_map = SkipMap::build(&ctx.source);
+        let skip_map = ctx.skip_map();
         let mut result = Vec::with_capacity(len);
         let mut changed = false;
 

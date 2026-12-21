@@ -1,5 +1,5 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
-use crate::capitalisation::{is_word_char, SkipMap};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use crate::capitalisation::is_word_char;
 
 pub struct SelectTargetNewLine;
 
@@ -12,7 +12,7 @@ impl Rule for SelectTargetNewLine {
         let source = &ctx.source;
         let bytes = source.as_bytes();
         let len = bytes.len();
-        let skip_map = SkipMap::build(source);
+        let skip_map = ctx.skip_map();
         let mut diags = Vec::new();
         let mut i = 0;
 
@@ -22,16 +22,16 @@ impl Rule for SelectTargetNewLine {
                 continue;
             }
 
-            if let Some(after_select) = match_kw(bytes, &skip_map, i, b"SELECT") {
+            if let Some(after_select) = match_kw(bytes, skip_map, i, b"SELECT") {
                 // Skip DISTINCT or ALL.
                 let mut pos = skip_ws(bytes, after_select);
-                if let Some(p) = match_kw(bytes, &skip_map, pos, b"DISTINCT") {
+                if let Some(p) = match_kw(bytes, skip_map, pos, b"DISTINCT") {
                     pos = skip_ws(bytes, p);
-                } else if let Some(p) = match_kw(bytes, &skip_map, pos, b"ALL") {
+                } else if let Some(p) = match_kw(bytes, skip_map, pos, b"ALL") {
                     pos = skip_ws(bytes, p);
                 }
 
-                if let Some(violation_pos) = scan_select_targets(bytes, &skip_map, pos) {
+                if let Some(violation_pos) = scan_select_targets(bytes, skip_map, pos) {
                     let (line, col) = offset_to_line_col(source, violation_pos);
                     diags.push(Diagnostic {
                         rule: "Layout/SelectTargetNewLine",
