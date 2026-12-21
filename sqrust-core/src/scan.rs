@@ -7,7 +7,7 @@
 //! edits the inside of a string. There is now one implementation, and it knows
 //! the dialect.
 
-use std::ops::Deref;
+use std::ops::{Deref, Range};
 
 /// What a byte of the source belongs to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -34,6 +34,8 @@ struct Lexis {
     hash_comments: bool,
     slash_comments: bool,
     nested_comments: bool,
+    /// `--` starts a comment only before whitespace, so `5--1` is arithmetic.
+    dash_comment_needs_space: bool,
 }
 
 impl Lexis {
@@ -50,6 +52,7 @@ impl Lexis {
                 backslash_escapes: true,
                 double_quote_is_string: true,
                 hash_comments: true,
+                dash_comment_needs_space: true,
                 ..Lexis::default()
             },
             Some("snowflake") => Lexis {
@@ -145,7 +148,7 @@ impl Scanner<'_> {
     /// Classify whatever starts at `i` and return the offset after it.
     fn step(&mut self, i: usize) -> usize {
         match self.bytes[i] {
-            b'-' if self.at(i, b"--") => self.line_comment(i),
+            b'-' if self.at(i, b"--") && self.dashes_open_comment(i) => self.line_comment(i),
             b'#' if self.lexis.hash_comments => self.line_comment(i),
             b'/' if self.at(i, b"/*") => self.block_comment(i),
             b'/' if self.lexis.slash_comments && self.at(i, b"//") => self.line_comment(i),
@@ -164,6 +167,14 @@ impl Scanner<'_> {
             },
             _ => i + 1,
         }
+    }
+
+    fn dashes_open_comment(&self, start: usize) -> bool {
+        !self.lexis.dash_comment_needs_space
+            || match self.bytes.get(start + 2) {
+                Some(b) => b.is_ascii_whitespace() || b.is_ascii_control(),
+                None => true,
+            }
     }
 
     fn line_comment(&mut self, start: usize) -> usize {
@@ -308,6 +319,56 @@ pub fn line_col(source: &str, offset: usize) -> (usize, usize) {
     (line, before[line_start..].chars().count() + 1)
 }
 
+/// One line of a source text, as byte offsets.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LineSpan {
+    pub start: usize,
+    /// End of the text, before `\n` or `\r\n`.
+    pub end: usize,
+    /// Start of the next line, after the line ending.
+    pub next: usize,
+}
+
+/// The lines of `source`, each with its own line ending kept apart. Like
+/// `str::lines`, there is no empty line after a final newline.
+pub fn line_spans(source: &str) -> impl Iterator<Item = LineSpan> + '_ {
+    let mut start = 0;
+    std::iter::from_fn(move || {
+        if start >= source.len() {
+            return None;
+        }
+        let (text_end, next) = match source[start..].find('\n') {
+            Some(p) => (start + p, start + p + 1),
+            None => (source.len(), source.len()),
+        };
+        let has_cr = next > text_end && source[start..text_end].ends_with('\r');
+        let line = LineSpan {
+            start,
+            end: text_end - usize::from(has_cr),
+            next,
+        };
+        start = next;
+        Some(line)
+    })
+}
+
+/// Replace byte ranges of `source`, given in ascending order without overlap.
+/// Returns `None` when that changes nothing, which is what `Rule::fix` expects.
+///
+/// Fixes should go through here. Building the output by hand is how earlier
+/// ones came to split multi-byte characters and rewrite line endings.
+pub fn apply_edits<S: AsRef<str>>(source: &str, edits: &[(Range<usize>, S)]) -> Option<String> {
+    let mut out = String::with_capacity(source.len() + edits.len());
+    let mut from = 0;
+    for (range, text) in edits {
+        out.push_str(&source[from..range.start]);
+        out.push_str(text.as_ref());
+        from = range.end;
+    }
+    out.push_str(&source[from..]);
+    (out != source).then_some(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -392,6 +453,33 @@ mod tests {
         assert_eq!(masked("a # b\nc", Some("mysql")), "a ~~~\nc");
         assert_eq!(masked("a # b", Some("postgres")), "a # b");
         assert_eq!(masked("a // b\nc", Some("snowflake")), "a ~~~~\nc");
+    }
+
+    #[test]
+    fn mysql_dashes_need_a_space_to_open_a_comment() {
+        assert_eq!(masked("5--1 -- b", Some("mysql")), "5--1 ~~~~");
+        assert_eq!(masked("5--1", None), "5~~~");
+        assert_eq!(masked("a --", Some("mysql")), "a ~~");
+    }
+
+    #[test]
+    fn line_spans_keep_each_line_ending_apart() {
+        let spans: Vec<_> = line_spans("a\r\n\nbc")
+            .map(|l| (l.start, l.end, l.next))
+            .collect();
+        assert_eq!(spans, [(0, 1, 3), (3, 3, 4), (4, 6, 6)]);
+        assert_eq!(line_spans("a\n").count(), 1);
+        assert_eq!(line_spans("").count(), 0);
+    }
+
+    #[test]
+    fn apply_edits_replaces_ranges_and_reports_no_change() {
+        assert_eq!(
+            apply_edits("é != b", &[(3..5, "<>")]),
+            Some("é <> b".to_string())
+        );
+        assert_eq!(apply_edits("ab", &[(0..1, "a")]), None);
+        assert_eq!(apply_edits::<&str>("ab", &[]), None);
     }
 
     #[test]
