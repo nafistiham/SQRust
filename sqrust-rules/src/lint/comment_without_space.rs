@@ -7,6 +7,11 @@ impl Rule for CommentWithoutSpace {
         "Lint/CommentWithoutSpace"
     }
 
+    /// `Layout/CommentSpacing` checks the same thing, and can fix it.
+    fn enabled_by_default(&self) -> bool {
+        false
+    }
+
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
         find_violations(&ctx.source, self.name())
     }
@@ -51,11 +56,14 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
             i += 2;
 
             // Check character immediately after /*
-            // Exceptions: */ (empty comment /**/ or /**/), space, newline
+            // Exceptions: */ (empty comment /**/), space, newline, and the marks of
+            // an optimizer hint /*+ */ and of code that only MySQL runs /*! */. A
+            // space would turn those two into plain comments.
             if i < len {
                 let next = bytes[i];
                 let is_close_star = next == b'*' && i + 1 < len && bytes[i + 1] == b'/';
-                if next != b' ' && next != b'\t' && next != b'\n' && next != b'\r' && !is_close_star {
+                let is_directive = next == b'+' || next == b'!';
+                if next != b' ' && next != b'\t' && next != b'\n' && next != b'\r' && !is_close_star && !is_directive {
                     let col = source[line_start..comment_start].chars().count() + 1;
                     diags.push(Diagnostic {
                         rule: rule_name,
@@ -96,10 +104,10 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
             }
 
             // Check character immediately after --
-            // OK: end of input, newline (empty comment), space, tab
+            // OK: end of input, newline (empty comment), space, tab, optimizer hint
             if i < len {
                 let next = bytes[i];
-                if next != b' ' && next != b'\t' && next != b'\n' && next != b'\r' {
+                if next != b' ' && next != b'\t' && next != b'\n' && next != b'\r' && next != b'+' {
                     let col = source[line_start..comment_start].chars().count() + 1;
                     diags.push(Diagnostic {
                         rule: rule_name,

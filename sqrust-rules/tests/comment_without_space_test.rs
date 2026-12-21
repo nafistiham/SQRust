@@ -129,3 +129,25 @@ fn line_comment_in_string_no_violation() {
     let diags = check(sql);
     assert!(diags.is_empty());
 }
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    CommentWithoutSpace.check(&FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect)))
+}
+
+#[test]
+fn off_by_default_since_layout_comment_spacing_does_the_same() {
+    assert!(!CommentWithoutSpace.enabled_by_default());
+}
+
+#[test]
+fn an_optimizer_hint_is_not_a_plain_comment() {
+    for sql in [
+        "SELECT /*+ MAX_EXECUTION_TIME(1000) */ id FROM users;",
+        "SELECT /*+MAX_EXECUTION_TIME(1000) */ id FROM users;",
+        "SELECT --+ INDEX(users)\n id FROM users;",
+        "/*!40101 SET NAMES utf8 */;",
+    ] {
+        assert!(check_in("mysql", sql).is_empty(), "{sql}");
+    }
+    assert_eq!(check_in("mysql", "SELECT /*x+ y */ id FROM users").len(), 1);
+}
