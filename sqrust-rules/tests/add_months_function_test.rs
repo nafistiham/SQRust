@@ -147,3 +147,25 @@ fn standard_interval_no_violation() {
     let diags = check("SELECT col + INTERVAL 3 MONTH FROM t");
     assert!(diags.is_empty());
 }
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    AddMonthsFunction.check(&ctx)
+}
+
+#[test]
+fn a_function_the_dialect_has_is_fine() {
+    assert!(check_in(
+        "snowflake",
+        "SELECT ADD_MONTHS(order_date, 1) AS nm, MONTHS_BETWEEN(a, b) AS n FROM orders"
+    )
+    .is_empty());
+    assert_eq!(
+        check_in(
+            "postgres",
+            "SELECT ADD_MONTHS(order_date, 1) AS nm FROM orders"
+        )
+        .len(),
+        1
+    );
+}
