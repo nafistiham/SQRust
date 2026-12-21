@@ -128,3 +128,22 @@ fn empty_source_no_violation() {
     let diags = check("");
     assert!(diags.is_empty());
 }
+
+#[test]
+fn comma_in_a_comment_or_jinja_tag_no_violation() {
+    assert!(check("SELECT a /*\n, b\n*/\nFROM t\n").is_empty());
+    assert!(check("{{ config(\n    a=1\n    , b=2\n) }}\nSELECT 1\n").is_empty());
+}
+
+#[test]
+fn apostrophe_in_a_comment_does_not_hide_the_comma() {
+    let diags = check("-- don't\nSELECT a\n  , b\nFROM t\n");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (3, 3));
+}
+
+#[test]
+fn comma_after_a_jinja_block_tag_no_violation() {
+    let sql = "SELECT\n{% for c in cs %}\n  {{ c }}\n  {% if not loop.last %},{% endif %}\n{% endfor %}\nFROM t\n";
+    assert!(check(sql).is_empty());
+}
