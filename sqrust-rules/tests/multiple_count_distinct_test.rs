@@ -103,3 +103,37 @@ fn no_aggregates_no_violation() {
     let diags = check("SELECT MAX(a), MIN(b) FROM t");
     assert!(diags.is_empty());
 }
+
+#[test]
+fn views_new_tables_and_inserts_are_checked() {
+    let query = "SELECT COUNT(DISTINCT a) AS x, COUNT(DISTINCT b) AS y FROM t";
+    for start in [
+        "",
+        "CREATE VIEW v AS ",
+        "CREATE TABLE v AS ",
+        "INSERT INTO v ",
+    ] {
+        assert_eq!(check(&format!("{start}{query}")).len(), 1, "{start}");
+    }
+}
+
+#[test]
+fn position_is_that_of_the_offending_part() {
+    let diags =
+        check("SELECT a FROM t;\nSELECT COUNT(DISTINCT a) AS x, COUNT(DISTINCT b) AS y FROM t");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 1));
+}
+
+#[test]
+fn is_off_by_default() {
+    // The counts are exact, so this is only about speed.
+    assert!(!MultipleCountDistinct.enabled_by_default());
+}
+
+#[test]
+fn message_does_not_claim_wrong_results() {
+    let diags = check("SELECT COUNT(DISTINCT a), COUNT(DISTINCT b) FROM t");
+    assert!(diags[0].message.contains("slow"));
+    assert!(!diags[0].message.contains("incorrect"));
+}
