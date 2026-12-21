@@ -117,3 +117,43 @@ fn char_at_end_of_line_flagged() {
     assert_eq!(diags.len(), 1);
     assert_eq!(diags[0].line, 2);
 }
+
+/// Check the way a user of this dialect would.
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    assert_eq!(ctx.parse_errors, Vec::<String>::new(), "{sql}");
+    NoCharType.check(&ctx)
+}
+
+#[test]
+fn char_that_is_not_a_type() {
+    for sql in [
+        "SELECT CHAR(65);",
+        "SELECT a, CONCAT(CHAR(65), CHAR(66)) FROM t WHERE b = CHAR(10)",
+        "SELECT a.char, b char FROM a",
+        "SELECT CAST(a AS INT) AS char FROM t",
+        "CREATE TABLE t (a CHARACTER VARYING(5), b CHAR VARYING(5))",
+    ] {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+    assert!(check_in("mysql", "SELECT CHAR(65);").is_empty());
+}
+
+#[test]
+fn char_type_outside_create_table() {
+    for (sql, col) in [
+        ("SELECT CAST(a AS CHAR(5)) FROM t", 18),
+        ("SELECT a::CHAR(5) FROM t", 11),
+        ("SELECT CONVERT(CHAR(5), a) FROM t", 16),
+        ("ALTER TABLE t ADD COLUMN c CHAR(5)", 28),
+        (
+            "CREATE TABLE t (id INT DEFAULT CAST(1 AS INT), \"c\" CHAR(5))",
+            52,
+        ),
+    ] {
+        let found: Vec<_> = check(sql).iter().map(|d| d.col).collect();
+        assert_eq!(found, [col], "{sql}");
+    }
+    let sql = "ALTER TABLE t CHANGE COLUMN a b CHAR(5)";
+    assert_eq!(check_in("mysql", sql).len(), 1);
+}

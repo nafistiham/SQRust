@@ -101,3 +101,39 @@ fn smallmoney_case_insensitive() {
     let diags_mixed = check("CREATE TABLE t (a SmallMoney)");
     assert_eq!(diags_mixed.len(), 1, "SmallMoney (mixed) should trigger");
 }
+
+#[test]
+fn money_that_is_not_a_type() {
+    for sql in [
+        "SELECT money FROM accounts;",
+        "SELECT a.money, amount money FROM accounts a WHERE money > 1",
+        "SELECT SUM(amount) AS money FROM accounts GROUP BY money",
+        "SELECT CAST(a AS INT) AS money FROM t",
+        "SELECT money::int FROM t",
+        "INSERT INTO accounts (id, money) VALUES (1, 2)",
+        "CREATE TABLE money (id INT, money INT, PRIMARY KEY (id, money))",
+        "ALTER TABLE money ADD COLUMN money INT",
+        "ALTER TABLE t DROP COLUMN money",
+        "ALTER TABLE t ADD CONSTRAINT money CHECK (a > 1)",
+        "CREATE TYPE money AS (amount INT)",
+        "CREATE TABLE t AS SELECT a, b money FROM money",
+    ] {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn money_type_outside_create_table() {
+    for (sql, col) in [
+        ("SELECT CAST(money AS MONEY) FROM t", 22),
+        ("SELECT a::money FROM t", 11),
+        ("SELECT CONVERT(MONEY, a) FROM t", 16),
+        ("ALTER TABLE t ADD COLUMN a MONEY", 28),
+        ("ALTER TABLE t ALTER COLUMN a TYPE MONEY", 35),
+        ("DECLARE @a MONEY", 12),
+        ("CREATE TABLE t (id INT, money SMALLMONEY)", 31),
+    ] {
+        let found: Vec<_> = check(sql).iter().map(|d| d.col).collect();
+        assert_eq!(found, [col], "{sql}");
+    }
+}

@@ -1,9 +1,7 @@
-use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
+use super::no_char_type::types;
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 
 pub struct NoMoneyType;
-
-const MSG_MONEY: &str = "Avoid MONEY type — use DECIMAL or NUMERIC for portability";
-const MSG_SMALLMONEY: &str = "Avoid SMALLMONEY type — use DECIMAL or NUMERIC for portability";
 
 impl Rule for NoMoneyType {
     fn name(&self) -> &'static str {
@@ -11,70 +9,17 @@ impl Rule for NoMoneyType {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        find_violations(&ctx.source, ctx.skip_map(), self.name())
-    }
-}
-
-struct Keyword {
-    pattern: &'static [u8],
-    message: &'static str,
-}
-
-fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec<Diagnostic> {
-    if source.is_empty() {
-        return Vec::new();
-    }
-
-    let lower = source.to_ascii_lowercase();
-    let bytes = lower.as_bytes();
-    let len = bytes.len();
-
-    // Check SMALLMONEY before MONEY so the longer keyword is tested first.
-    // This avoids matching "MONEY" inside "SMALLMONEY" at the same position.
-    let keywords: &[Keyword] = &[
-        Keyword { pattern: b"smallmoney", message: MSG_SMALLMONEY },
-        Keyword { pattern: b"money",      message: MSG_MONEY },
-    ];
-
-    let mut diags = Vec::new();
-    let mut i = 0;
-
-    'outer: while i < len {
-        if skip.is_skipped(i) {
-            i += 1;
-            continue;
-        }
-
-        for kw in keywords {
-            let kw_len = kw.pattern.len();
-            if i + kw_len > len {
-                continue;
-            }
-            if &bytes[i..i + kw_len] != kw.pattern {
-                continue;
-            }
-
-            // Word boundary before
-            let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
-            // Word boundary after
-            let after_pos = i + kw_len;
-            let after_ok = after_pos >= len || !is_word_byte(bytes[after_pos]);
-
-            if before_ok && after_ok {
-                let (line, col) = line_col(source, i);
-                diags.push(Diagnostic {
-                    rule: rule_name,
-                    message: kw.message.to_string(),
+        types(ctx, &["MONEY", "SMALLMONEY"])
+            .into_iter()
+            .map(|(name, i)| {
+                let (line, col) = line_col(&ctx.source, ctx.tokens()[i].start);
+                Diagnostic {
+                    rule: self.name(),
+                    message: format!("Avoid {name} type — use DECIMAL or NUMERIC for portability"),
                     line,
                     col,
-                });
-                i = after_pos;
-                continue 'outer;
-            }
-        }
-
-        i += 1;
+                }
+            })
+            .collect()
     }
-
-    diags
 }
