@@ -126,3 +126,63 @@ fn line_col_nonzero() {
     assert!(diags[0].line >= 1, "line must be >= 1");
     assert!(diags[0].col >= 1, "col must be >= 1");
 }
+
+// ── by dialect ───────────────────────────────────────────────────────────────
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    assert!(ctx.parse_errors.is_empty(), "{:?}", ctx.parse_errors);
+    SubqueryInJoinCondition.check(&ctx)
+}
+
+#[test]
+fn subquery_after_a_comparison_one_violation() {
+    let sql = "SELECT o.id, c.name FROM orders AS o JOIN customers AS c\nON c.id = (SELECT MAX(customer_id) FROM archived_orders);";
+    let diags = check_in("postgres", sql);
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 12));
+}
+
+#[test]
+fn subquery_anywhere_in_the_condition_one_violation() {
+    for condition in [
+        "a.id = COALESCE(b.id, (SELECT MAX(id) FROM c), 0)",
+        "a.id = b.id AND (b.x > 1 OR a.id IN (SELECT id FROM c))",
+        "a.window = b.window AND a.id = (SELECT MAX(id) FROM c)",
+        "a.id = b.id AND EXISTS (WITH d AS (SELECT 1 AS x) SELECT 1 FROM d)",
+        "a.id = b.id AND a.x > (SELECT MIN(x) FROM c WHERE c.y IN (SELECT y FROM d))",
+    ] {
+        let sql = format!("SELECT a.id FROM a LEFT JOIN b ON {condition} WHERE a.id > 1");
+        assert_eq!(check(&sql).len(), 1, "{sql}");
+    }
+}
+
+#[test]
+fn join_inside_any_query_one_violation() {
+    let join = "SELECT a.id FROM a JOIN b ON a.id IN (SELECT id FROM c)";
+    for sql in [
+        format!("WITH x AS ({join}) SELECT * FROM x"),
+        format!("SELECT id FROM t WHERE id IN ({join})"),
+        format!("INSERT INTO t {join}"),
+        format!("CREATE TABLE t AS {join}"),
+        format!("SELECT * FROM x JOIN ({join}) y ON x.id = y.id"),
+    ] {
+        assert_eq!(check(&sql).len(), 1, "{sql}");
+    }
+}
+
+#[test]
+fn subquery_next_to_a_join_condition_no_violation() {
+    for sql in [
+        "SELECT a.id FROM a JOIN b ON a.id = b.id /* (SELECT 1) */ AND b.name = '(SELECT x)'",
+        "SELECT a.id FROM a JOIN b ON a.id = b.id JOIN (SELECT 1 AS id) c ON c.id = a.id",
+        "SELECT a.id FROM a JOIN b ON a.id = b.id, (SELECT 1 AS id) c",
+        "SELECT a.id FROM a JOIN b USING (id) WHERE a.id = (SELECT 1)",
+        "SELECT a.id FROM a JOIN b ON a.id = b.id UNION ALL (SELECT 1)",
+        "SELECT a.id FROM a JOIN b ON a.id = b.id CROSS APPLY (SELECT 1 AS x) c",
+        "SELECT DISTINCT ON (a.id) (SELECT 1) FROM a JOIN b ON a.id = b.id",
+        "INSERT INTO t SELECT a.id FROM a JOIN b ON a.id = b.id ON CONFLICT (id) DO UPDATE SET x = (SELECT 1)",
+    ] {
+        assert!(check_in("postgres", sql).is_empty(), "{sql}");
+    }
+}
