@@ -114,3 +114,15 @@ fn col_points_to_else_keyword() {
     assert_eq!(diags.len(), 1);
     assert_eq!(diags[0].col, 31);
 }
+
+#[test]
+fn else_that_only_starts_with_null() {
+    for sql in [
+        "SELECT CASE WHEN active THEN TRUE ELSE NULL IS NULL END AS enabled FROM users;",
+        "SELECT CASE WHEN a THEN 1 ELSE NULL::int END FROM t",
+    ] {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+    let diags = check("SELECT CASE WHEN a THEN 1 ELSE /* none */ NULL -- !\nEND FROM t");
+    assert_eq!(diags.len(), 1);
+}
