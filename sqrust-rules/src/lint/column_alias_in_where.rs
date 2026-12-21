@@ -1,6 +1,8 @@
-use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule};
-use sqlparser::ast::{Expr, Query, Select, SelectItem, SetExpr, Statement, With};
+use super::{identifier_key, name_position, visit_expr};
+use sqlparser::ast::{Expr, Ident, Query, Select, SelectItem, SetExpr, Statement, With};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 use std::collections::HashSet;
+use std::slice;
 
 pub struct ColumnAliasInWhere;
 
@@ -15,47 +17,51 @@ impl Rule for ColumnAliasInWhere {
         }
         let mut diags = Vec::new();
         for stmt in &ctx.statements {
-            check_stmt(stmt, ctx.sql(), "Lint/ColumnAliasInWhere", &mut diags);
+            check_stmt(stmt, ctx, &mut diags);
         }
         diags
     }
 }
 
-fn check_stmt(stmt: &Statement, src: &str, rule: &'static str, diags: &mut Vec<Diagnostic>) {
+fn check_stmt(stmt: &Statement, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     if let Statement::Query(q) = stmt {
-        check_query(q, src, rule, diags);
+        check_query(q, ctx, diags);
     }
 }
 
-fn check_query(q: &Query, src: &str, rule: &'static str, diags: &mut Vec<Diagnostic>) {
+fn check_query(q: &Query, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     if let Some(With { cte_tables, .. }) = &q.with {
         for cte in cte_tables {
-            check_query(&cte.query, src, rule, diags);
+            check_query(&cte.query, ctx, diags);
         }
     }
-    check_set_expr(&q.body, src, rule, diags);
+    check_set_expr(&q.body, ctx, diags);
 }
 
-fn check_set_expr(body: &SetExpr, src: &str, rule: &'static str, diags: &mut Vec<Diagnostic>) {
+fn check_set_expr(body: &SetExpr, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     match body {
-        SetExpr::Select(s) => check_select(s, src, rule, diags),
+        SetExpr::Select(s) => check_select(s, ctx, diags),
         SetExpr::SetOperation { left, right, .. } => {
-            check_set_expr(left, src, rule, diags);
-            check_set_expr(right, src, rule, diags);
+            check_set_expr(left, ctx, diags);
+            check_set_expr(right, ctx, diags);
         }
-        SetExpr::Query(q) => check_query(q, src, rule, diags),
+        SetExpr::Query(q) => check_query(q, ctx, diags),
         _ => {}
     }
 }
 
-fn check_select(sel: &Select, src: &str, rule: &'static str, diags: &mut Vec<Diagnostic>) {
-    // Collect SELECT aliases
-    let mut aliases: HashSet<String> = HashSet::new();
-    for item in &sel.projection {
-        if let SelectItem::ExprWithAlias { alias, .. } = item {
-            aliases.insert(alias.value.to_ascii_lowercase());
-        }
-    }
+fn check_select(sel: &Select, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
+    let dialect = ctx.dialect.as_deref();
+    let aliases: HashSet<String> = sel
+        .projection
+        .iter()
+        .filter_map(|item| match item {
+            SelectItem::ExprWithAlias { expr, alias } if !reads_column(expr, alias, dialect) => {
+                Some(identifier_key(alias, dialect))
+            }
+            _ => None,
+        })
+        .collect();
 
     if aliases.is_empty() {
         return;
@@ -63,100 +69,75 @@ fn check_select(sel: &Select, src: &str, rule: &'static str, diags: &mut Vec<Dia
 
     // Walk WHERE for identifiers matching aliases
     if let Some(where_expr) = &sel.selection {
-        let start_offset = find_where_offset(src);
-        find_alias_refs(where_expr, &aliases, src, rule, diags, start_offset);
+        find_alias_refs(where_expr, &aliases, ctx, diags);
     }
 }
 
-fn find_where_offset(src: &str) -> usize {
-    let bytes = src.as_bytes();
-    let kw = b"WHERE";
-    let mut i = 0;
-    while i + 5 <= bytes.len() {
-        if bytes[i..i + 5].eq_ignore_ascii_case(kw) {
-            let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
-            let after_ok = i + 5 >= bytes.len() || !is_word_byte(bytes[i + 5]);
-            if before_ok && after_ok {
-                return i;
-            }
-        }
-        i += 1;
-    }
-    0
+/// True if the expression uses a column with the alias's name. Then the `WHERE`
+/// in `SELECT LOWER(email) AS email FROM t WHERE email = 'x'` reads that column,
+/// which is fine.
+fn reads_column(expr: &Expr, alias: &Ident, dialect: Option<&str>) -> bool {
+    let key = identifier_key(alias, dialect);
+    let mut found = false;
+    visit_expr(expr, &mut |expr| {
+        let column = match expr {
+            Expr::Identifier(column) => Some(column),
+            Expr::CompoundIdentifier(parts) => parts.last(),
+            _ => None,
+        };
+        found |= column.is_some_and(|column| identifier_key(column, dialect) == key);
+    });
+    found
 }
 
 fn find_alias_refs(
     expr: &Expr,
     aliases: &HashSet<String>,
-    src: &str,
-    rule: &'static str,
+    ctx: &FileContext,
     diags: &mut Vec<Diagnostic>,
-    start_offset: usize,
 ) {
     match expr {
         Expr::Identifier(ident) => {
-            let lower = ident.value.to_ascii_lowercase();
-            if aliases.contains(&lower) {
-                if let Some(off) = find_word_in_source(src, &ident.value, start_offset) {
-                    let (line, col) = line_col(src, off);
-                    diags.push(Diagnostic {
-                        rule,
-                        message: format!(
-                            "Column alias '{}' is used in WHERE clause; aliases are not available in WHERE (evaluated before SELECT)",
-                            ident.value
-                        ),
-                        line,
-                        col,
-                    });
-                }
+            if aliases.contains(&identifier_key(ident, ctx.dialect.as_deref())) {
+                let (line, col) = name_position(ctx, slice::from_ref(ident));
+                diags.push(Diagnostic {
+                    rule: "Lint/ColumnAliasInWhere",
+                    message: format!(
+                        "Column alias '{}' is used in WHERE clause; aliases are not available in WHERE (evaluated before SELECT)",
+                        ident.value
+                    ),
+                    line,
+                    col,
+                });
             }
         }
         Expr::BinaryOp { left, right, .. } => {
-            find_alias_refs(left, aliases, src, rule, diags, start_offset);
-            find_alias_refs(right, aliases, src, rule, diags, start_offset);
+            find_alias_refs(left, aliases, ctx, diags);
+            find_alias_refs(right, aliases, ctx, diags);
         }
         Expr::UnaryOp { expr, .. } | Expr::Nested(expr) => {
-            find_alias_refs(expr, aliases, src, rule, diags, start_offset);
+            find_alias_refs(expr, aliases, ctx, diags);
         }
-        Expr::Between { expr, low, high, .. } => {
-            find_alias_refs(expr, aliases, src, rule, diags, start_offset);
-            find_alias_refs(low, aliases, src, rule, diags, start_offset);
-            find_alias_refs(high, aliases, src, rule, diags, start_offset);
+        Expr::Between {
+            expr, low, high, ..
+        } => {
+            find_alias_refs(expr, aliases, ctx, diags);
+            find_alias_refs(low, aliases, ctx, diags);
+            find_alias_refs(high, aliases, ctx, diags);
         }
         Expr::InList { expr, list, .. } => {
-            find_alias_refs(expr, aliases, src, rule, diags, start_offset);
+            find_alias_refs(expr, aliases, ctx, diags);
             for e in list {
-                find_alias_refs(e, aliases, src, rule, diags, start_offset);
+                find_alias_refs(e, aliases, ctx, diags);
             }
         }
         Expr::IsNull(e) | Expr::IsNotNull(e) => {
-            find_alias_refs(e, aliases, src, rule, diags, start_offset);
+            find_alias_refs(e, aliases, ctx, diags);
         }
         Expr::Like { expr, pattern, .. } | Expr::ILike { expr, pattern, .. } => {
-            find_alias_refs(expr, aliases, src, rule, diags, start_offset);
-            find_alias_refs(pattern, aliases, src, rule, diags, start_offset);
+            find_alias_refs(expr, aliases, ctx, diags);
+            find_alias_refs(pattern, aliases, ctx, diags);
         }
         _ => {}
     }
-}
-
-fn find_word_in_source(src: &str, word: &str, start: usize) -> Option<usize> {
-    let bytes = src.as_bytes();
-    let wbytes = word.as_bytes();
-    let wlen = wbytes.len();
-    if wlen == 0 {
-        return None;
-    }
-    let mut i = start;
-    while i + wlen <= bytes.len() {
-        if bytes[i..i + wlen].eq_ignore_ascii_case(wbytes) {
-            let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
-            let after_ok = i + wlen >= bytes.len() || !is_word_byte(bytes[i + wlen]);
-            if before_ok && after_ok {
-                return Some(i);
-            }
-        }
-        i += 1;
-    }
-    None
 }
