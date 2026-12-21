@@ -112,3 +112,30 @@ fn empty_file_no_violation() {
     let diags = check("");
     assert!(diags.is_empty());
 }
+
+// ── by dialect ───────────────────────────────────────────────────────────────
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    assert!(ctx.parse_errors.is_empty(), "{:?}", ctx.parse_errors);
+    DuplicateGroupByColumn.check(&ctx)
+}
+
+#[test]
+fn case_of_quoted_names_and_strings_is_significant() {
+    let sql = r#"SELECT "Name", "name", COUNT(*) FROM users GROUP BY "Name", "name" ORDER BY "Name", "name";"#;
+    assert!(check_in("postgres", sql).is_empty());
+    let sql = "SELECT 1 FROM t GROUP BY COALESCE(name, 'A'), COALESCE(name, 'a')";
+    assert!(check(sql).is_empty());
+    let sql = "SELECT 1 FROM t GROUP BY COALESCE(Name, 'A'), coalesce(name, 'A')";
+    assert_eq!(check(sql).len(), 1);
+}
+
+#[test]
+fn position_is_the_repeated_key() {
+    let sql = "SELECT SUM(x) OVER (ORDER BY a) FROM t;\nSELECT a FROM t GROUP BY a, b, a;\nSELECT a FROM t GROUP BY 1, 1";
+    let diags = check(sql);
+    let positions: Vec<_> = diags.iter().map(|d| (d.line, d.col)).collect();
+    // The parser gives no position for a number, so there it is the clause.
+    assert_eq!(positions, [(2, 32), (3, 17)]);
+}
