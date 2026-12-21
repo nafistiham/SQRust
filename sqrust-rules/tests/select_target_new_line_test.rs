@@ -85,3 +85,35 @@ fn block_comment_newline_does_not_suppress_flag() {
     let d = check("SELECT id, /* a comment\n   spanning lines */ name FROM t");
     assert_eq!(d.len(), 1);
 }
+
+#[test]
+fn is_off_by_default() {
+    // `SelectColumnPerLine` reports the same lines.
+    assert!(!SelectTargetNewLine.enabled_by_default());
+}
+
+#[test]
+fn commas_in_brackets_do_not_separate_columns() {
+    assert!(check("SELECT\n  id,\n  [1, 2, 3] AS arr\nFROM users;\n").is_empty());
+    assert!(check("SELECT\n  id,\n  {'a': 1, 'b': 2} AS obj\nFROM users;\n").is_empty());
+    assert!(check("SELECT\n  * EXCEPT (a, b),\n  c\nFROM users;\n").is_empty());
+}
+
+#[test]
+fn privileges_are_not_columns() {
+    assert!(check("GRANT SELECT, INSERT ON t TO r").is_empty());
+    assert!(check("REVOKE INSERT, SELECT, UPDATE ON t FROM a, b").is_empty());
+    assert!(check("GRANT SELECT ON t TO a, b").is_empty());
+}
+
+#[test]
+fn violation_points_after_the_comma() {
+    let d = check("SELECT\n  a,\n  b, c\nFROM t");
+    assert_eq!(d.len(), 1);
+    assert_eq!((d[0].line, d[0].col), (3, 5));
+}
+
+#[test]
+fn leading_commas_no_violation() {
+    assert!(check("SELECT\n  a\n  , b\n  , c\nFROM t").is_empty());
+}
