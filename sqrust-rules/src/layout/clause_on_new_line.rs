@@ -82,9 +82,10 @@ fn clause_at(ctx: &FileContext, i: usize) -> Option<(usize, usize)> {
 }
 
 /// True for the `FROM` in `DELETE FROM t` and the `OFFSET` in
-/// `UNNEST(a) WITH OFFSET`.
+/// `UNNEST(a) WITH OFFSET` and `LIMIT 10 OFFSET 20`.
 fn is_part_of_phrase(ctx: &FileContext, i: usize) -> bool {
     i > 0 && (phrase_at(ctx, i - 1, &["DELETE", "FROM"]) || phrase_at(ctx, i - 1, &["WITH", "OFFSET"]))
+        || i > 1 && phrase_at(ctx, i, &["OFFSET"]) && phrase_at(ctx, i - 2, &["LIMIT"])
 }
 
 fn is_one_of(ctx: &FileContext, i: usize, words: &[&str]) -> bool {

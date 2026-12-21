@@ -173,3 +173,8 @@ fn clause_after_a_jinja_block_tag_no_violation() {
     let sql = "SELECT a\nFROM b\n{% if is_incremental() %} WHERE a > 1 {% endif %}\n";
     assert!(check(sql).is_empty());
 }
+
+#[test]
+fn offset_may_follow_limit() {
+    assert!(check("SELECT a\nFROM t\nORDER BY a\nLIMIT 10 OFFSET 20\n").is_empty());
+}
