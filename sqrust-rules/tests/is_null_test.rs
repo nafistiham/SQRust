@@ -176,3 +176,24 @@ fn comparison_after_an_assignment_is_still_flagged() {
         Some("UPDATE t SET a = NULL, b = CASE WHEN c IS NULL THEN 1 END WHERE d IS NULL")
     );
 }
+
+#[test]
+fn assignment_after_a_value_with_keywords_is_still_one() {
+    for sql in [
+        "UPDATE t SET a = CASE WHEN x = 1 THEN 1 ELSE 2 END, b = NULL",
+        "UPDATE t SET a = x AND y, b = NULL WHERE c = 1",
+    ] {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+    assert_eq!(check("UPDATE t SET a = b AND c = NULL").len(), 1);
+}
+
+#[test]
+fn fix_keeps_words_apart_and_names_whole() {
+    let fix = |sql| IsNull.fix(&FileContext::from_source(sql, "test.sql"));
+    assert_eq!(
+        fix("SELECT * FROM t WHERE a<> NULL").as_deref(),
+        Some("SELECT * FROM t WHERE a IS NOT NULL")
+    );
+    assert_eq!(fix("SELECT a = nullé FROM t"), None);
+}
