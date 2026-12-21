@@ -1,4 +1,4 @@
-use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule};
 
 pub struct NoCharindexFunction;
 
@@ -8,31 +8,33 @@ impl Rule for NoCharindexFunction {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        find_violations(&ctx.source, ctx.skip_map(), self.name())
+        find_violations(ctx, self.name())
     }
 }
 
 struct FunctionPattern {
-    keyword: &'static [u8],
+    keyword: &'static str,
     message: &'static str,
 }
 
 const PATTERNS: &[FunctionPattern] = &[
     FunctionPattern {
-        keyword: b"CHARINDEX",
+        keyword: "CHARINDEX",
         message: "CHARINDEX() is SQL Server-specific; use POSITION(substring IN string) for standard SQL",
     },
     FunctionPattern {
-        keyword: b"LOCATE",
+        keyword: "LOCATE",
         message: "LOCATE() is MySQL-specific; use POSITION(substring IN string) for standard SQL",
     },
     FunctionPattern {
-        keyword: b"INSTR",
+        keyword: "INSTR",
         message: "INSTR() is Oracle/MySQL-specific; use POSITION(substring IN string) for standard SQL",
     },
 ];
 
-fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec<Diagnostic> {
+fn find_violations(ctx: &FileContext, rule_name: &'static str) -> Vec<Diagnostic> {
+    let source = &ctx.source;
+    let skip = ctx.skip_map();
     let bytes = source.as_bytes();
     let len = bytes.len();
 
@@ -64,7 +66,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
                 continue;
             }
 
-            if !bytes[i..i + kw_len].eq_ignore_ascii_case(pattern.keyword) {
+            if !bytes[i..i + kw_len].eq_ignore_ascii_case(pattern.keyword.as_bytes()) {
                 continue;
             }
 
@@ -78,6 +80,10 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
 
             // Must be immediately followed by '(' to be a function call
             if kw_end >= len || bytes[kw_end] != b'(' {
+                continue;
+            }
+
+            if super::is_native(ctx, pattern.keyword) {
                 continue;
             }
 
