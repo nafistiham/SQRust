@@ -94,3 +94,23 @@ fn message_contains_alias_name() {
         "message should contain the alias name 'renamed', got: {msg}"
     );
 }
+
+#[test]
+fn alias_that_also_occurs_in_the_expression() {
+    let diags = check("SELECT COALESCE(name, 'unknown') AS name FROM users;");
+    assert!(diags.is_empty());
+
+    let diags = check("SELECT 'é', COALESCE(name, 'name') name FROM users;");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (1, 36));
+}
+
+#[test]
+fn comments_and_line_breaks_before_the_alias() {
+    assert!(check("SELECT a AS -- why\n  b FROM t").is_empty());
+    assert!(check("SELECT a AS \"b c\" FROM t").is_empty());
+
+    let diags = check("SELECT a AS x,\n  b /* AS */ y FROM t");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 14));
+}
