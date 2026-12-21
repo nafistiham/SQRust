@@ -115,3 +115,20 @@ fn interval_multiline_violation() {
     assert_eq!(diags.len(), 1);
     assert_eq!(diags[0].line, 3);
 }
+
+#[test]
+fn is_off_by_default() {
+    // DateArithmetic and other rules recommend INTERVAL.
+    assert!(!IntervalExpression.enabled_by_default());
+}
+
+#[test]
+fn a_column_named_interval_is_fine() {
+    let queries = [
+        "SELECT s.interval FROM schedules AS s",
+        "SELECT interval, a FROM schedules",
+    ];
+    for sql in queries {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+}
