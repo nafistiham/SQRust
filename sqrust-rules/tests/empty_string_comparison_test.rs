@@ -126,3 +126,22 @@ fn eq_operator_col_position_is_correct() {
     assert_eq!(diags.len(), 1);
     assert_eq!(diags[0].col, 27);
 }
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    EmptyStringComparison.check(&FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect)))
+}
+
+/// The line and column of each violation.
+fn places(diags: &[sqrust_core::Diagnostic]) -> Vec<(usize, usize)> {
+    diags.iter().map(|d| (d.line, d.col)).collect()
+}
+
+#[test]
+fn a_string_that_starts_with_an_escaped_quote_is_not_empty() {
+    for value in ["''''", "'''x'", "''''''"] {
+        let sql = format!("SELECT id FROM settings WHERE delimiter = {value};");
+        assert!(check_in("ansi", &sql).is_empty(), "{sql}");
+    }
+    let sql = "SELECT id FROM settings WHERE a = '' AND b = '''' AND c <> ''";
+    assert_eq!(places(&check(sql)), [(1, 33), (1, 57)]);
+}

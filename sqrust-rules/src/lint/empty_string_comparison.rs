@@ -52,24 +52,9 @@ impl Rule for EmptyStringComparison {
                 j += 1;
             }
 
-            // Check for empty string: two consecutive single quotes.
-            // The skip table marks both quotes as `true` (they are the
-            // delimiters of an empty string literal), so we test the raw
-            // bytes directly — the operator position guards us against
-            // being inside a comment or string already.
-            if j + 1 < len && bytes[j] == b'\'' && bytes[j + 1] == b'\'' {
-                // Make sure this isn't the start of a longer string (e.g. `'''`)
-                // — three quotes would mean an escaped-quote string, not empty.
-                // Actually `'''` in SQL is the string `'` (one quote char).
-                // We still flag because the VALUE being compared to is a
-                // single-quote character, not truly empty; however the plan
-                // specifically calls out `'it''s'` as NOT flagged (escaped
-                // quote inside a string). The skip table handles that: inside
-                // `'it''s'`, position of the inner `''` is already in the skip
-                // region because the outer string started at the first `'`.
-                // Here we are OUTSIDE any skip region (the operator was outside
-                // skip), so `bytes[j]` is the start of a new literal.
-                // Two consecutive quotes with nothing else = empty string.
+            // An empty string is a literal of just its two quotes. In `''''` they
+            // only start a longer one, whose value is an apostrophe.
+            if bytes[j..].starts_with(b"''") && skip.region_end(j) == j + 2 {
                 let (line, col) = line_col(source, op_start);
                 diags.push(Diagnostic {
                     rule: self.name(),
