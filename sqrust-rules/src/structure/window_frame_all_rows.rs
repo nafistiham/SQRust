@@ -1,7 +1,9 @@
-use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
+use super::window_without_order_by::resolve_window;
+use super::{child_exprs, keywords_after, subquery_of};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 use sqlparser::ast::{
-    Expr, Function, FunctionArg, FunctionArgExpr, FunctionArguments, OrderByExpr, Query, Select,
-    SelectItem, SetExpr, Statement, TableFactor, WindowFrameBound, WindowFrameUnits, WindowType,
+    Expr, Function, NamedWindowDefinition, Query, Select, SelectItem, SetExpr, Spanned, Statement,
+    TableFactor, WindowFrameBound, WindowFrameUnits,
 };
 
 pub struct WindowFrameAllRows;
@@ -47,8 +49,12 @@ fn check_query(
 
     // Check ORDER BY expressions at query level.
     if let Some(order_by) = &query.order_by {
+        let named = match query.body.as_ref() {
+            SetExpr::Select(sel) => sel.named_window.as_slice(),
+            _ => &[],
+        };
         for ob in &order_by.exprs {
-            check_order_by_expr(ob, rule, ctx, diags);
+            check_expr(&ob.expr, named, rule, ctx, diags);
         }
     }
 }
@@ -82,16 +88,16 @@ fn check_select(
 ) {
     for item in &sel.projection {
         if let SelectItem::UnnamedExpr(e) | SelectItem::ExprWithAlias { expr: e, .. } = item {
-            check_expr(e, rule, ctx, diags);
+            check_expr(e, &sel.named_window, rule, ctx, diags);
         }
     }
 
     if let Some(selection) = &sel.selection {
-        check_expr(selection, rule, ctx, diags);
+        check_expr(selection, &sel.named_window, rule, ctx, diags);
     }
 
     if let Some(having) = &sel.having {
-        check_expr(having, rule, ctx, diags);
+        check_expr(having, &sel.named_window, rule, ctx, diags);
     }
 
     for twj in &sel.from {
@@ -113,70 +119,22 @@ fn check_table_factor(
     }
 }
 
-fn check_order_by_expr(
-    ob: &OrderByExpr,
-    rule: &'static str,
-    ctx: &FileContext,
-    diags: &mut Vec<Diagnostic>,
-) {
-    check_expr(&ob.expr, rule, ctx, diags);
-}
-
+/// `named` has the windows that the WINDOW clause of the SELECT defines.
 fn check_expr(
     expr: &Expr,
+    named: &[NamedWindowDefinition],
     rule: &'static str,
     ctx: &FileContext,
     diags: &mut Vec<Diagnostic>,
 ) {
-    match expr {
-        Expr::Function(func) => {
-            check_function(func, rule, ctx, diags);
-        }
-        Expr::BinaryOp { left, right, .. } => {
-            check_expr(left, rule, ctx, diags);
-            check_expr(right, rule, ctx, diags);
-        }
-        Expr::UnaryOp { expr, .. } => {
-            check_expr(expr, rule, ctx, diags);
-        }
-        Expr::Nested(e) => {
-            check_expr(e, rule, ctx, diags);
-        }
-        Expr::IsNull(e) => {
-            check_expr(e, rule, ctx, diags);
-        }
-        Expr::IsNotNull(e) => {
-            check_expr(e, rule, ctx, diags);
-        }
-        Expr::Case {
-            operand,
-            conditions,
-            results,
-            else_result,
-        } => {
-            if let Some(op) = operand {
-                check_expr(op, rule, ctx, diags);
-            }
-            for c in conditions {
-                check_expr(c, rule, ctx, diags);
-            }
-            for r in results {
-                check_expr(r, rule, ctx, diags);
-            }
-            if let Some(el) = else_result {
-                check_expr(el, rule, ctx, diags);
-            }
-        }
-        Expr::Subquery(q) => {
-            check_query(q, rule, ctx, diags);
-        }
-        Expr::InSubquery { subquery, .. } => {
-            check_query(subquery, rule, ctx, diags);
-        }
-        Expr::Exists { subquery, .. } => {
-            check_query(subquery, rule, ctx, diags);
-        }
-        _ => {}
+    if let Expr::Function(func) = expr {
+        check_function(func, named, rule, ctx, diags);
+    }
+    if let Some(query) = subquery_of(expr) {
+        check_query(query, rule, ctx, diags);
+    }
+    for child in child_exprs(expr) {
+        check_expr(child, named, rule, ctx, diags);
     }
 }
 
@@ -184,38 +142,23 @@ fn check_expr(
 /// PRECEDING AND UNBOUNDED FOLLOWING but no PARTITION BY.
 fn check_function(
     func: &Function,
+    named: &[NamedWindowDefinition],
     rule: &'static str,
     ctx: &FileContext,
     diags: &mut Vec<Diagnostic>,
 ) {
-    if let Some(WindowType::WindowSpec(spec)) = &func.over {
-        if spec.partition_by.is_empty() {
-            if let Some(frame) = &spec.window_frame {
-                if is_rows_unbounded_all(frame) {
-                    let (line, col) = find_over_pos(ctx.sql());
-                    diags.push(Diagnostic {
-                        rule,
-                        message: "Window function with ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING and no PARTITION BY processes the entire table — verify this is intentional".to_string(),
-                        line,
-                        col,
-                    });
-                }
-            }
-        }
-    }
-
-    // Recurse into function arguments.
-    if let FunctionArguments::List(list) = &func.args {
-        for arg in &list.args {
-            let fae = match arg {
-                FunctionArg::Named { arg, .. }
-                | FunctionArg::ExprNamed { arg, .. }
-                | FunctionArg::Unnamed(arg) => arg,
-            };
-            if let FunctionArgExpr::Expr(e) = fae {
-                check_expr(e, rule, ctx, diags);
-            }
-        }
+    let Some(window) = func.over.as_ref().map(|over| resolve_window(over, named)) else {
+        return;
+    };
+    let is_all_rows = window.window_frame.as_ref().is_some_and(is_rows_unbounded_all);
+    if window.partition_by.is_empty() && is_all_rows {
+        let (line, col) = keywords_after(ctx, func.span().start, 0, "OVER").unwrap_or((1, 1));
+        diags.push(Diagnostic {
+            rule,
+            message: "Window function with ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING and no PARTITION BY processes the entire table — verify this is intentional".to_string(),
+            line,
+            col,
+        });
     }
 }
 
@@ -231,43 +174,4 @@ fn is_rows_unbounded_all(frame: &sqlparser::ast::WindowFrame) -> bool {
         Some(WindowFrameBound::Following(None))
     );
     start_ok && end_ok
-}
-
-// ── keyword position helper ───────────────────────────────────────────────────
-
-/// Scan source for the first `OVER` keyword (case-insensitive, word-boundary)
-/// and return its 1-indexed (line, col). Falls back to (1, 1).
-fn find_over_pos(source: &str) -> (usize, usize) {
-    let keyword = "OVER";
-    let upper = source.to_ascii_uppercase();
-    let kw_len = keyword.len();
-    let bytes = upper.as_bytes();
-    let len = bytes.len();
-
-    let mut pos = 0;
-    while pos + kw_len <= len {
-        if let Some(rel) = upper[pos..].find(keyword) {
-            let abs = pos + rel;
-
-            let before_ok = abs == 0 || {
-                let b = bytes[abs - 1];
-                !b.is_ascii_alphanumeric() && b != b'_'
-            };
-            let after = abs + kw_len;
-            let after_ok = after >= len || {
-                let b = bytes[after];
-                !b.is_ascii_alphanumeric() && b != b'_'
-            };
-
-            if before_ok && after_ok {
-                return line_col(source, abs);
-            }
-
-            pos = next_char(&upper, abs);
-        } else {
-            break;
-        }
-    }
-
-    (1, 1)
 }

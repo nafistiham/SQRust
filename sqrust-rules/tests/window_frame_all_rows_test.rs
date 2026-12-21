@@ -109,3 +109,47 @@ fn message_contains_partition_by_or_entire_table() {
     let msg = &diags[0].message;
     assert!(msg.contains("PARTITION BY") || msg.contains("entire table"));
 }
+
+// ── by dialect ───────────────────────────────────────────────────────────────
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    assert!(ctx.parse_errors.is_empty(), "{:?}", ctx.parse_errors);
+    WindowFrameAllRows.check(&ctx)
+}
+
+const ALL_ROWS: &str = "ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING";
+
+#[test]
+fn partition_by_of_a_named_window_no_violation() {
+    let sql = format!("SELECT SUM(amount) OVER (w {ALL_ROWS}) AS total\nFROM orders\nWINDOW w AS (PARTITION BY customer_id);");
+    assert!(check_in("postgres", &sql).is_empty());
+    let sql = format!("SELECT SUM(a) OVER (w2 {ALL_ROWS}) FROM t WINDOW w1 AS (PARTITION BY id), w2 AS (w1)");
+    assert!(check(&sql).is_empty());
+    let sql = format!("SELECT SUM(a) OVER w FROM t WINDOW w AS (PARTITION BY id {ALL_ROWS})");
+    assert!(check(&sql).is_empty());
+}
+
+#[test]
+fn named_window_without_partition_by_one_violation() {
+    let sql = format!("SELECT a FROM t ORDER BY SUM(a) OVER w");
+    assert!(check(&sql).is_empty());
+    let sql = format!("SELECT a FROM t WINDOW w AS ({ALL_ROWS}) ORDER BY SUM(a) OVER w");
+    assert_eq!(check(&sql).len(), 1);
+}
+
+#[test]
+fn named_window_belongs_to_its_own_select() {
+    let sql = format!(
+        "SELECT SUM(a) OVER (w {ALL_ROWS}) FROM (\nSELECT SUM(b) OVER (w {ALL_ROWS}) AS a FROM t WINDOW w AS ()\n) q WINDOW w AS (PARTITION BY a)"
+    );
+    let diags = check(&sql);
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 15));
+}
+
+#[test]
+fn windows_that_name_each_other_do_not_hang() {
+    let sql = format!("SELECT SUM(a) OVER (v {ALL_ROWS}) FROM t WINDOW v AS (w), w AS (v)");
+    assert_eq!(check(&sql).len(), 1);
+}
