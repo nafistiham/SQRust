@@ -32,9 +32,10 @@ fn nvl_one_violation() {
 }
 
 #[test]
-fn nvl2_one_violation() {
+fn nvl2_no_violation() {
+    // COALESCE can't replace it. NoNvl2 recommends the CASE that does.
     let diags = check("SELECT NVL2(name, 'has value', 'null value') FROM t");
-    assert_eq!(diags.len(), 1);
+    assert!(diags.is_empty());
 }
 
 #[test]
@@ -90,4 +91,27 @@ fn two_null_functions_two_violations() {
 fn null_function_in_where_violation() {
     let diags = check("SELECT id FROM t WHERE IFNULL(col, 0) > 5");
     assert_eq!(diags.len(), 1);
+}
+
+/// Check the way a user of this dialect would.
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    assert_eq!(ctx.parse_errors, Vec::<String>::new(), "{sql}");
+    IfNullFunction.check(&ctx)
+}
+
+#[test]
+fn native_functions_are_left_alone() {
+    for dialect in ["bigquery", "duckdb", "mysql", "snowflake"] {
+        assert!(check_in(dialect, "SELECT IFNULL(a, 0) FROM t").is_empty());
+    }
+    assert_eq!(check_in("postgres", "SELECT IFNULL(a, 0) FROM t").len(), 1);
+    assert_eq!(check_in("bigquery", "SELECT NVL(a, 0) FROM t").len(), 1);
+}
+
+#[test]
+fn points_to_the_call() {
+    let diags = check("SELECT 'NVL(' AS nvl, NVL(a, 0) FROM t");
+    assert_eq!(diags.len(), 1);
+    assert_eq!(diags[0].col, 23);
 }
