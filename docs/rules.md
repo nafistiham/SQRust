@@ -21,6 +21,8 @@ sqrust rules --enable Convention/SelectStar
 
 Rules that flag SQL which is syntactically valid but semantically unclear or dialect-dependent.
 
+A rule about a function or behaviour that depends on the database is silent when `dialect` names one where it is not a problem.
+
 | Rule | Description |
 |------|-------------|
 | `Ambiguous/AddMonthsFunction` | `ADD_MONTHS` behavior differs across dialects |
@@ -30,14 +32,14 @@ Rules that flag SQL which is syntactically valid but semantically unclear or dia
 | `Ambiguous/BetweenReversedBounds` | `BETWEEN` with lower bound greater than upper bound never matches |
 | `Ambiguous/CaseNullCheck` | `CASE` branches checking NULL without `IS NULL` |
 | `Ambiguous/CaseWhenSameResult` | All `CASE` branches return the same value — the `CASE` is redundant |
-| `Ambiguous/CastToVarchar` | `CAST(... AS VARCHAR)` without a length |
+| `Ambiguous/CastToVarchar` | `CAST(x AS VARCHAR)` without a length. `Ambiguous/CastWithoutLength` covers it *(off by default)* |
 | `Ambiguous/CastWithoutLength` | `CAST` to a character type without specifying length |
 | `Ambiguous/ChainedComparisons` | Chained comparisons like `a < b < c` are not transitive in SQL |
 | `Ambiguous/CoalesceWithSingleArg` | `COALESCE` with a single argument is a no-op |
-| `Ambiguous/ColumnNameConflict` | Column name conflicts with a SQL keyword or function |
+| `Ambiguous/ColumnNameConflict` | Two selected columns have the same name |
 | `Ambiguous/ConcatFunctionNullArg` | `CONCAT` propagates or ignores NULLs depending on dialect |
 | `Ambiguous/ConvertFunction` | `CONVERT` behavior is dialect-specific |
-| `Ambiguous/CrossJoinKeyword` | Implicit cross join via comma instead of explicit `CROSS JOIN` |
+| `Ambiguous/CrossJoinKeyword` | Explicit `CROSS JOIN`; check that every combination of rows is wanted |
 | `Ambiguous/DateArithmetic` | Date arithmetic with plain integers (dialect-specific units) |
 | `Ambiguous/DateaddFunction` | `DATEADD` is not standard SQL |
 | `Ambiguous/DateTruncFunction` | `DATE_TRUNC` truncation unit behavior differs by dialect |
@@ -49,20 +51,20 @@ Rules that flag SQL which is syntactically valid but semantically unclear or dia
 | `Ambiguous/FullOuterJoin` | `FULL OUTER JOIN` support varies; make intention explicit |
 | `Ambiguous/FunctionOnFilteredColumn` | Function wrapping a filtered column prevents index use |
 | `Ambiguous/GroupByPosition` | `GROUP BY 1` uses positional reference, not column name |
-| `Ambiguous/HavingWithoutGroupBy` | `HAVING` clause without `GROUP BY` |
+| `Ambiguous/HavingWithoutGroupBy` | `HAVING` without `GROUP BY` and without an aggregate; use `WHERE` |
 | `Ambiguous/ImplicitBooleanComparison` | Comparing boolean to `TRUE`/`FALSE` explicitly |
-| `Ambiguous/ImplicitCrossJoin` | Comma-separated tables in `FROM` without `WHERE` join condition |
+| `Ambiguous/ImplicitCrossJoin` | Comma-separated tables in `FROM`. `UNNEST` and `LATERAL` are fine |
 | `Ambiguous/ImplicitOrderDirection` | `ORDER BY` column without explicit `ASC` or `DESC` |
 | `Ambiguous/InSubqueryMultiColumn` | `IN (subquery)` returning multiple columns |
-| `Ambiguous/InconsistentColumnReference` | Same column referenced inconsistently (qualified vs unqualified) |
-| `Ambiguous/InconsistentOrderByDirection` | Mixed `ASC`/`DESC` without clear pattern |
+| `Ambiguous/InconsistentColumnReference` | `GROUP BY` or `ORDER BY` mixes column numbers and names |
+| `Ambiguous/InconsistentOrderByDirection` | Some `ORDER BY` items have a direction and others do not |
 | `Ambiguous/IntegerDivision` | Integer division truncates — may be unintentional |
-| `Ambiguous/IntervalExpression` | Interval literals have dialect-specific syntax |
+| `Ambiguous/IntervalExpression` | Interval literals have dialect-specific syntax *(off by default)* |
 | `Ambiguous/JoinWithoutCondition` | JOIN without any ON or USING condition |
 | `Ambiguous/LikeEscapeChar` | `LIKE` pattern with backslash escape needs an `ESCAPE` clause in standard SQL |
 | `Ambiguous/MixedJoinTypes` | Mixing `INNER JOIN` and comma-separated tables |
-| `Ambiguous/MultipleCountDistinct` | Multiple `COUNT(DISTINCT ...)` in one query |
-| `Ambiguous/NonDeterministicGroupBy` | Non-grouped column in SELECT without aggregate |
+| `Ambiguous/MultipleCountDistinct` | Multiple `COUNT(DISTINCT ...)` in one query *(off by default)* |
+| `Ambiguous/NonDeterministicGroupBy` | `RAND()` or `UUID()` in `GROUP BY` |
 | `Ambiguous/NullSafeEquality` | `<=>` operator is not standard SQL |
 | `Ambiguous/NullsOrdering` | NULL sort order (`NULLS FIRST`/`LAST`) defaults differ by dialect |
 | `Ambiguous/OrInJoinCondition` | `OR` in a JOIN condition can cause unexpected row multiplication |
@@ -71,7 +73,7 @@ Rules that flag SQL which is syntactically valid but semantically unclear or dia
 | `Ambiguous/RedundantBetween` | `BETWEEN x AND x` is equivalent to equality |
 | `Ambiguous/RegexpFunction` | `REGEXP` / `RLIKE` behavior differs across dialects |
 | `Ambiguous/SelectDistinctOrderBy` | `SELECT DISTINCT` with `ORDER BY` on a non-selected column |
-| `Ambiguous/SelectDistinctWithGroupBy` | `DISTINCT` combined with `GROUP BY` is redundant or confusing |
+| `Ambiguous/SelectDistinctWithGroupBy` | `SELECT DISTINCT` is redundant if every `GROUP BY` column is selected |
 | `Ambiguous/SelectNullExpression` | Selecting a bare NULL without an alias |
 | `Ambiguous/SelectStarWithOtherColumns` | `SELECT *, col` — column ordering is non-deterministic |
 | `Ambiguous/SelfComparison` | Column compared to itself (e.g. `a = a`) |
@@ -80,13 +82,13 @@ Rules that flag SQL which is syntactically valid but semantically unclear or dia
 | `Ambiguous/StringToNumberComparison` | Implicit string-to-number coercion in a comparison |
 | `Ambiguous/SubqueryInGroupBy` | Subquery in `GROUP BY` clause |
 | `Ambiguous/SubqueryInOrderBy` | Subquery in `ORDER BY` clause |
-| `Ambiguous/SubstringFunction` | `SUBSTR` / `SUBSTRING` argument order differs by dialect |
-| `Ambiguous/TableAliasConflict` | Table alias conflicts with another table name in scope |
+| `Ambiguous/SubstringFunction` | `SUBSTR` or `MID` instead of `SUBSTRING` |
+| `Ambiguous/TableAliasConflict` | Two tables in one `FROM` have the same name or alias |
 | `Ambiguous/UnaliasedExpression` | Expression in SELECT without an alias |
 | `Ambiguous/UnionColumnMismatch` | UNION branches have different column counts |
 | `Ambiguous/UndelimitedDateString` | Date string without delimiters (e.g. `20260101`) is ambiguous |
 | `Ambiguous/UnsafeDivision` | Division where the denominator may be NULL or zero |
-| `Ambiguous/WindowFunctionWithoutPartition` | Window function without `PARTITION BY` operates over all rows |
+| `Ambiguous/WindowFunctionWithoutPartition` | Window function with `ORDER BY` but no `PARTITION BY` |
 | `Ambiguous/YearMonthDayFunction` | `YEAR()`, `MONTH()`, `DAY()` are not standard SQL |
 
 ---
