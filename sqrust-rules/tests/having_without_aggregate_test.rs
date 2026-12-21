@@ -125,3 +125,42 @@ fn having_literal_comparison_one_violation() {
     let diags = check("SELECT dept FROM employees GROUP BY dept HAVING 1 = 1");
     assert_eq!(diags.len(), 1);
 }
+
+// ── by dialect ───────────────────────────────────────────────────────────────
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    assert!(ctx.parse_errors.is_empty(), "{:?}", ctx.parse_errors);
+    HavingWithoutAggregate.check(&ctx)
+}
+
+#[test]
+fn aggregate_inside_scalar_function_no_violation() {
+    let sql = "SELECT customer_id, SUM(amount) AS total FROM orders GROUP BY customer_id HAVING COALESCE(SUM(amount), 0) > 100;";
+    assert!(check_in("ansi", sql).is_empty());
+    assert!(check("SELECT a FROM t GROUP BY a HAVING CAST(SUM(b) AS INTEGER) > 1").is_empty());
+    assert!(check("SELECT a FROM t GROUP BY a HAVING BOOL_OR(b) IS TRUE").is_empty());
+    assert_eq!(check("SELECT a FROM t GROUP BY a HAVING COALESCE(a, 0) > 1").len(), 1);
+}
+
+#[test]
+fn alias_of_an_aggregate_no_violation() {
+    let sql = "SELECT customer_id, COUNT(*) AS n FROM orders GROUP BY customer_id HAVING n > 1;";
+    assert!(check_in("mysql", sql).is_empty());
+    assert!(check_in("mysql", "SELECT a, 1 + SUM(b) AS n FROM t GROUP BY a HAVING ABS(N) > 1").is_empty());
+    assert_eq!(check_in("mysql", "SELECT a, b AS n FROM t GROUP BY a, b HAVING n > 1").len(), 1);
+}
+
+#[test]
+fn aggregate_of_a_subquery_does_not_count() {
+    let sql = "SELECT a FROM t GROUP BY a HAVING a > (SELECT AVG(a) FROM t)";
+    assert_eq!(check(sql).len(), 1);
+}
+
+#[test]
+fn position_is_the_having_of_the_query() {
+    let sql = "SELECT a FROM t GROUP BY a HAVING SUM(b) > 1;\nSELECT a FROM t GROUP BY a HAVING a > 1";
+    let diags = check(sql);
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 28));
+}

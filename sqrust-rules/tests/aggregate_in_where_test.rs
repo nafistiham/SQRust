@@ -131,3 +131,33 @@ fn subquery_where_checked() {
     let diags = check(sql);
     assert_eq!(diags.len(), 1);
 }
+
+// ── by dialect ───────────────────────────────────────────────────────────────
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    assert!(ctx.parse_errors.is_empty(), "{:?}", ctx.parse_errors);
+    AggregateInWhere.check(&ctx)
+}
+
+#[test]
+fn aggregate_inside_scalar_function_is_found() {
+    let sql = "SELECT customer_id FROM orders WHERE COALESCE(SUM(amount), 0) > 100;";
+    assert_eq!(check_in("ansi", sql).len(), 1);
+    assert_eq!(check("SELECT x FROM t WHERE CAST(SUM(x) AS INTEGER) > 0").len(), 1);
+    assert_eq!(check("SELECT x FROM t WHERE MAX(x) IS NULL OR y LIKE MIN(y)").len(), 2);
+}
+
+#[test]
+fn aggregate_in_select_list_does_not_move_the_position() {
+    let sql = "SELECT SUM(amount) FROM orders WHERE SUM(amount) > 100;";
+    let diags = check_in("ansi", sql);
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (1, 38));
+}
+
+#[test]
+fn aggregate_of_a_subquery_in_where_is_not_flagged() {
+    let sql = "SELECT x FROM t WHERE COALESCE((SELECT SUM(x) FROM u), 0) > 0";
+    assert!(check(sql).is_empty());
+}

@@ -1,5 +1,6 @@
-use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
-use sqlparser::ast::{Expr, Query, Select, SetExpr, Statement, TableFactor};
+use super::{any_expr, keywords_after};
+use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqlparser::ast::{Expr, Query, Select, SelectItem, SetExpr, Statement, TableFactor};
 
 pub struct HavingWithoutAggregate;
 
@@ -70,8 +71,9 @@ fn check_select(
     diags: &mut Vec<Diagnostic>,
 ) {
     if let Some(having) = &sel.having {
-        if !has_aggregate(having) {
-            let (line, col) = find_keyword_pos(ctx.sql(), ctx.skip_map(), "HAVING");
+        if !has_aggregate(having) && !any_expr(having, &|expr| is_aggregate_alias(expr, sel)) {
+            let select = sel.select_token.0.span.start;
+            let (line, col) = keywords_after(ctx, select, 0, "HAVING").unwrap_or((1, 1));
             diags.push(Diagnostic {
                 rule,
                 message: "HAVING clause contains no aggregate function; use WHERE instead"
@@ -102,100 +104,55 @@ fn recurse_table_factor(
     }
 }
 
-// ── aggregate detection ───────────────────────────────────────────────────────
-
-fn has_aggregate(expr: &Expr) -> bool {
-    match expr {
-        Expr::Function(func) => {
-            let name = func
-                .name
-                .0
-                .last()
-                .map(|i| i.value.to_ascii_uppercase())
-                .unwrap_or_default();
-            matches!(
-                name.as_str(),
-                "COUNT"
-                    | "SUM"
-                    | "AVG"
-                    | "MIN"
-                    | "MAX"
-                    | "ARRAY_AGG"
-                    | "STRING_AGG"
-                    | "GROUP_CONCAT"
-                    | "STDDEV"
-                    | "VARIANCE"
-                    | "MEDIAN"
-                    | "LISTAGG"
-                    | "FIRST_VALUE"
-                    | "LAST_VALUE"
-            )
-        }
-        Expr::BinaryOp { left, right, .. } => has_aggregate(left) || has_aggregate(right),
-        Expr::UnaryOp { expr, .. } => has_aggregate(expr),
-        Expr::Nested(e) => has_aggregate(e),
-        Expr::Between {
-            expr, low, high, ..
-        } => has_aggregate(expr) || has_aggregate(low) || has_aggregate(high),
-        Expr::Case {
-            operand,
-            conditions,
-            results,
-            else_result,
-        } => {
-            operand.as_ref().map_or(false, |e| has_aggregate(e))
-                || conditions.iter().any(|e| has_aggregate(e))
-                || results.iter().any(|e| has_aggregate(e))
-                || else_result.as_ref().map_or(false, |e| has_aggregate(e))
+/// True for the `n` in `SELECT COUNT(*) AS n ... HAVING n > 1`.
+fn is_aggregate_alias(expr: &Expr, sel: &Select) -> bool {
+    let Expr::Identifier(name) = expr else {
+        return false;
+    };
+    sel.projection.iter().any(|item| match item {
+        SelectItem::ExprWithAlias { expr, alias } => {
+            alias.value.eq_ignore_ascii_case(&name.value) && has_aggregate(expr)
         }
         _ => false,
-    }
+    })
 }
 
-// ── keyword position helper ───────────────────────────────────────────────────
+const AGGREGATES: &[&str] = &[
+    "ANY_VALUE",
+    "APPROX_COUNT_DISTINCT",
+    "ARRAY_AGG",
+    "AVG",
+    "BOOL_AND",
+    "BOOL_OR",
+    "COUNT",
+    "COUNTIF",
+    "COUNT_IF",
+    "EVERY",
+    "FIRST_VALUE",
+    "GROUP_CONCAT",
+    "LAST_VALUE",
+    "LISTAGG",
+    "MAX",
+    "MEDIAN",
+    "MIN",
+    "PERCENTILE_CONT",
+    "PERCENTILE_DISC",
+    "STDDEV",
+    "STDDEV_POP",
+    "STDDEV_SAMP",
+    "STRING_AGG",
+    "SUM",
+    "VARIANCE",
+    "VAR_POP",
+    "VAR_SAMP",
+];
 
-/// Find the first occurrence of a keyword (case-insensitive, word-boundary,
-/// outside strings/comments) in `source`. Returns a 1-indexed (line, col)
-/// pair. Falls back to (1, 1) if not found.
-fn find_keyword_pos(source: &str, skip_map: &SkipMap, keyword: &str) -> (usize, usize) {
-    let bytes = source.as_bytes();
-    let len = bytes.len();
-    let kw_upper: Vec<u8> = keyword.bytes().map(|b| b.to_ascii_uppercase()).collect();
-    let kw_len = kw_upper.len();
-
-    let mut i = 0;
-    while i + kw_len <= len {
-        if !skip_map.is_code(i) {
-            i += 1;
-            continue;
-        }
-
-        // Word boundary before.
-        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
-        if !before_ok {
-            i += 1;
-            continue;
-        }
-
-        // Case-insensitive match.
-        let matches = bytes[i..i + kw_len]
-            .iter()
-            .zip(kw_upper.iter())
-            .all(|(a, b)| a.eq_ignore_ascii_case(b));
-
-        if matches {
-            // Word boundary after.
-            let after = i + kw_len;
-            let after_ok = after >= len || !is_word_byte(bytes[after]);
-            let all_code = (i..i + kw_len).all(|k| skip_map.is_code(k));
-
-            if after_ok && all_code {
-                return line_col(source, i);
-            }
-        }
-
-        i += 1;
-    }
-
-    (1, 1)
+/// True if `expr` calls an aggregate function, such as in `COALESCE(SUM(x), 0)`.
+pub(super) fn has_aggregate(expr: &Expr) -> bool {
+    any_expr(expr, &|expr| match expr {
+        Expr::Function(function) => function.name.0.last().is_some_and(|name| {
+            AGGREGATES.contains(&name.value.to_ascii_uppercase().as_str())
+        }),
+        _ => false,
+    })
 }
