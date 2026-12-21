@@ -8,6 +8,14 @@ impl Rule for OnConflictClause {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
+        let has_on_conflict = matches!(
+            ctx.dialect.as_deref(),
+            Some("postgres" | "postgresql" | "duckdb")
+        );
+        if has_on_conflict {
+            return Vec::new();
+        }
+
         let source = &ctx.source;
         let skip = ctx.skip_map();
         let mut diags = Vec::new();
@@ -15,7 +23,7 @@ impl Rule for OnConflictClause {
         for (line, col) in find_two_word_keyword(source, "on", "conflict", skip) {
             diags.push(Diagnostic {
                 rule: self.name(),
-                message: "ON CONFLICT is PostgreSQL/SQLite-specific upsert syntax; use MERGE for standard SQL or check dialect-specific INSERT ... ON DUPLICATE KEY UPDATE (MySQL)"
+                message: "ON CONFLICT is upsert syntax of PostgreSQL, SQLite and DuckDB — verify that the target database has it (MySQL uses INSERT ... ON DUPLICATE KEY UPDATE)"
                     .to_string(),
                 line,
                 col,

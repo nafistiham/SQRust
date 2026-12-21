@@ -75,14 +75,15 @@ fn message_mentions_postgresql_or_sqlite() {
 }
 
 #[test]
-fn message_suggests_merge_or_alternative() {
+fn message_suggests_an_alternative_but_not_merge() {
+    // `Lint/MergeStatement` reports MERGE.
     let sql = "INSERT INTO t (a) VALUES (1) ON CONFLICT (a) DO NOTHING";
     let diags = check(sql);
     assert_eq!(diags.len(), 1);
     let msg = diags[0].message.to_lowercase();
     assert!(
-        msg.contains("merge") || msg.contains("on duplicate key"),
-        "message should suggest MERGE or alternative: {}",
+        msg.contains("on duplicate key") && !msg.contains("merge"),
+        "message should suggest an alternative other than MERGE: {}",
         diags[0].message
     );
 }
@@ -141,4 +142,17 @@ fn on_conflict_do_update_violation() {
     let sql = "INSERT INTO t (a, b) VALUES (1, 2) ON CONFLICT (a) DO UPDATE SET b = excluded.b";
     let diags = check(sql);
     assert_eq!(diags.len(), 1);
+}
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    OnConflictClause.check(&FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect)))
+}
+
+#[test]
+fn dialects_that_have_on_conflict_are_not_reported() {
+    let sql = "INSERT INTO users (id) VALUES (1) ON CONFLICT (id) DO NOTHING;";
+    for dialect in ["postgres", "postgresql", "duckdb"] {
+        assert!(check_in(dialect, sql).is_empty(), "{dialect}");
+    }
+    assert_eq!(check_in("snowflake", sql).len(), 1);
 }

@@ -153,3 +153,35 @@ fn merge_in_multi_statement_file() {
     let diags = check(sql);
     assert_eq!(diags.len(), 1);
 }
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    MergeStatement.check(&FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect)))
+}
+
+/// The line and column of each violation.
+fn places(diags: &[sqrust_core::Diagnostic]) -> Vec<(usize, usize)> {
+    diags.iter().map(|d| (d.line, d.col)).collect()
+}
+
+const MERGE: &str = "MERGE INTO users AS u USING staging AS s ON u.id = s.id WHEN NOT MATCHED THEN INSERT (id) VALUES (s.id);";
+
+#[test]
+fn dialects_that_have_merge_are_not_reported() {
+    for dialect in ["postgres", "postgresql", "bigquery", "snowflake"] {
+        assert!(check_in(dialect, MERGE).is_empty(), "{dialect}");
+    }
+    assert_eq!(check_in("ansi", MERGE).len(), 1);
+}
+
+#[test]
+fn on_conflict_is_not_recommended() {
+    // `Lint/OnConflictClause` reports that.
+    let message = &check(MERGE)[0].message;
+    assert!(!message.to_uppercase().contains("CONFLICT"), "{message}");
+}
+
+#[test]
+fn other_uses_of_the_word_are_not_counted() {
+    let sql = format!("-- merge the staging rows\nSELECT merge FROM t;\n{MERGE}");
+    assert_eq!(places(&check(&sql)), [(3, 1)]);
+}
