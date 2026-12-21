@@ -105,3 +105,32 @@ fn message_contains_null_or_between() {
         "message was: {msg}"
     );
 }
+
+#[test]
+fn views_new_tables_and_inserts_are_checked() {
+    let query = "SELECT a FROM t WHERE a BETWEEN NULL AND 10";
+    for start in [
+        "",
+        "CREATE VIEW v AS ",
+        "CREATE TABLE v AS ",
+        "INSERT INTO v ",
+    ] {
+        assert_eq!(check(&format!("{start}{query}")).len(), 1, "{start}");
+    }
+}
+
+#[test]
+fn position_is_that_of_the_offending_part() {
+    let diags = check(
+        "SELECT a FROM t WHERE a BETWEEN 1 AND 2;\nSELECT a FROM t WHERE a BETWEEN NULL AND 10",
+    );
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 25));
+}
+
+#[test]
+fn an_argument_of_a_function_is_checked() {
+    let diags = check("SELECT SUM(IF(a BETWEEN 1 AND 2, 1, 0)) AS x, SUM(IF(a NOT BETWEEN 1 AND NULL, 1, 0)) AS y FROM t");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (1, 56));
+}

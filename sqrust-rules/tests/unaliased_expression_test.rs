@@ -108,3 +108,41 @@ fn parse_error_returns_empty() {
         assert!(diags.is_empty());
     }
 }
+
+#[test]
+fn views_new_tables_and_inserts_are_checked() {
+    let query = "SELECT a, b + 1 FROM t";
+    for start in [
+        "",
+        "CREATE VIEW v AS ",
+        "CREATE TABLE v AS ",
+        "INSERT INTO v ",
+    ] {
+        assert_eq!(check(&format!("{start}{query}")).len(), 1, "{start}");
+    }
+}
+
+#[test]
+fn position_is_that_of_the_offending_part() {
+    let diags = check("SELECT a FROM t;\nSELECT a, b + 1 FROM t");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 11));
+}
+
+#[test]
+fn a_subquery_in_an_expression_needs_no_alias() {
+    let queries = [
+        "SELECT a FROM t WHERE EXISTS (SELECT 1 FROM u) AND b IN (SELECT MAX(b) FROM u)",
+        "SELECT (SELECT COUNT(*) FROM u) AS n FROM t",
+    ];
+    for sql in queries {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn position_is_the_start_of_the_expression() {
+    let diags = check("SELECT DISTINCT a + b, c, CASE WHEN d THEN 1 END\nFROM (SELECT ALL f(a, b), 'x, y', -1 FROM t) AS s");
+    let places: Vec<_> = diags.iter().map(|d| (d.line, d.col)).collect();
+    assert_eq!(places, [(1, 17), (1, 27), (2, 18), (2, 27), (2, 35)]);
+}

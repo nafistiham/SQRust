@@ -128,3 +128,28 @@ fn subquery_with_select_null_violation() {
     let diags = check("SELECT id FROM (SELECT NULL FROM t) sub");
     assert_eq!(diags.len(), 1);
 }
+
+#[test]
+fn views_new_tables_and_inserts_are_checked() {
+    let query = "SELECT NULL FROM t";
+    for start in [
+        "",
+        "CREATE VIEW v AS ",
+        "CREATE TABLE v AS ",
+        "INSERT INTO v ",
+    ] {
+        assert_eq!(check(&format!("{start}{query}")).len(), 1, "{start}");
+    }
+}
+
+#[test]
+fn position_is_that_of_the_offending_part() {
+    let diags = check("SELECT a FROM t WHERE a IS NULL;\nSELECT NULL FROM t");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 8));
+}
+
+#[test]
+fn a_null_in_an_exists_subquery_is_fine() {
+    assert!(check("SELECT a FROM t WHERE EXISTS (SELECT NULL FROM u)").is_empty());
+}

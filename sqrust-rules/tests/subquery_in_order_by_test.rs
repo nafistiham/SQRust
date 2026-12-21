@@ -118,3 +118,30 @@ fn subquery_in_cte_order_by_flagged() {
     let diags = check(sql);
     assert_eq!(diags.len(), 1, "subquery in CTE ORDER BY should be flagged");
 }
+
+#[test]
+fn views_new_tables_and_inserts_are_checked() {
+    let query = "SELECT a FROM t ORDER BY (SELECT 1)";
+    for start in [
+        "",
+        "CREATE VIEW v AS ",
+        "CREATE TABLE v AS ",
+        "INSERT INTO v ",
+    ] {
+        assert_eq!(check(&format!("{start}{query}")).len(), 1, "{start}");
+    }
+}
+
+#[test]
+fn position_is_that_of_the_offending_part() {
+    let diags = check("SELECT a FROM t ORDER BY a;\nSELECT a FROM t ORDER BY (SELECT 1)");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 26));
+}
+
+#[test]
+fn position_is_that_of_the_item() {
+    let diags = check("SELECT RANK() OVER (ORDER BY a) AS r FROM t ORDER BY a,\n  (SELECT 1) DESC");
+    let places: Vec<_> = diags.iter().map(|d| (d.line, d.col)).collect();
+    assert_eq!(places, [(2, 3)]);
+}

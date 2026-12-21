@@ -1,7 +1,11 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
-use sqlparser::ast::{GroupByExpr, Query, SetExpr, Statement, TableFactor};
+use super::{is_named, parts, report_nodes};
+use crate::tree::Node;
+use sqlparser::ast::{Expr, GroupByExpr, Select, SelectItem};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct HavingWithoutGroupBy;
+
+const MESSAGE: &str = "HAVING without GROUP BY; did you mean WHERE?";
 
 impl Rule for HavingWithoutGroupBy {
     fn name(&self) -> &'static str {
@@ -9,105 +13,81 @@ impl Rule for HavingWithoutGroupBy {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        if !ctx.parse_errors.is_empty() {
-            return Vec::new();
-        }
-
-        let mut diags = Vec::new();
-        for stmt in &ctx.statements {
-            if let Statement::Query(query) = stmt {
-                check_query(query, ctx.sql(), self.name(), &mut diags);
-            }
-        }
-        diags
+        report_nodes(ctx, self.name(), MESSAGE, |node| match node {
+            Node::Having(select) => !is_grouped(select) && !filters_an_aggregate(select),
+            _ => false,
+        })
     }
 }
 
-fn check_query(query: &Query, source: &str, rule: &'static str, diags: &mut Vec<Diagnostic>) {
-    // Recurse into CTEs.
-    if let Some(with) = &query.with {
-        for cte in &with.cte_tables {
-            check_query(&cte.query, source, rule, diags);
-        }
-    }
-    check_set_expr(&query.body, source, rule, diags);
-}
+const AGGREGATES: &[&str] = &[
+    "ANY_VALUE",
+    "APPROX_COUNT_DISTINCT",
+    "ARRAY_AGG",
+    "AVG",
+    "BIT_AND",
+    "BIT_OR",
+    "BIT_XOR",
+    "BOOL_AND",
+    "BOOL_OR",
+    "CORR",
+    "COUNT",
+    "COUNTIF",
+    "COUNT_IF",
+    "COVAR_POP",
+    "COVAR_SAMP",
+    "EVERY",
+    "GROUP_CONCAT",
+    "JSON_AGG",
+    "JSON_ARRAYAGG",
+    "LISTAGG",
+    "LOGICAL_AND",
+    "LOGICAL_OR",
+    "MAX",
+    "MEDIAN",
+    "MIN",
+    "MODE",
+    "PERCENTILE_CONT",
+    "PERCENTILE_DISC",
+    "STDDEV",
+    "STDDEV_POP",
+    "STDDEV_SAMP",
+    "STRING_AGG",
+    "SUM",
+    "VARIANCE",
+    "VAR_POP",
+    "VAR_SAMP",
+];
 
-fn check_set_expr(expr: &SetExpr, source: &str, rule: &'static str, diags: &mut Vec<Diagnostic>) {
-    match expr {
-        SetExpr::Select(sel) => {
-            let has_having = sel.having.is_some();
-
-            // `GroupByExpr::Expressions(exprs, _)` with empty `exprs` means no GROUP BY.
-            // `GroupByExpr::All(_)` means `GROUP BY ALL` — that counts as having a GROUP BY.
-            let has_group_by = match &sel.group_by {
-                GroupByExpr::All(_) => true,
-                GroupByExpr::Expressions(exprs, _) => !exprs.is_empty(),
-            };
-
-            if has_having && !has_group_by {
-                // Find HAVING keyword position in the source text.
-                let (line, col) = find_keyword_position(source, "HAVING");
-                diags.push(Diagnostic {
-                    rule,
-                    message: "HAVING without GROUP BY; did you mean WHERE?".to_string(),
-                    line,
-                    col,
-                });
-            }
-
-            // Recurse into subqueries inside FROM / JOIN clauses.
-            for table in &sel.from {
-                recurse_table_factor(&table.relation, source, rule, diags);
-                for join in &table.joins {
-                    recurse_table_factor(&join.relation, source, rule, diags);
-                }
-            }
-        }
-        SetExpr::SetOperation { left, right, .. } => {
-            check_set_expr(left, source, rule, diags);
-            check_set_expr(right, source, rule, diags);
-        }
-        SetExpr::Query(inner) => {
-            check_query(inner, source, rule, diags);
-        }
-        _ => {}
+fn is_grouped(select: &Select) -> bool {
+    match &select.group_by {
+        GroupByExpr::All(_) => true,
+        GroupByExpr::Expressions(items, _) => !items.is_empty(),
     }
 }
 
-fn recurse_table_factor(
-    tf: &TableFactor,
-    source: &str,
-    rule: &'static str,
-    diags: &mut Vec<Diagnostic>,
-) {
-    if let TableFactor::Derived { subquery, .. } = tf {
-        check_query(subquery, source, rule, diags);
-    }
+/// True if HAVING uses an aggregate, by itself or through its alias in the
+/// select list. That is allowed without GROUP BY, and WHERE could not do it.
+fn filters_an_aggregate(select: &Select) -> bool {
+    let is_aggregate_alias = |name: &str| {
+        select.projection.iter().any(|item| match item {
+            SelectItem::ExprWithAlias { expr, alias } => {
+                alias.value.eq_ignore_ascii_case(name) && has_aggregate(expr)
+            }
+            _ => false,
+        })
+    };
+    select.having.iter().any(|having| {
+        has_aggregate(having)
+            || parts(having).iter().any(
+                |part| matches!(part, Expr::Identifier(name) if is_aggregate_alias(&name.value)),
+            )
+    })
 }
 
-/// Finds the first occurrence of `keyword` (case-insensitive, word-boundary-checked)
-/// in `source` and returns a 1-indexed (line, col). Falls back to (1, 1) if not found.
-fn find_keyword_position(source: &str, keyword: &str) -> (usize, usize) {
-    let upper = source.to_ascii_uppercase();
-    let kw_upper = keyword.to_ascii_uppercase();
-    let bytes = upper.as_bytes();
-    let kw_bytes = kw_upper.as_bytes();
-    let kw_len = kw_bytes.len();
-
-    let mut i = 0;
-    while i + kw_len <= bytes.len() {
-        if bytes[i..i + kw_len] == *kw_bytes {
-            let before_ok = i == 0
-                || (!bytes[i - 1].is_ascii_alphanumeric() && bytes[i - 1] != b'_');
-            let after = i + kw_len;
-            let after_ok = after >= bytes.len()
-                || (!bytes[after].is_ascii_alphanumeric() && bytes[after] != b'_');
-            if before_ok && after_ok {
-                return line_col(source, i);
-            }
-        }
-        i += 1;
-    }
-    (1, 1)
+fn has_aggregate(expr: &Expr) -> bool {
+    parts(expr).iter().any(|part| match part {
+        Expr::Function(function) => AGGREGATES.iter().any(|name| is_named(function, name)),
+        _ => false,
+    })
 }

@@ -114,3 +114,32 @@ fn message_contains_expected_text() {
         "message was: {msg}"
     );
 }
+
+#[test]
+fn views_new_tables_and_inserts_are_checked() {
+    let query = "SELECT a FROM t WHERE a IN (SELECT b, c FROM u)";
+    for start in [
+        "",
+        "CREATE VIEW v AS ",
+        "CREATE TABLE v AS ",
+        "INSERT INTO v ",
+    ] {
+        assert_eq!(check(&format!("{start}{query}")).len(), 1, "{start}");
+    }
+}
+
+#[test]
+fn position_is_that_of_the_offending_part() {
+    let diags = check(
+        "SELECT a FROM t WHERE a IN (1, 2);\nSELECT a FROM t WHERE a IN (SELECT b, c FROM u)",
+    );
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 25));
+}
+
+#[test]
+fn a_subquery_in_a_function_is_checked() {
+    let diags = check("SELECT IF(a IN (SELECT b FROM u), 1, 0) AS x,\n COALESCE(a NOT IN (SELECT b, c FROM u), FALSE) AS y FROM t");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 17));
+}

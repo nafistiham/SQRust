@@ -105,3 +105,42 @@ fn string_null_not_null_value_no_violation() {
     let diags = check("SELECT CASE WHEN col = 'NULL' THEN 1 ELSE 0 END FROM t");
     assert!(diags.is_empty());
 }
+
+#[test]
+fn views_new_tables_and_inserts_are_checked() {
+    let query = "SELECT CASE WHEN a = NULL THEN 1 END AS x FROM t";
+    for start in [
+        "",
+        "CREATE VIEW v AS ",
+        "CREATE TABLE v AS ",
+        "INSERT INTO v ",
+    ] {
+        assert_eq!(check(&format!("{start}{query}")).len(), 1, "{start}");
+    }
+}
+
+#[test]
+fn position_is_that_of_the_offending_part() {
+    let diags = check("SELECT CASE WHEN a = 1 THEN 1 END AS x FROM t;\nSELECT CASE WHEN a = NULL THEN 1 END AS x FROM t");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 13));
+}
+
+#[test]
+fn an_argument_of_a_function_is_checked() {
+    let queries = [
+        "SELECT SUM(CASE WHEN status = NULL THEN 1 ELSE 0 END) AS missing FROM orders",
+        "SELECT CAST(CASE status WHEN NULL THEN 1 END AS INT) AS missing FROM orders",
+        "SELECT a FROM t ORDER BY CASE WHEN a <> NULL THEN 1 END",
+    ];
+    for sql in queries {
+        assert_eq!(check(sql).len(), 1, "{sql}");
+    }
+}
+
+#[test]
+fn position_is_that_of_the_when() {
+    let diags = check("SELECT CASE WHEN a = 1 THEN CASE WHEN b = 1 THEN 2 END\n WHEN NULL = b THEN 2 END AS x FROM t");
+    let places: Vec<_> = diags.iter().map(|d| (d.line, d.col)).collect();
+    assert_eq!(places, [(2, 2)]);
+}

@@ -105,3 +105,30 @@ fn col_nonzero() {
     assert_eq!(diags.len(), 1);
     assert!(diags[0].col >= 1, "col must be >= 1");
 }
+
+#[test]
+fn views_new_tables_and_inserts_are_checked() {
+    let query = "SELECT a FROM t GROUP BY RAND()";
+    for start in [
+        "",
+        "CREATE VIEW v AS ",
+        "CREATE TABLE v AS ",
+        "INSERT INTO v ",
+    ] {
+        assert_eq!(check(&format!("{start}{query}")).len(), 1, "{start}");
+    }
+}
+
+#[test]
+fn position_is_that_of_the_offending_part() {
+    let diags = check("SELECT RAND() AS r FROM t;\nSELECT a FROM t GROUP BY RAND()");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 26));
+}
+
+#[test]
+fn every_call_is_found_at_its_own_place() {
+    let diags = check("SELECT RAND() AS r FROM t GROUP BY FLOOR(RAND() * 10), UUID()");
+    let places: Vec<_> = diags.iter().map(|d| (d.line, d.col)).collect();
+    assert_eq!(places, [(1, 42), (1, 56)]);
+}

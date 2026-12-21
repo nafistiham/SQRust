@@ -127,3 +127,30 @@ fn gt_eq_chain_one_violation() {
     let diags = check("SELECT * FROM t WHERE a >= b >= c");
     assert_eq!(diags.len(), 1);
 }
+
+#[test]
+fn views_new_tables_and_inserts_are_checked() {
+    let query = "SELECT a FROM t WHERE a < b < c";
+    for start in [
+        "",
+        "CREATE VIEW v AS ",
+        "CREATE TABLE v AS ",
+        "INSERT INTO v ",
+    ] {
+        assert_eq!(check(&format!("{start}{query}")).len(), 1, "{start}");
+    }
+}
+
+#[test]
+fn position_is_that_of_the_offending_part() {
+    let diags = check("SELECT a FROM t WHERE a < b;\nSELECT a FROM t WHERE a < b < c");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 29));
+}
+
+#[test]
+fn an_argument_of_a_function_is_checked() {
+    let diags = check("SELECT SUM(IF(a < b, 1, 0)) AS x, SUM(IF(a <= b <> c, 1, 0)) AS y FROM t");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (1, 49));
+}

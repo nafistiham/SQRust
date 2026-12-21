@@ -113,3 +113,30 @@ fn select_distinct_with_lag_window_fn_violation() {
     let diags = check("SELECT DISTINCT a, LAG(a) OVER (ORDER BY a) AS prev FROM t");
     assert_eq!(diags.len(), 1);
 }
+
+#[test]
+fn views_new_tables_and_inserts_are_checked() {
+    let query = "SELECT DISTINCT a, RANK() OVER (ORDER BY b) AS r FROM t";
+    for start in [
+        "",
+        "CREATE VIEW v AS ",
+        "CREATE TABLE v AS ",
+        "INSERT INTO v ",
+    ] {
+        assert_eq!(check(&format!("{start}{query}")).len(), 1, "{start}");
+    }
+}
+
+#[test]
+fn position_is_that_of_the_offending_part() {
+    let diags = check("SELECT a FROM t;\nSELECT DISTINCT a, RANK() OVER (ORDER BY b) AS r FROM t");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 1));
+}
+
+#[test]
+fn a_window_function_in_an_outer_query_does_not_count() {
+    let diags = check("SELECT RANK() OVER (ORDER BY a) AS r FROM (\nSELECT DISTINCT a, ROUND(RANK() OVER (ORDER BY b), 1) AS r FROM t) AS s");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 1));
+}

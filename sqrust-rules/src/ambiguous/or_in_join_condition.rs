@@ -1,8 +1,12 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
-use sqlparser::ast::{BinaryOperator, Expr, Join, JoinConstraint, JoinOperator, Query, SetExpr,
-    Statement, TableFactor};
+use super::report_nodes;
+use crate::tree::{join_condition, Node};
+use sqlparser::ast::{BinaryOperator, Expr};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct OrInJoinCondition;
+
+const MESSAGE: &str =
+    "OR condition in JOIN ON clause; this may produce unintended cross-join-like results";
 
 impl Rule for OrInJoinCondition {
     fn name(&self) -> &'static str {
@@ -10,128 +14,30 @@ impl Rule for OrInJoinCondition {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        if !ctx.parse_errors.is_empty() {
-            return Vec::new();
-        }
-
-        let mut diags = Vec::new();
-        for stmt in &ctx.statements {
-            if let Statement::Query(query) = stmt {
-                check_query(query, ctx.sql(), &mut diags);
+        // The walk comes to a join first, and to the OR in its condition later.
+        let mut or_in_join = Vec::new();
+        report_nodes(ctx, self.name(), MESSAGE, |node| match node {
+            Node::Join(join, _) => {
+                or_in_join.extend(join_condition(join).and_then(find_or));
+                false
             }
-        }
-        diags
-    }
-}
-
-fn check_query(query: &Query, source: &str, diags: &mut Vec<Diagnostic>) {
-    // Recurse into CTEs.
-    if let Some(with) = &query.with {
-        for cte in &with.cte_tables {
-            check_query(&cte.query, source, diags);
-        }
-    }
-    check_set_expr(&query.body, source, diags);
-}
-
-fn check_set_expr(expr: &SetExpr, source: &str, diags: &mut Vec<Diagnostic>) {
-    match expr {
-        SetExpr::Select(select) => {
-            for twj in &select.from {
-                // Check each join in this FROM item.
-                for join in &twj.joins {
-                    check_join(join, source, diags);
-                }
-                // Recurse into subqueries inside table factors.
-                recurse_table_factor(&twj.relation, source, diags);
-                for join in &twj.joins {
-                    recurse_table_factor(&join.relation, source, diags);
-                }
+            Node::Expr(expr) if or_in_join.last().is_some_and(|or| std::ptr::eq(*or, expr)) => {
+                or_in_join.pop();
+                true
             }
-        }
-        SetExpr::SetOperation { left, right, .. } => {
-            check_set_expr(left, source, diags);
-            check_set_expr(right, source, diags);
-        }
-        SetExpr::Query(inner) => {
-            check_query(inner, source, diags);
-        }
-        _ => {}
+            _ => false,
+        })
     }
 }
 
-/// Extracts the `ON` expression from a join operator, if it has one.
-fn on_expr(join: &Join) -> Option<&Expr> {
-    match &join.join_operator {
-        JoinOperator::Inner(JoinConstraint::On(e))
-        | JoinOperator::LeftOuter(JoinConstraint::On(e))
-        | JoinOperator::RightOuter(JoinConstraint::On(e))
-        | JoinOperator::FullOuter(JoinConstraint::On(e)) => Some(e),
-        _ => None,
-    }
-}
-
-/// Checks a single join for an OR condition in its ON clause.
-fn check_join(join: &Join, source: &str, diags: &mut Vec<Diagnostic>) {
-    if let Some(expr) = on_expr(join) {
-        if has_or(expr) {
-            let (line, col) = find_or_position(source);
-            diags.push(Diagnostic {
-                rule: "Ambiguous/OrInJoinCondition",
-                message: "OR condition in JOIN ON clause; this may produce unintended cross-join-like results"
-                    .to_string(),
-                line,
-                col,
-            });
-        }
-    }
-}
-
-/// Returns `true` if `expr` contains an OR operator at any nesting level.
-fn has_or(expr: &Expr) -> bool {
-    match expr {
+fn find_or(condition: &Expr) -> Option<&Expr> {
+    match condition {
         Expr::BinaryOp {
             op: BinaryOperator::Or,
             ..
-        } => true,
-        Expr::BinaryOp { left, right, .. } => has_or(left) || has_or(right),
-        Expr::Nested(e) => has_or(e),
-        Expr::UnaryOp { expr: e, .. } => has_or(e),
-        _ => false,
+        } => Some(condition),
+        Expr::BinaryOp { left, right, .. } => find_or(left).or_else(|| find_or(right)),
+        Expr::Nested(inner) | Expr::UnaryOp { expr: inner, .. } => find_or(inner),
+        _ => None,
     }
-}
-
-/// Recurses into a `TableFactor::Derived` (subquery) to check joins inside it.
-fn recurse_table_factor(tf: &TableFactor, source: &str, diags: &mut Vec<Diagnostic>) {
-    if let TableFactor::Derived { subquery, .. } = tf {
-        check_query(subquery, source, diags);
-    }
-}
-
-/// Finds the first word-boundary occurrence of `OR` (case-insensitive) in
-/// `source` and returns a 1-indexed (line, col). Falls back to (1, 1).
-fn find_or_position(source: &str) -> (usize, usize) {
-    let bytes = source.as_bytes();
-    let len = bytes.len();
-    let kw = b"OR";
-    let kw_len = kw.len();
-
-    let mut i = 0;
-    while i + kw_len <= len {
-        let matches = bytes[i].eq_ignore_ascii_case(&kw[0])
-            && bytes[i + 1].eq_ignore_ascii_case(&kw[1]);
-        if matches {
-            let before_ok =
-                i == 0 || (!bytes[i - 1].is_ascii_alphanumeric() && bytes[i - 1] != b'_');
-            let after = i + kw_len;
-            let after_ok = after >= len
-                || (!bytes[after].is_ascii_alphanumeric() && bytes[after] != b'_');
-            if before_ok && after_ok {
-                return line_col(source, i);
-            }
-        }
-        i += 1;
-    }
-
-    (1, 1)
 }

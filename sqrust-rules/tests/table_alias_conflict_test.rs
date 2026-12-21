@@ -107,3 +107,30 @@ fn real_world_orders_join_no_violation() {
     let diags = check("SELECT * FROM orders o JOIN order_items oi ON o.id = oi.order_id");
     assert!(diags.is_empty());
 }
+
+#[test]
+fn views_new_tables_and_inserts_are_checked() {
+    let query = "SELECT 1 AS x FROM t AS a, u AS a";
+    for start in [
+        "",
+        "CREATE VIEW v AS ",
+        "CREATE TABLE v AS ",
+        "INSERT INTO v ",
+    ] {
+        assert_eq!(check(&format!("{start}{query}")).len(), 1, "{start}");
+    }
+}
+
+#[test]
+fn position_is_that_of_the_offending_part() {
+    let diags = check("SELECT a FROM t;\nSELECT 1 AS x FROM t AS a, u AS a");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 33));
+}
+
+#[test]
+fn position_is_that_of_the_second_name() {
+    let diags = check("SELECT 1 AS x FROM a.t\nJOIN b.t ON TRUE\nJOIN c.t ON TRUE");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 8));
+}

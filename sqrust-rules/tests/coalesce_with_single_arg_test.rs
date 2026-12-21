@@ -108,3 +108,30 @@ fn message_contains_expected_text() {
         "message was: {msg}"
     );
 }
+
+#[test]
+fn views_new_tables_and_inserts_are_checked() {
+    let query = "SELECT COALESCE(a) AS x FROM t";
+    for start in [
+        "",
+        "CREATE VIEW v AS ",
+        "CREATE TABLE v AS ",
+        "INSERT INTO v ",
+    ] {
+        assert_eq!(check(&format!("{start}{query}")).len(), 1, "{start}");
+    }
+}
+
+#[test]
+fn position_is_that_of_the_offending_part() {
+    let diags = check("SELECT COALESCE(a, b) AS x FROM t;\nSELECT COALESCE(a) AS x FROM t");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 8));
+}
+
+#[test]
+fn every_call_is_found_at_its_own_place() {
+    let diags = check("SELECT COALESCE(a, COALESCE(b)) AS x FROM t WHERE a > COALESCE((SELECT 1))");
+    let places: Vec<_> = diags.iter().map(|d| (d.line, d.col)).collect();
+    assert_eq!(places, [(1, 20), (1, 55)]);
+}

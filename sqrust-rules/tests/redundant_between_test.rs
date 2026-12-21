@@ -117,3 +117,31 @@ fn select_without_where_no_violation() {
     let diags = check("SELECT col FROM t");
     assert!(diags.is_empty());
 }
+
+#[test]
+fn views_new_tables_and_inserts_are_checked() {
+    let query = "SELECT a FROM t WHERE a BETWEEN 5 AND 5";
+    for start in [
+        "",
+        "CREATE VIEW v AS ",
+        "CREATE TABLE v AS ",
+        "INSERT INTO v ",
+    ] {
+        assert_eq!(check(&format!("{start}{query}")).len(), 1, "{start}");
+    }
+}
+
+#[test]
+fn position_is_that_of_the_offending_part() {
+    let diags =
+        check("SELECT a FROM t WHERE a BETWEEN 1 AND 2;\nSELECT a FROM t WHERE a BETWEEN 5 AND 5");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 25));
+}
+
+#[test]
+fn every_between_is_found_at_its_own_place() {
+    let diags = check("SELECT COALESCE(a BETWEEN 1 AND 1, b BETWEEN 1 AND 2) AS x FROM t\nWHERE a NOT BETWEEN 3 AND 3");
+    let places: Vec<_> = diags.iter().map(|d| (d.line, d.col)).collect();
+    assert_eq!(places, [(1, 19), (2, 9)]);
+}

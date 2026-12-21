@@ -116,3 +116,44 @@ fn deeply_nested_explicit_parens_no_violation() {
     let diags = check("SELECT * FROM t WHERE (a = 1 OR b = 2) AND (c = 3 OR d = 4)");
     assert!(diags.is_empty());
 }
+
+#[test]
+fn views_new_tables_and_inserts_are_checked() {
+    let query = "SELECT a FROM t WHERE a = 1 OR b = 2 AND c = 3";
+    for start in [
+        "",
+        "CREATE VIEW v AS ",
+        "CREATE TABLE v AS ",
+        "INSERT INTO v ",
+    ] {
+        assert_eq!(check(&format!("{start}{query}")).len(), 1, "{start}");
+    }
+}
+
+#[test]
+fn position_is_that_of_the_offending_part() {
+    let diags = check(
+        "SELECT a FROM t WHERE a = 1 OR b = 2;\nSELECT a FROM t WHERE a = 1 OR b = 2 AND c = 3",
+    );
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 29));
+}
+
+#[test]
+fn a_condition_of_case_or_join_is_checked() {
+    let queries = [
+        "SELECT CASE WHEN a = 1 OR b = 2 AND c = 3 THEN 1 END AS x FROM t",
+        "SELECT SUM(CASE WHEN a = 1 AND b = 2 OR c = 3 THEN 1 ELSE 0 END) AS x FROM t",
+        "SELECT a FROM t JOIN u ON t.id = u.id AND t.b = u.b OR t.c = u.c",
+    ];
+    for sql in queries {
+        assert_eq!(check(sql).len(), 1, "{sql}");
+    }
+}
+
+#[test]
+fn position_skips_other_uses_of_the_word() {
+    let diags = check("SELECT a FROM t WHERE a BETWEEN 1 AND 2 AND (b OR c) AND d OR e");
+    let places: Vec<_> = diags.iter().map(|d| (d.line, d.col)).collect();
+    assert_eq!(places, [(1, 60)]);
+}

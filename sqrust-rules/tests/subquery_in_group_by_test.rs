@@ -119,3 +119,30 @@ fn nested_subquery_in_expression_flagged() {
     let diags = check("SELECT a FROM t GROUP BY (SELECT 1) + 1");
     assert_eq!(diags.len(), 1);
 }
+
+#[test]
+fn views_new_tables_and_inserts_are_checked() {
+    let query = "SELECT a FROM t GROUP BY (SELECT 1)";
+    for start in [
+        "",
+        "CREATE VIEW v AS ",
+        "CREATE TABLE v AS ",
+        "INSERT INTO v ",
+    ] {
+        assert_eq!(check(&format!("{start}{query}")).len(), 1, "{start}");
+    }
+}
+
+#[test]
+fn position_is_that_of_the_offending_part() {
+    let diags = check("SELECT a FROM t GROUP BY a;\nSELECT a FROM t GROUP BY (SELECT 1)");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 26));
+}
+
+#[test]
+fn position_is_that_of_the_item() {
+    let diags = check("SELECT a FROM t GROUP BY f(a, b), a + (SELECT 1),\n  (SELECT 2)");
+    let places: Vec<_> = diags.iter().map(|d| (d.line, d.col)).collect();
+    assert_eq!(places, [(1, 35), (2, 3)]);
+}

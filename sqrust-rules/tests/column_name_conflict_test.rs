@@ -120,3 +120,30 @@ fn compound_identifier_alias_conflict_one_violation() {
     let diags = check("SELECT t.a AS x, u.x FROM t JOIN u ON t.id = u.id");
     assert_eq!(diags.len(), 1);
 }
+
+#[test]
+fn views_new_tables_and_inserts_are_checked() {
+    let query = "SELECT a AS x, b AS x FROM t";
+    for start in [
+        "",
+        "CREATE VIEW v AS ",
+        "CREATE TABLE v AS ",
+        "INSERT INTO v ",
+    ] {
+        assert_eq!(check(&format!("{start}{query}")).len(), 1, "{start}");
+    }
+}
+
+#[test]
+fn position_is_that_of_the_offending_part() {
+    let diags = check("SELECT a AS x FROM t;\nSELECT a AS x, b AS x FROM t");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 21));
+}
+
+#[test]
+fn position_is_that_of_the_second_column() {
+    let diags = check("SELECT t.id, u.name,\n  u.id FROM t JOIN u ON t.id = u.id");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 5));
+}

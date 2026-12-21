@@ -106,3 +106,32 @@ fn message_contains_exists_or_select_1() {
         "message was: {msg}"
     );
 }
+
+#[test]
+fn views_new_tables_and_inserts_are_checked() {
+    let query = "SELECT a FROM t WHERE EXISTS (SELECT b FROM u)";
+    for start in [
+        "",
+        "CREATE VIEW v AS ",
+        "CREATE TABLE v AS ",
+        "INSERT INTO v ",
+    ] {
+        assert_eq!(check(&format!("{start}{query}")).len(), 1, "{start}");
+    }
+}
+
+#[test]
+fn position_is_that_of_the_offending_part() {
+    let diags = check("SELECT a FROM t WHERE EXISTS (SELECT 1 FROM u);\nSELECT a FROM t WHERE EXISTS (SELECT b FROM u)");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 23));
+}
+
+#[test]
+fn an_exists_in_a_select_list_is_checked() {
+    let diags = check(
+        "SELECT EXISTS (SELECT 1 FROM u) AS x,\n  NOT EXISTS (SELECT u.a FROM u) AS y FROM t",
+    );
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 7));
+}

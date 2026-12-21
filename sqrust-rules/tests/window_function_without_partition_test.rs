@@ -130,3 +130,30 @@ fn ntile_without_partition_violation() {
     let diags = check("SELECT NTILE(4) OVER (ORDER BY salary) FROM t");
     assert_eq!(diags.len(), 1);
 }
+
+#[test]
+fn views_new_tables_and_inserts_are_checked() {
+    let query = "SELECT RANK() OVER (ORDER BY a) AS r FROM t";
+    for start in [
+        "",
+        "CREATE VIEW v AS ",
+        "CREATE TABLE v AS ",
+        "INSERT INTO v ",
+    ] {
+        assert_eq!(check(&format!("{start}{query}")).len(), 1, "{start}");
+    }
+}
+
+#[test]
+fn position_is_that_of_the_offending_part() {
+    let diags = check("SELECT RANK() OVER (PARTITION BY b ORDER BY a) AS r FROM t;\nSELECT RANK() OVER (ORDER BY a) AS r FROM t");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 8));
+}
+
+#[test]
+fn a_window_function_in_an_argument_is_checked() {
+    let diags = check("SELECT RANK() OVER (PARTITION BY a ORDER BY b) AS r,\n  COALESCE(RANK() OVER (ORDER BY b), 0) AS s FROM t");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 12));
+}

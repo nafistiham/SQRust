@@ -105,3 +105,54 @@ fn substr_and_mid_two_violations() {
     let diags = check("SELECT SUBSTR(a, 1, 2), MID(b, 3, 4) FROM t");
     assert_eq!(diags.len(), 2);
 }
+
+#[test]
+fn views_new_tables_and_inserts_are_checked() {
+    let query = "SELECT SUBSTR(a, 1) AS x FROM t";
+    for start in [
+        "",
+        "CREATE VIEW v AS ",
+        "CREATE TABLE v AS ",
+        "INSERT INTO v ",
+    ] {
+        assert_eq!(check(&format!("{start}{query}")).len(), 1, "{start}");
+    }
+}
+
+#[test]
+fn position_is_that_of_the_offending_part() {
+    let diags = check("SELECT a AS substr FROM t;\nSELECT SUBSTR(a, 1) AS x FROM t");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 8));
+}
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    SubstringFunction.check(&ctx)
+}
+
+#[test]
+fn a_function_the_dialect_has_is_fine() {
+    for dialect in ["bigquery", "duckdb", "mysql", "postgres", "snowflake"] {
+        assert!(
+            check_in(dialect, "SELECT SUBSTR(name, 1, 3) AS s FROM t").is_empty(),
+            "{dialect}"
+        );
+    }
+    assert!(check_in("mysql", "SELECT MID(name, 1, 3) AS s FROM t").is_empty());
+    assert_eq!(
+        check_in("ansi", "SELECT SUBSTR(name, 1, 3) AS s FROM t").len(),
+        1
+    );
+    assert_eq!(
+        check_in("postgres", "SELECT MID(name, 1, 3) AS s FROM t").len(),
+        1
+    );
+}
+
+#[test]
+fn a_space_before_the_bracket_is_allowed() {
+    let diags = check("SELECT SUBSTRING(a, 1) AS x,\n SUBSTR (a, 1) AS y FROM t");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 2));
+}

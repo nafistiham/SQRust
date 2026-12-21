@@ -108,3 +108,30 @@ fn full_outer_join_in_cte_violation() {
     let diags = check(sql);
     assert_eq!(diags.len(), 1);
 }
+
+#[test]
+fn views_new_tables_and_inserts_are_checked() {
+    let query = "SELECT a FROM t FULL OUTER JOIN u ON t.id = u.id";
+    for start in [
+        "",
+        "CREATE VIEW v AS ",
+        "CREATE TABLE v AS ",
+        "INSERT INTO v ",
+    ] {
+        assert_eq!(check(&format!("{start}{query}")).len(), 1, "{start}");
+    }
+}
+
+#[test]
+fn position_is_that_of_the_offending_part() {
+    let diags = check("SELECT t.full FROM t;\nSELECT a FROM t FULL OUTER JOIN u ON t.id = u.id");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 17));
+}
+
+#[test]
+fn every_join_is_found_at_its_own_place() {
+    let diags = check("SELECT a FROM t LEFT JOIN u ON LEFT(t.a, 1) = u.a FULL JOIN v ON t.a = v.a\nWHERE a IN (SELECT a FROM w FULL JOIN x ON w.a = x.a)");
+    let places: Vec<_> = diags.iter().map(|d| (d.line, d.col)).collect();
+    assert_eq!(places, [(1, 51), (2, 29)]);
+}

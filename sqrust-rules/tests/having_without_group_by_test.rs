@@ -14,7 +14,7 @@ fn rule_name_is_correct() {
 
 #[test]
 fn having_without_group_by_one_violation() {
-    let diags = check("SELECT COUNT(*) FROM t HAVING COUNT(*) > 5");
+    let diags = check("SELECT COUNT(*) FROM t HAVING a > 5");
     assert_eq!(diags.len(), 1);
     assert_eq!(diags[0].rule, "Ambiguous/HavingWithoutGroupBy");
 }
@@ -40,14 +40,14 @@ fn group_by_without_having_no_violation() {
 #[test]
 fn multiple_statements_only_offender_flagged() {
     // First stmt is fine, second has HAVING without GROUP BY
-    let sql = "SELECT col FROM t GROUP BY col HAVING COUNT(*) > 1; SELECT COUNT(*) FROM u HAVING COUNT(*) > 5";
+    let sql = "SELECT col FROM t GROUP BY col HAVING COUNT(*) > 1; SELECT COUNT(*) FROM u HAVING a > 5";
     let diags = check(sql);
     assert_eq!(diags.len(), 1);
 }
 
 #[test]
 fn subquery_having_without_group_by_detected() {
-    let sql = "SELECT id FROM (SELECT COUNT(*) cnt FROM t HAVING COUNT(*) > 5) sub";
+    let sql = "SELECT id FROM (SELECT COUNT(*) cnt FROM t HAVING a > 5) sub";
     let diags = check(sql);
     assert_eq!(diags.len(), 1);
 }
@@ -76,15 +76,15 @@ fn group_by_multiple_columns_with_having_no_violation() {
 
 #[test]
 fn correct_message_text() {
-    let diags = check("SELECT COUNT(*) FROM t HAVING COUNT(*) > 5");
+    let diags = check("SELECT COUNT(*) FROM t HAVING a > 5");
     assert_eq!(diags[0].message, "HAVING without GROUP BY; did you mean WHERE?");
 }
 
 #[test]
 fn having_position_points_to_having_keyword() {
-    // "SELECT COUNT(*) FROM t HAVING COUNT(*) > 5"
+    // "SELECT COUNT(*) FROM t HAVING a > 5"
     //  col 1                    col 24 ^
-    let diags = check("SELECT COUNT(*) FROM t HAVING COUNT(*) > 5");
+    let diags = check("SELECT COUNT(*) FROM t HAVING a > 5");
     assert_eq!(diags.len(), 1);
     // Line 1, col must point to the HAVING keyword
     assert_eq!(diags[0].line, 1);
@@ -94,7 +94,7 @@ fn having_position_points_to_having_keyword() {
 
 #[test]
 fn having_without_group_by_multiline() {
-    let sql = "SELECT COUNT(*)\nFROM t\nHAVING COUNT(*) > 5";
+    let sql = "SELECT COUNT(*)\nFROM t\nHAVING a > 5";
     let diags = check(sql);
     assert_eq!(diags.len(), 1);
     assert_eq!(diags[0].line, 3);
@@ -103,7 +103,52 @@ fn having_without_group_by_multiline() {
 
 #[test]
 fn two_stmts_both_having_without_group_by_two_violations() {
-    let sql = "SELECT COUNT(*) FROM t HAVING COUNT(*) > 1; SELECT SUM(x) FROM u HAVING SUM(x) > 10";
+    let sql = "SELECT COUNT(*) FROM t HAVING a > 1; SELECT SUM(x) FROM u HAVING x > 10";
     let diags = check(sql);
     assert_eq!(diags.len(), 2);
+}
+
+#[test]
+fn views_new_tables_and_inserts_are_checked() {
+    let query = "SELECT a FROM t HAVING a > 5";
+    for start in [
+        "",
+        "CREATE VIEW v AS ",
+        "CREATE TABLE v AS ",
+        "INSERT INTO v ",
+    ] {
+        assert_eq!(check(&format!("{start}{query}")).len(), 1, "{start}");
+    }
+}
+
+#[test]
+fn position_is_that_of_the_offending_part() {
+    let diags = check("SELECT a FROM t GROUP BY a HAVING a > 5;\nSELECT a FROM t HAVING a > 5");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 17));
+}
+
+#[test]
+fn a_filter_on_an_aggregate_is_fine() {
+    // WHERE could not do this.
+    let queries = [
+        "SELECT COUNT(*) AS n FROM orders HAVING COUNT(*) > 0",
+        "SELECT SUM(a) AS total FROM t HAVING total > 10",
+        "SELECT 1 AS x FROM t HAVING NOT (ROUND(AVG(a), 2) BETWEEN 1 AND 2)",
+        "SELECT 1 AS x FROM t HAVING a > 1 AND STRING_AGG(b, ',') <> ''",
+    ];
+    for sql in queries {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn a_filter_without_an_aggregate_is_reported() {
+    let queries = [
+        "SELECT a FROM t HAVING UPPER(a) = 'X'",
+        "SELECT a AS b, MAX(c) AS d FROM t HAVING b > 1",
+    ];
+    for sql in queries {
+        assert_eq!(check(sql).len(), 1, "{sql}");
+    }
 }

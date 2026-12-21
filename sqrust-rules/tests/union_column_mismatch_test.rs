@@ -125,3 +125,30 @@ fn rule_is_assigned_to_diagnostic() {
     assert_eq!(diags.len(), 1);
     assert_eq!(diags[0].rule, "Ambiguous/UnionColumnMismatch");
 }
+
+#[test]
+fn views_new_tables_and_inserts_are_checked() {
+    let query = "SELECT a FROM t UNION SELECT a, b FROM t";
+    for start in [
+        "",
+        "CREATE VIEW v AS ",
+        "CREATE TABLE v AS ",
+        "INSERT INTO v ",
+    ] {
+        assert_eq!(check(&format!("{start}{query}")).len(), 1, "{start}");
+    }
+}
+
+#[test]
+fn position_is_that_of_the_offending_part() {
+    let diags = check("SELECT a FROM t;\nSELECT a FROM t UNION SELECT a, b FROM t");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 23));
+}
+
+#[test]
+fn each_set_operation_is_reported_once() {
+    let diags = check("SELECT a FROM (SELECT a, b FROM t UNION ALL SELECT a FROM t) AS s\nUNION\nSELECT a FROM t\nUNION\nSELECT a, b FROM t");
+    let places: Vec<_> = diags.iter().map(|d| (d.line, d.col)).collect();
+    assert_eq!(places, [(1, 45), (5, 1)]);
+}

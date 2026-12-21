@@ -114,3 +114,39 @@ fn subquery_join_with_or_one_violation() {
     let diags = check(sql);
     assert_eq!(diags.len(), 1);
 }
+
+#[test]
+fn views_new_tables_and_inserts_are_checked() {
+    let query = "SELECT a FROM t JOIN u ON t.id = u.id OR t.b = u.b";
+    for start in [
+        "",
+        "CREATE VIEW v AS ",
+        "CREATE TABLE v AS ",
+        "INSERT INTO v ",
+    ] {
+        assert_eq!(check(&format!("{start}{query}")).len(), 1, "{start}");
+    }
+}
+
+#[test]
+fn position_is_that_of_the_offending_part() {
+    let diags = check(
+        "SELECT a FROM t WHERE a = 1 OR b = 2;\nSELECT a FROM t JOIN u ON t.id = u.id OR t.b = u.b",
+    );
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 39));
+}
+
+#[test]
+fn each_join_is_reported_once() {
+    let diags = check("SELECT a FROM t JOIN u ON (t.a = 1 AND (t.b = 2 OR t.b = 3)) OR t.c = 4\nJOIN v ON t.d = 5 OR t.d = 6");
+    let places: Vec<_> = diags.iter().map(|d| (d.line, d.col)).collect();
+    assert_eq!(places, [(1, 62), (2, 19)]);
+}
+
+#[test]
+fn a_join_inside_a_joined_subquery_is_reported_too() {
+    let diags = check("SELECT a FROM t JOIN (SELECT b FROM u JOIN v ON u.a = 1 OR u.b = 2) AS s\nON NOT (t.a = 1 OR t.b = 2)");
+    let places: Vec<_> = diags.iter().map(|d| (d.line, d.col)).collect();
+    assert_eq!(places, [(1, 57), (2, 17)]);
+}

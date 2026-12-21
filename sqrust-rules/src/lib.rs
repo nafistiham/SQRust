@@ -6,4 +6,5 @@ pub mod lint;
 pub mod structure;
 
 mod registry;
+mod tree;
 pub use registry::rules;
