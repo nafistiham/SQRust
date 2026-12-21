@@ -123,3 +123,37 @@ fn line_col_nonzero() {
     assert!(diags[0].line >= 1);
     assert!(diags[0].col >= 1);
 }
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    CreateTriggerStatement.check(&FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect)))
+}
+
+/// The line and column of each violation.
+fn places(diags: &[sqrust_core::Diagnostic]) -> Vec<(usize, usize)> {
+    diags.iter().map(|d| (d.line, d.col)).collect()
+}
+
+#[test]
+fn a_string_or_column_named_trigger_is_not_created_as_one() {
+    for sql in [
+        "CREATE TABLE events (id INT PRIMARY KEY, reason VARCHAR(20) DEFAULT 'trigger');",
+        "CREATE TABLE events (trigger INT);",
+        "CREATE FUNCTION f() RETURNS trigger LANGUAGE plpgsql;",
+        "SHOW CREATE TRIGGER t;",
+    ] {
+        assert!(check_in("ansi", sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn words_before_trigger_are_allowed() {
+    for sql in [
+        "CREATE OR REPLACE TRIGGER t AFTER INSERT ON a EXECUTE FUNCTION f();",
+        "CREATE CONSTRAINT TRIGGER t AFTER INSERT ON a EXECUTE FUNCTION f();",
+        "CREATE EVENT TRIGGER t ON ddl_command_start EXECUTE FUNCTION f();",
+        "CREATE DEFINER=`root`@`localhost` TRIGGER t BEFORE INSERT ON a FOR EACH ROW SET @x = 1;",
+        "CREATE DEFINER = root@localhost TRIGGER t BEFORE INSERT ON a FOR EACH ROW SET @x = 1;",
+    ] {
+        assert_eq!(places(&check(sql)), [(1, 1)], "{sql}");
+    }
+}
