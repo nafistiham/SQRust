@@ -1,5 +1,5 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::Statement;
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, Token, TokenKind};
 
 pub struct UnusedCte;
 
@@ -15,75 +15,75 @@ impl Rule for UnusedCte {
         }
 
         let mut diags = Vec::new();
-        let source = &ctx.source;
-
         for stmt in &ctx.statements {
-            if let Statement::Query(query) = stmt {
-                if let Some(with) = &query.with {
-                    for cte in &with.cte_tables {
-                        let name = &cte.alias.name.value;
-
-                        // Find the first occurrence of the name using ASCII case-insensitive
-                        // comparison on the original source — avoids byte-offset mismatch
-                        // that can occur when to_uppercase() changes multi-byte sequences.
-                        if let Some(first_pos) = find_word_ascii_ci(source, name) {
-                            // Search the text that follows the definition for a second reference.
-                            let after_def = &source[first_pos + name.len()..];
-                            let appears_again = find_word_ascii_ci(after_def, name).is_some();
-
-                            if !appears_again {
-                                let (line, col) = line_col(source, first_pos);
-                                diags.push(Diagnostic {
-                                    rule: self.name(),
-                                    message: format!(
-                                        "CTE '{}' is defined but never used",
-                                        name
-                                    ),
-                                    line,
-                                    col,
-                                });
-                            }
-                        }
-                    }
+            let Statement::Query(query) = stmt else {
+                continue;
+            };
+            for cte in query.with.iter().flat_map(|with| &with.cte_tables) {
+                let name = &cte.alias.name.value;
+                let Some(definition) = find_definition(ctx, name) else {
+                    continue;
+                };
+                if !is_used(ctx, name, definition) {
+                    let (line, col) = line_col(&ctx.source, name_start(&definition));
+                    diags.push(Diagnostic {
+                        rule: self.name(),
+                        message: format!("CTE '{}' is defined but never used", name),
+                        line,
+                        col,
+                    });
                 }
             }
         }
-
         diags
     }
 }
 
-/// Finds the first occurrence of `word` as a whole word in `text` using ASCII
-/// case-insensitive comparison. Operates on the original bytes so byte offsets
-/// remain valid for the original string even when `text` contains non-ASCII chars.
-fn find_word_ascii_ci(text: &str, word: &str) -> Option<usize> {
-    let src = text.as_bytes();
-    let wrd: Vec<u8> = word.bytes().map(|b| b.to_ascii_uppercase()).collect();
-    let wlen = wrd.len();
-    if wlen == 0 {
-        return None;
-    }
-    let mut pos = 0usize;
-    while pos + wlen <= src.len() {
-        if src[pos..pos + wlen]
-            .iter()
-            .zip(wrd.iter())
-            .all(|(a, b)| a.to_ascii_uppercase() == *b)
-        {
-            let before_ok = pos == 0 || {
-                let b = src[pos - 1];
-                !b.is_ascii_alphanumeric() && b != b'_'
-            };
-            let after = pos + wlen;
-            let after_ok = after >= src.len() || {
-                let b = src[after];
-                !b.is_ascii_alphanumeric() && b != b'_'
-            };
-            if before_ok && after_ok {
-                return Some(pos);
-            }
+/// The token that names the CTE: the first one followed by `AS` or a column
+/// list.
+fn find_definition(ctx: &FileContext, name: &str) -> Option<Token> {
+    ctx.tokens()
+        .windows(2)
+        .find(|pair| {
+            is_name(ctx, &pair[0], name)
+                && (pair[1].is_word(&ctx.source, "AS") || pair[1].is_symbol(&ctx.source, '('))
+        })
+        .map(|pair| pair[0])
+}
+
+/// True if anything but the definition mentions the CTE. A macro may read it by
+/// name, as in `{{ dbt_audit(cte_ref="final") }}`, so tags count too.
+fn is_used(ctx: &FileContext, name: &str, definition: Token) -> bool {
+    ctx.tokens()
+        .iter()
+        .filter(|token| token.start != definition.start)
+        .any(|token| match token.kind {
+            TokenKind::Jinja => contains_word(token.text(&ctx.source), name),
+            _ => is_name(ctx, token, name),
+        })
+}
+
+fn is_name(ctx: &FileContext, token: &Token, name: &str) -> bool {
+    match token.kind {
+        TokenKind::Word => token.is_word(&ctx.source, name),
+        TokenKind::QuotedIdentifier => {
+            let quoted = token.text(&ctx.source);
+            quoted[1..quoted.len() - 1].eq_ignore_ascii_case(name)
         }
-        pos += 1;
+        _ => false,
     }
-    None
+}
+
+/// Where the name itself starts, inside any quotes.
+fn name_start(token: &Token) -> usize {
+    token.start + usize::from(token.kind == TokenKind::QuotedIdentifier)
+}
+
+fn contains_word(text: &str, word: &str) -> bool {
+    let is_boundary = |b: Option<&u8>| !b.is_some_and(|&b| is_word_byte(b));
+    let bytes = text.as_bytes();
+    text.match_indices(word).any(|(start, _)| {
+        is_boundary(start.checked_sub(1).and_then(|i| bytes.get(i)))
+            && is_boundary(bytes.get(start + word.len()))
+    })
 }

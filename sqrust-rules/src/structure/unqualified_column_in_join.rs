@@ -18,9 +18,11 @@ impl Rule for UnqualifiedColumnInJoin {
         let mut diags = Vec::new();
         for stmt in &ctx.statements {
             if let Statement::Query(q) = stmt {
-                check_query(q, &ctx.source, self.name(), &mut diags);
+                check_query(q, ctx.sql(), self.name(), &mut diags);
             }
         }
+        // `{{ surrogate_key(...) }}` writes an expression of its own.
+        diags.retain(|d| !ctx.is_in_tag(d.line, d.col));
         diags
     }
 }

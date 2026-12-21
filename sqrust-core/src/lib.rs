@@ -80,6 +80,20 @@ impl FileContext {
         self.sql.as_ref().map_or(&self.source, |parsed| &parsed.sql)
     }
 
+    /// True if the position is inside a Jinja tag. What the syntax tree says
+    /// there is about a stand-in, not about SQL the user wrote.
+    pub fn is_in_tag(&self, line: usize, col: usize) -> bool {
+        let start = match line.checked_sub(2) {
+            None => 0,
+            Some(n) => match self.source.match_indices('\n').nth(n) {
+                Some((newline, _)) => newline + 1,
+                None => return false,
+            },
+        };
+        let column = self.source[start..].char_indices().nth(col.max(1) - 1);
+        column.is_some_and(|(i, _)| self.skip_map.region(start + i) == Some(Region::Jinja))
+    }
+
     /// A rule's message with any stand-in name turned back into its Jinja tag.
     pub fn restore_tags(&self, message: String) -> String {
         match &self.sql {
@@ -192,6 +206,8 @@ mod tests {
         assert_eq!(ctx.statements.len(), 1);
         assert_eq!(ctx.source, source);
         assert_eq!(ctx.sql().len(), source.len());
+        assert!(ctx.is_in_tag(1, 4) && ctx.is_in_tag(2, 15));
+        assert!(!ctx.is_in_tag(2, 8) && !ctx.is_in_tag(9, 1));
     }
 
     #[test]
