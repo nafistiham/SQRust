@@ -1,5 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
-use crate::capitalisation::SkipMap;
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct CaseWhenSameResult;
 
@@ -12,7 +11,7 @@ impl Rule for CaseWhenSameResult {
         let source = &ctx.source;
         let bytes = source.as_bytes();
         let len = bytes.len();
-        let skip = SkipMap::build(source);
+        let skip = ctx.skip_map();
 
         let mut diags = Vec::new();
         let mut i = 0;
@@ -23,8 +22,8 @@ impl Rule for CaseWhenSameResult {
                 continue;
             }
 
-            if let Some(after_case) = match_keyword_ci(bytes, len, &skip, i, b"CASE") {
-                if let Some(violation_pos) = check_case_expr(bytes, len, &skip, source, after_case) {
+            if let Some(after_case) = match_keyword_ci(bytes, len, skip, i, b"CASE") {
+                if let Some(violation_pos) = check_case_expr(bytes, len, skip, source, after_case) {
                     let (line, col) = offset_to_line_col(source, violation_pos);
                     diags.push(Diagnostic {
                         rule: self.name(),

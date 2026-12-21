@@ -1,6 +1,5 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 
-use crate::capitalisation::SkipMap;
 
 pub struct GroupByPosition;
 
@@ -13,7 +12,7 @@ impl Rule for GroupByPosition {
         let source = &ctx.source;
         let bytes = source.as_bytes();
         let len = bytes.len();
-        let skip_map = SkipMap::build(source);
+        let skip_map = ctx.skip_map();
 
         let mut diags = Vec::new();
         let mut i = 0;
@@ -26,16 +25,16 @@ impl Rule for GroupByPosition {
             }
 
             // Try to match the keyword GROUP at a word boundary.
-            if let Some(after_group) = match_keyword(bytes, &skip_map, i, b"GROUP") {
+            if let Some(after_group) = match_keyword(bytes, skip_map, i, b"GROUP") {
                 // Skip whitespace/newlines between GROUP and BY.
                 let after_ws = skip_whitespace(bytes, after_group);
 
                 // Try to match BY.
-                if let Some(after_by) = match_keyword(bytes, &skip_map, after_ws, b"BY") {
+                if let Some(after_by) = match_keyword(bytes, skip_map, after_ws, b"BY") {
                     // We found GROUP BY — scan the comma-separated list.
                     scan_positional_list(
                         bytes,
-                        &skip_map,
+                        skip_map,
                         source,
                         after_by,
                         self.name(),

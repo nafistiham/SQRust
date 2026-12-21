@@ -1,6 +1,6 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 
-use crate::capitalisation::{is_word_char, SkipMap};
+use crate::capitalisation::is_word_char;
 use super::group_by_position::{match_keyword, skip_whitespace};
 
 pub struct InconsistentOrderByDirection;
@@ -14,7 +14,7 @@ impl Rule for InconsistentOrderByDirection {
         let source = &ctx.source;
         let bytes = source.as_bytes();
         let len = bytes.len();
-        let skip_map = SkipMap::build(source);
+        let skip_map = ctx.skip_map();
         let mut diags = Vec::new();
         let mut i = 0;
 
@@ -24,10 +24,10 @@ impl Rule for InconsistentOrderByDirection {
                 continue;
             }
 
-            if let Some(after_order) = match_keyword(bytes, &skip_map, i, b"ORDER") {
+            if let Some(after_order) = match_keyword(bytes, skip_map, i, b"ORDER") {
                 let after_ws = skip_whitespace(bytes, after_order);
-                if let Some(after_by) = match_keyword(bytes, &skip_map, after_ws, b"BY") {
-                    if is_inconsistent_direction(bytes, &skip_map, after_by) {
+                if let Some(after_by) = match_keyword(bytes, skip_map, after_ws, b"BY") {
+                    if is_inconsistent_direction(bytes, skip_map, after_by) {
                         let (line, col) = offset_to_line_col(source, i);
                         diags.push(Diagnostic {
                             rule: "Ambiguous/InconsistentOrderByDirection",

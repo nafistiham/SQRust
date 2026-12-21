@@ -1,5 +1,4 @@
 use sqrust_core::{Diagnostic, FileContext, Rule};
-use crate::capitalisation::SkipMap;
 
 pub struct AmbiguousDateFormat;
 
@@ -12,7 +11,7 @@ impl Rule for AmbiguousDateFormat {
         let source = &ctx.source;
         let bytes = source.as_bytes();
         let len = bytes.len();
-        let skip = SkipMap::build(source);
+        let skip = ctx.skip_map();
 
         let mut diags = Vec::new();
         let mut i = 0;

@@ -1,5 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
-use crate::capitalisation::SkipMap;
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct BetweenReversedBounds;
 
@@ -12,7 +11,7 @@ impl Rule for BetweenReversedBounds {
         let source = &ctx.source;
         let bytes = source.as_bytes();
         let len = bytes.len();
-        let skip = SkipMap::build(source);
+        let skip = ctx.skip_map();
 
         let mut diags = Vec::new();
         let mut i = 0;
@@ -23,16 +22,16 @@ impl Rule for BetweenReversedBounds {
                 continue;
             }
 
-            if let Some(after_between) = match_keyword_ci(bytes, len, &skip, i, b"BETWEEN") {
-                let after_ws = skip_code_whitespace(bytes, len, &skip, after_between);
+            if let Some(after_between) = match_keyword_ci(bytes, len, skip, i, b"BETWEEN") {
+                let after_ws = skip_code_whitespace(bytes, len, skip, after_between);
 
-                if let Some((low_val, after_low)) = parse_number(bytes, len, &skip, after_ws) {
-                    let after_low_ws = skip_code_whitespace(bytes, len, &skip, after_low);
+                if let Some((low_val, after_low)) = parse_number(bytes, len, skip, after_ws) {
+                    let after_low_ws = skip_code_whitespace(bytes, len, skip, after_low);
 
-                    if let Some(after_and) = match_keyword_ci(bytes, len, &skip, after_low_ws, b"AND") {
-                        let after_and_ws = skip_code_whitespace(bytes, len, &skip, after_and);
+                    if let Some(after_and) = match_keyword_ci(bytes, len, skip, after_low_ws, b"AND") {
+                        let after_and_ws = skip_code_whitespace(bytes, len, skip, after_and);
 
-                        if let Some((high_val, _)) = parse_number(bytes, len, &skip, after_and_ws) {
+                        if let Some((high_val, _)) = parse_number(bytes, len, skip, after_and_ws) {
                             if low_val > high_val {
                                 let (line, col) = offset_to_line_col(source, i);
                                 diags.push(Diagnostic {

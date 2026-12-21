@@ -16,7 +16,7 @@ impl Rule for ImplicitBooleanComparison {
             return Vec::new();
         }
 
-        let skip = build_skip_set(bytes, len);
+        let skip = ctx.skip_map();
         let mut diags = Vec::new();
         let mut line: usize = 1;
         let mut line_start: usize = 0;
@@ -75,7 +75,7 @@ impl Rule for ImplicitBooleanComparison {
             }
 
             // Try to match TRUE or FALSE (case-insensitive), with word boundary after
-            if let Some(end) = match_bool_keyword(bytes, &skip, i) {
+            if let Some(end) = match_bool_keyword(bytes, skip, i) {
                 let col = op_col;
                 diags.push(Diagnostic {
                     rule: self.name(),
@@ -125,88 +125,4 @@ fn match_bool_keyword(bytes: &[u8], skip: &[bool], i: usize) -> Option<usize> {
 #[inline]
 fn is_word_char(ch: u8) -> bool {
     ch.is_ascii_alphanumeric() || ch == b'_'
-}
-
-/// Build a boolean skip-set: `skip[i] == true` means byte `i` is inside a
-/// single-quoted string, double-quoted identifier, block comment, or line comment.
-fn build_skip_set(bytes: &[u8], len: usize) -> Vec<bool> {
-    let mut skip = vec![false; len];
-    let mut i = 0;
-
-    while i < len {
-        // Single-quoted string: '...' with '' escape.
-        if bytes[i] == b'\'' {
-            skip[i] = true;
-            i += 1;
-            while i < len {
-                skip[i] = true;
-                if bytes[i] == b'\'' {
-                    if i + 1 < len && bytes[i + 1] == b'\'' {
-                        i += 1;
-                        skip[i] = true;
-                        i += 1;
-                        continue;
-                    }
-                    i += 1;
-                    break;
-                }
-                i += 1;
-            }
-            continue;
-        }
-
-        // Double-quoted identifier: "..." with "" escape.
-        if bytes[i] == b'"' {
-            skip[i] = true;
-            i += 1;
-            while i < len {
-                skip[i] = true;
-                if bytes[i] == b'"' {
-                    if i + 1 < len && bytes[i + 1] == b'"' {
-                        i += 1;
-                        skip[i] = true;
-                        i += 1;
-                        continue;
-                    }
-                    i += 1;
-                    break;
-                }
-                i += 1;
-            }
-            continue;
-        }
-
-        // Block comment: /* ... */
-        if i + 1 < len && bytes[i] == b'/' && bytes[i + 1] == b'*' {
-            skip[i] = true;
-            skip[i + 1] = true;
-            i += 2;
-            while i < len {
-                skip[i] = true;
-                if i + 1 < len && bytes[i] == b'*' && bytes[i + 1] == b'/' {
-                    skip[i + 1] = true;
-                    i += 2;
-                    break;
-                }
-                i += 1;
-            }
-            continue;
-        }
-
-        // Line comment: -- to end of line.
-        if i + 1 < len && bytes[i] == b'-' && bytes[i + 1] == b'-' {
-            skip[i] = true;
-            skip[i + 1] = true;
-            i += 2;
-            while i < len && bytes[i] != b'\n' {
-                skip[i] = true;
-                i += 1;
-            }
-            continue;
-        }
-
-        i += 1;
-    }
-
-    skip
 }

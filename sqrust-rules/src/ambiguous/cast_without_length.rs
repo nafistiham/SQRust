@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct CastWithoutLength;
 
@@ -8,7 +8,7 @@ impl Rule for CastWithoutLength {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        find_violations(&ctx.source, self.name())
+        find_violations(&ctx.source, ctx.skip_map(), self.name())
     }
 }
 
@@ -17,7 +17,7 @@ impl Rule for CastWithoutLength {
 /// Type names to detect (paired with their display name for the message).
 const TYPES: &[&str] = &["NVARCHAR", "NCHAR", "VARCHAR", "CHAR"];
 
-fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
+fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec<Diagnostic> {
     let bytes = source.as_bytes();
     let len = bytes.len();
 
@@ -25,7 +25,6 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
         return Vec::new();
     }
 
-    let skip = build_skip_set(source);
     let mut diags = Vec::new();
 
     // Pattern: `AS <TYPE>)` where <TYPE> is not followed by `(`.
@@ -36,7 +35,7 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
     let mut i = 0;
     while i + as_len <= len {
         // Skip positions inside string literals or comments.
-        if skip.contains(&i) {
+        if skip.is_skipped(i) {
             i += 1;
             continue;
         }
@@ -55,7 +54,7 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
         }
 
         // Ensure none of `AS` bytes are in string/comment.
-        let all_code = (0..as_len).all(|k| !skip.contains(&(i + k)));
+        let all_code = (0..as_len).all(|k| !skip.is_skipped(i + k));
         if !all_code {
             i += 1;
             continue;
@@ -77,7 +76,7 @@ fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
         }
 
         // Try to match one of our type keywords.
-        if let Some(type_name) = match_type_keyword(bytes, len, j, &skip) {
+        if let Some(type_name) = match_type_keyword(bytes, len, j, skip) {
             let type_end = j + type_name.len();
 
             // Skip any whitespace between the type name and the next non-space char.
@@ -123,7 +122,7 @@ fn match_type_keyword(
     bytes: &[u8],
     len: usize,
     pos: usize,
-    skip: &std::collections::HashSet<usize>,
+    skip: &SkipMap,
 ) -> Option<&'static str> {
     for &type_name in TYPES {
         let kw = type_name.as_bytes();
@@ -136,7 +135,7 @@ fn match_type_keyword(
             continue;
         }
         // Ensure none of these bytes are inside string/comment.
-        let all_code = (0..kw_len).all(|k| !skip.contains(&(pos + k)));
+        let all_code = (0..kw_len).all(|k| !skip.is_skipped(pos + k));
         if !all_code {
             continue;
         }
@@ -152,40 +151,6 @@ fn match_type_keyword(
 }
 
 // ── skip set (string literals and line comments) ──────────────────────────────
-
-fn build_skip_set(source: &str) -> std::collections::HashSet<usize> {
-    let mut skip = std::collections::HashSet::new();
-    let bytes = source.as_bytes();
-    let len = bytes.len();
-    let mut i = 0;
-    while i < len {
-        if bytes[i] == b'\'' {
-            i += 1;
-            while i < len {
-                if bytes[i] == b'\'' {
-                    if i + 1 < len && bytes[i + 1] == b'\'' {
-                        skip.insert(i);
-                        i += 2;
-                    } else {
-                        i += 1;
-                        break;
-                    }
-                } else {
-                    skip.insert(i);
-                    i += 1;
-                }
-            }
-        } else if i + 1 < len && bytes[i] == b'-' && bytes[i + 1] == b'-' {
-            while i < len && bytes[i] != b'\n' {
-                skip.insert(i);
-                i += 1;
-            }
-        } else {
-            i += 1;
-        }
-    }
-    skip
-}
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 

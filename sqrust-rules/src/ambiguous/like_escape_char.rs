@@ -1,5 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
-use crate::capitalisation::SkipMap;
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct LikeEscapeChar;
 
@@ -12,7 +11,7 @@ impl Rule for LikeEscapeChar {
         let source = &ctx.source;
         let bytes = source.as_bytes();
         let len = bytes.len();
-        let skip = SkipMap::build(source);
+        let skip = ctx.skip_map();
 
         let mut diags = Vec::new();
         let mut i = 0;
@@ -21,7 +20,7 @@ impl Rule for LikeEscapeChar {
             // Look for LIKE or ILIKE keyword in code (not in strings/comments).
             // We need to find the keyword boundary so we don't match sub-words.
             if skip.is_code(i) {
-                let (is_like, kw_len) = find_like_keyword(bytes, i, len, &skip);
+                let (is_like, kw_len) = find_like_keyword(bytes, i, len, skip);
                 if is_like {
                     // Record where the LIKE keyword ends so we can search for the string literal.
                     let after_like = i + kw_len;

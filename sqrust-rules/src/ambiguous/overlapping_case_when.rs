@@ -1,5 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
-use crate::capitalisation::SkipMap;
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct OverlappingCaseWhen;
 
@@ -12,7 +11,7 @@ impl Rule for OverlappingCaseWhen {
         let source = &ctx.source;
         let bytes = source.as_bytes();
         let len = bytes.len();
-        let skip = SkipMap::build(source);
+        let skip = ctx.skip_map();
 
         let mut diags = Vec::new();
         let mut i = 0;
@@ -25,17 +24,17 @@ impl Rule for OverlappingCaseWhen {
             }
 
             // Try to match `CASE` (case-insensitive) at position i.
-            if let Some(after_case) = match_keyword_ci(bytes, len, &skip, i, b"CASE") {
+            if let Some(after_case) = match_keyword_ci(bytes, len, skip, i, b"CASE") {
                 // Skip whitespace after CASE.
-                let after_case_ws = skip_code_whitespace(bytes, len, &skip, after_case);
+                let after_case_ws = skip_code_whitespace(bytes, len, skip, after_case);
 
                 // Try to match `WHEN`.
-                if let Some(after_when) = match_keyword_ci(bytes, len, &skip, after_case_ws, b"WHEN") {
+                if let Some(after_when) = match_keyword_ci(bytes, len, skip, after_case_ws, b"WHEN") {
                     // Skip whitespace after WHEN.
-                    let after_when_ws = skip_code_whitespace(bytes, len, &skip, after_when);
+                    let after_when_ws = skip_code_whitespace(bytes, len, skip, after_when);
 
                     // Check for always-true conditions.
-                    if is_always_true_condition(bytes, len, &skip, after_when_ws) {
+                    if is_always_true_condition(bytes, len, skip, after_when_ws) {
                         let (line, col) = offset_to_line_col(source, i);
                         diags.push(Diagnostic {
                             rule: self.name(),
