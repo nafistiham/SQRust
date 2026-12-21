@@ -83,3 +83,26 @@ fn union_in_string_not_flagged() {
 fn union_in_comment_not_flagged() {
     assert!(check("SELECT id FROM t -- UNION ALL\n").is_empty());
 }
+
+#[test]
+fn except_as_a_column_filter_not_flagged() {
+    assert!(check("SELECT\n  * EXCEPT (password)\nFROM users;\n").is_empty());
+    assert!(check("SELECT u.* EXCEPT (password) FROM users AS u;\n").is_empty());
+}
+
+#[test]
+fn except_between_queries_is_still_flagged() {
+    assert_eq!(check("SELECT a FROM t EXCEPT (SELECT a FROM u)").len(), 1);
+}
+
+#[test]
+fn operator_between_jinja_block_tags_not_flagged() {
+    let sql = "{% for t in tables %}\nSELECT a FROM {{ t }}\n{% if not loop.last %} UNION ALL {% endif %}\n{% endfor %}\n";
+    assert!(check(sql).is_empty());
+}
+
+#[test]
+fn comment_after_the_operator_not_flagged() {
+    assert!(check("SELECT 1\nUNION ALL /* more */\nSELECT 2").is_empty());
+    assert!(check("SELECT 1\r\nUNION ALL BY NAME\r\nSELECT 2\r\n").is_empty());
+}
