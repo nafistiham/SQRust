@@ -112,3 +112,14 @@ fn violation_col_is_semicolon_position() {
     assert_eq!(diags[0].line, 1);
     assert_eq!(diags[0].col, 9, "expected col 9 (position of ';'), got {}", diags[0].col);
 }
+
+#[test]
+fn semicolon_in_a_comment_no_violation() {
+    assert!(check("-- load users; dedupe later\nSELECT id\nFROM users;\n-- end of file\n").is_empty());
+    assert!(check("/* a; b */\nSELECT \"a;b\";\n").is_empty());
+}
+
+#[test]
+fn jinja_tag_after_the_semicolon_no_violation() {
+    assert!(check("{% if x %} DELETE FROM t; {% endif %}\nSELECT 1;\n").is_empty());
+}
