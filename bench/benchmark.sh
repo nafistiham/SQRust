@@ -14,7 +14,9 @@
 set -euo pipefail
 
 CORPUS="${1:-}"
-TMPDIR_USED=0
+
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
 
 # ── colours ────────────────────────────────────────────────────────────────
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'
@@ -40,10 +42,8 @@ echo ""
 # ── corpus ──────────────────────────────────────────────────────────────────
 if [[ -z "$CORPUS" ]]; then
     echo -e "${BOLD}No corpus specified — downloading jaffle-shop...${RESET}"
-    TMP=$(mktemp -d)
-    TMPDIR_USED=1
-    git clone --depth=1 --quiet https://github.com/dbt-labs/jaffle-shop.git "$TMP/jaffle-shop"
-    CORPUS="$TMP/jaffle-shop"
+    git clone --depth=1 --quiet https://github.com/dbt-labs/jaffle-shop.git "$WORK/jaffle-shop"
+    CORPUS="$WORK/jaffle-shop"
 fi
 
 # count files and lines
@@ -78,7 +78,9 @@ find "$CORPUS" -name "*.sql" -exec cat {} \; > /dev/null
 echo -e "${BOLD}Running benchmark (this may take a few minutes for sqlfluff)...${RESET}"
 echo ""
 
-RESULTS_JSON=$(mktemp /tmp/sqrust-bench-XXXXXX.json)
+RESULTS_JSON="$WORK/results.json"
+# hyperfine runs each command in a shell, so the path needs its own quotes.
+TARGET=$(printf '%q' "$CORPUS/")
 
 hyperfine \
     --warmup 2 \
@@ -86,9 +88,9 @@ hyperfine \
     --ignore-failure \
     --export-json "$RESULTS_JSON" \
     --style basic \
-    "sqrust check $CORPUS/" \
-    "sqruff lint --dialect ansi $CORPUS/" \
-    "sqlfluff lint --dialect ansi $CORPUS/"
+    "sqrust check --dialect ansi $TARGET" \
+    "sqruff lint --dialect ansi $TARGET" \
+    "sqlfluff lint --dialect ansi $TARGET"
 
 # ── parse results ────────────────────────────────────────────────────────────
 echo ""
@@ -132,9 +134,3 @@ echo -e "${YELLOW}Note:${RESET} All tools ran in ANSI dialect mode. Each tool ch
 echo "rules, so this measures throughput, not rule-for-rule equivalence."
 echo "Run on your own dbt project: ./benchmark.sh /path/to/models"
 echo ""
-
-# ── cleanup ──────────────────────────────────────────────────────────────────
-rm -f "$RESULTS_JSON"
-if [[ "$TMPDIR_USED" -eq 1 ]]; then
-    rm -rf "$TMP"
-fi
