@@ -93,3 +93,37 @@ fn cross_join_in_cte_violation() {
     let diags = check(sql);
     assert_eq!(diags.len(), 1);
 }
+
+#[test]
+fn views_new_tables_and_inserts_are_checked() {
+    let query = "SELECT a FROM t CROSS JOIN u";
+    for start in [
+        "",
+        "CREATE VIEW v AS ",
+        "CREATE TABLE v AS ",
+        "INSERT INTO v ",
+    ] {
+        assert_eq!(check(&format!("{start}{query}")).len(), 1, "{start}");
+    }
+}
+
+#[test]
+fn position_is_that_of_the_offending_part() {
+    let diags = check("SELECT a FROM t CROSS JOIN UNNEST(t.b) AS b;\nSELECT a FROM t CROSS JOIN u");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 17));
+}
+
+#[test]
+fn a_relation_made_from_each_row_is_fine() {
+    let queries = [
+        "SELECT o.id, i.sku FROM orders AS o CROSS JOIN UNNEST(o.items) AS i",
+        "SELECT f.value FROM t CROSS JOIN LATERAL FLATTEN(input => t.items) AS f",
+        "SELECT s.n FROM t CROSS JOIN LATERAL (SELECT t.n + 1 AS n) AS s",
+        "SELECT o.id, i.sku FROM orders AS o CROSS JOIN o.items AS i",
+        "SELECT g.n FROM t CROSS JOIN generate_series(1, t.n) AS g",
+    ];
+    for sql in queries {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+}

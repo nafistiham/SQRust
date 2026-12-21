@@ -98,3 +98,48 @@ fn union_both_selects_with_comma_tables_two_violations() {
     let diags = check("SELECT * FROM a, b UNION SELECT * FROM c, d");
     assert_eq!(diags.len(), 2);
 }
+
+#[test]
+fn views_new_tables_and_inserts_are_checked() {
+    let query = "SELECT a FROM t, u";
+    for start in [
+        "",
+        "CREATE VIEW v AS ",
+        "CREATE TABLE v AS ",
+        "INSERT INTO v ",
+    ] {
+        assert_eq!(check(&format!("{start}{query}")).len(), 1, "{start}");
+    }
+}
+
+#[test]
+fn position_is_that_of_the_offending_part() {
+    let diags = check("SELECT a FROM t;\nSELECT a FROM t, u");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 10));
+}
+
+#[test]
+fn a_relation_made_from_each_row_is_fine() {
+    let queries = [
+        "SELECT o.id, i.sku FROM orders AS o, UNNEST(o.items) AS i",
+        "SELECT f.value FROM t, LATERAL FLATTEN(input => t.items) AS f",
+        "SELECT s.n FROM t, LATERAL (SELECT t.n + 1 AS n) AS s",
+        "SELECT o.id, i.sku FROM orders AS o, o.items AS i",
+        "SELECT g.n FROM t, generate_series(1, t.n) AS g",
+    ];
+    for sql in queries {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn a_table_after_unnest_is_still_a_cross_join() {
+    let queries = [
+        "SELECT a FROM t, UNNEST(t.b) AS b, u",
+        "SELECT a FROM t, sales.sales",
+    ];
+    for sql in queries {
+        assert_eq!(check(sql).len(), 1, "{sql}");
+    }
+}

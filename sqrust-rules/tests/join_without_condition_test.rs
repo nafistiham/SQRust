@@ -102,3 +102,42 @@ fn plain_join_without_condition_one_violation() {
     let diags = check("SELECT * FROM t1 JOIN t2");
     assert_eq!(diags.len(), 1);
 }
+
+#[test]
+fn views_new_tables_and_inserts_are_checked() {
+    let query = "SELECT a FROM t LEFT JOIN u";
+    for start in [
+        "",
+        "CREATE VIEW v AS ",
+        "CREATE TABLE v AS ",
+        "INSERT INTO v ",
+    ] {
+        assert_eq!(check(&format!("{start}{query}")).len(), 1, "{start}");
+    }
+}
+
+#[test]
+fn position_is_that_of_the_offending_part() {
+    let diags = check("SELECT a FROM t JOIN u ON t.id = u.id;\nSELECT a FROM t LEFT JOIN u");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 17));
+}
+
+#[test]
+fn a_relation_made_from_each_row_is_fine() {
+    let queries = [
+        "SELECT o.id, i.sku FROM orders AS o LEFT JOIN UNNEST(o.items) AS i",
+        "SELECT f.value FROM t LEFT JOIN LATERAL FLATTEN(input => t.items) AS f",
+        "SELECT s.n FROM t LEFT JOIN LATERAL (SELECT t.n + 1 AS n) AS s",
+        "SELECT o.id, i.sku FROM orders AS o LEFT JOIN o.items AS i",
+        "SELECT g.n FROM t LEFT JOIN generate_series(1, t.n) AS g",
+    ];
+    for sql in queries {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn an_asof_join_has_its_own_condition() {
+    assert!(check("SELECT a FROM t ASOF JOIN u MATCH_CONDITION (t.a >= u.a)").is_empty());
+}
