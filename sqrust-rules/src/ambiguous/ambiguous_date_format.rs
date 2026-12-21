@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 
 pub struct AmbiguousDateFormat;
 
@@ -40,7 +40,7 @@ impl Rule for AmbiguousDateFormat {
                 let content = &bytes[content_start..content_end];
 
                 if is_ambiguous_slash_date(content) {
-                    let (line, col) = offset_to_line_col(source, str_start);
+                    let (line, col) = line_col(source, str_start);
                     diags.push(Diagnostic {
                         rule: self.name(),
                         message: "Date literal uses slash-separated format which is locale-dependent (MM/DD vs DD/MM); use ISO 8601 format ('YYYY-MM-DD') instead".to_string(),
@@ -106,11 +106,4 @@ fn trim_bytes(s: &[u8]) -> &[u8] {
     let start = s.iter().position(|&b| b != b' ' && b != b'\t').unwrap_or(0);
     let end = s.iter().rposition(|&b| b != b' ' && b != b'\t').map(|i| i + 1).unwrap_or(0);
     if start >= end { &[] } else { &s[start..end] }
-}
-
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset.min(source.len())];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

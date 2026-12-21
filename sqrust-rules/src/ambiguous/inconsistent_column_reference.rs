@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 use super::group_by_position::{match_keyword, skip_whitespace};
 
@@ -28,7 +28,7 @@ impl Rule for InconsistentColumnReference {
                 let after_ws = skip_whitespace(bytes, after_order);
                 if let Some(after_by) = match_keyword(bytes, skip_map, after_ws, b"BY") {
                     if has_mixed_refs(bytes, skip_map, after_by, ORDER_BY_STOP) {
-                        let (line, col) = offset_to_line_col(source, i);
+                        let (line, col) = line_col(source, i);
                         diags.push(Diagnostic {
                             rule: "Ambiguous/InconsistentColumnReference",
                             message: "ORDER BY mixes positional column references (e.g. 1) with named references; use one style consistently".to_string(),
@@ -46,7 +46,7 @@ impl Rule for InconsistentColumnReference {
                 let after_ws = skip_whitespace(bytes, after_group);
                 if let Some(after_by) = match_keyword(bytes, skip_map, after_ws, b"BY") {
                     if has_mixed_refs(bytes, skip_map, after_by, GROUP_BY_STOP) {
-                        let (line, col) = offset_to_line_col(source, i);
+                        let (line, col) = line_col(source, i);
                         diags.push(Diagnostic {
                             rule: "Ambiguous/InconsistentColumnReference",
                             message: "GROUP BY mixes positional column references (e.g. 1) with named references; use one style consistently".to_string(),
@@ -75,14 +75,6 @@ const ORDER_BY_STOP: &[&[u8]] = &[
 const GROUP_BY_STOP: &[&[u8]] = &[
     b"HAVING", b"ORDER", b"LIMIT", b"UNION", b"INTERSECT", b"EXCEPT",
 ];
-
-/// Converts a byte offset to 1-indexed (line, col).
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
-}
 
 /// Returns `true` if `ch` is an ASCII digit.
 #[inline]

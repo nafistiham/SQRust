@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 
 pub struct DateArithmetic;
 
@@ -132,7 +132,7 @@ fn find_date_arithmetic_violations(source: &str, _ctx: &FileContext) -> Vec<Diag
                     && is_date_like_identifier(&right_token));
 
             if should_flag {
-                let (line, col) = offset_to_line_col(source, op_pos);
+                let (line, col) = line_col(source, op_pos);
                 diags.push(Diagnostic {
                     rule: "Ambiguous/DateArithmetic",
                     message: "Date arithmetic with integer offset is database-specific \
@@ -197,12 +197,4 @@ fn extract_token_forwards(bytes: &[u8], start_pos: usize) -> String {
         end += 1;
     }
     String::from_utf8_lossy(&bytes[start_pos..end]).into_owned()
-}
-
-/// Converts a byte offset in `source` to a 1-indexed (line, col) pair.
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 
 pub struct NullsOrdering;
 
@@ -22,7 +22,7 @@ impl Rule for NullsOrdering {
 
             // Check whether `NULLS` appears in this region (word boundary, case-insensitive).
             if !contains_nulls_keyword(region) {
-                let (line, col) = offset_to_line_col(source, order_by_offset);
+                let (line, col) = line_col(source, order_by_offset);
                 diags.push(Diagnostic {
                     rule: self.name(),
                     message: "ORDER BY without NULLS FIRST/NULLS LAST is ambiguous; NULL sort order varies by database".to_string(),
@@ -108,12 +108,4 @@ fn contains_nulls_keyword(region: &str) -> bool {
         i += 1;
     }
     false
-}
-
-/// Converts a byte offset in `source` to a 1-indexed (line, col) pair.
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

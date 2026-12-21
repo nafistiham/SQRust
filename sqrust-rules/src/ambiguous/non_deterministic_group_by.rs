@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Expr, GroupByExpr, Query, SetExpr, Statement, TableFactor};
 
 pub struct NonDeterministicGroupBy;
@@ -134,7 +134,7 @@ fn check_expr_for_non_deterministic(
                 *occ += 1;
 
                 let offset = find_occurrence(&ctx.source, &name_upper, occurrence);
-                let (line, col) = offset_to_line_col(&ctx.source, offset);
+                let (line, col) = line_col(&ctx.source, offset);
 
                 diags.push(Diagnostic {
                     rule: "Ambiguous/NonDeterministicGroupBy",
@@ -244,12 +244,4 @@ fn find_occurrence(source: &str, name: &str, nth: usize) -> usize {
     }
 
     0
-}
-
-/// Converts a byte offset in `source` to a 1-indexed (line, col) pair.
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

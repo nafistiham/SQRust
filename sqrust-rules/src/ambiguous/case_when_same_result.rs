@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct CaseWhenSameResult;
 
@@ -24,7 +24,7 @@ impl Rule for CaseWhenSameResult {
 
             if let Some(after_case) = match_keyword_ci(bytes, len, skip, i, b"CASE") {
                 if let Some(violation_pos) = check_case_expr(bytes, len, skip, source, after_case) {
-                    let (line, col) = offset_to_line_col(source, violation_pos);
+                    let (line, col) = line_col(source, violation_pos);
                     diags.push(Diagnostic {
                         rule: self.name(),
                         message: "All CASE branches return the same value — the CASE expression is redundant".to_string(),
@@ -216,11 +216,4 @@ fn skip_code_whitespace_bytes(bytes: &[u8], len: usize, mut pos: usize) -> usize
         pos += 1;
     }
     pos
-}
-
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset.min(source.len())];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

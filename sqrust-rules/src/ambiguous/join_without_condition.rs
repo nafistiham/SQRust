@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Join, JoinConstraint, JoinOperator, Query, SetExpr, Statement, TableFactor};
 
 pub struct JoinWithoutCondition;
@@ -120,28 +120,10 @@ fn find_keyword_position(source: &str, keyword: &str) -> (usize, usize) {
             let after_ok = after >= bytes.len()
                 || (!bytes[after].is_ascii_alphanumeric() && bytes[after] != b'_');
             if before_ok && after_ok {
-                return offset_to_line_col(source, i);
+                return line_col(source, i);
             }
         }
         i += 1;
     }
     (1, 1)
-}
-
-/// Converts a byte offset in `source` to a 1-indexed (line, col) pair.
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let mut line = 1usize;
-    let mut col = 1usize;
-    for (i, ch) in source.char_indices() {
-        if i == offset {
-            break;
-        }
-        if ch == '\n' {
-            line += 1;
-            col = 1;
-        } else {
-            col += 1;
-        }
-    }
-    (line, col)
 }

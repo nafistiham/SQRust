@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{JoinConstraint, JoinOperator, Query, SetExpr, Statement, TableFactor};
 use std::collections::HashMap;
 
@@ -141,7 +141,7 @@ fn detect_self_joins(
         if is_ambiguous {
             // Find the second occurrence of the table name in the source text.
             let pos = find_second_occurrence(source, table_name);
-            let (line, col) = offset_to_line_col(source, pos);
+            let (line, col) = line_col(source, pos);
             diags.push(Diagnostic {
                 rule: "Ambiguous/SelfJoin",
                 message: format!(
@@ -216,12 +216,4 @@ fn find_nth_occurrence(source: &str, name: &str, nth: usize) -> usize {
     }
 
     0
-}
-
-/// Converts a byte offset in `source` to a 1-indexed (line, col) pair.
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

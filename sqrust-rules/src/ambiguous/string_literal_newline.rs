@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 
 pub struct StringLiteralNewline;
 
@@ -32,7 +32,7 @@ impl Rule for StringLiteralNewline {
                 let content = &bytes[content_start..content_end];
 
                 if content.contains(&b'\n') {
-                    let (line, col) = offset_to_line_col(source, str_start);
+                    let (line, col) = line_col(source, str_start);
                     diags.push(Diagnostic {
                         rule: self.name(),
                         message: "String literal contains an actual newline character; use concatenation or a single-line string instead".to_string(),
@@ -49,11 +49,4 @@ impl Rule for StringLiteralNewline {
 
         diags
     }
-}
-
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset.min(source.len())];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

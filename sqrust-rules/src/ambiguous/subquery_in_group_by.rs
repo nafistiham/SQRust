@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Expr, GroupByExpr, Query, SetExpr, Statement, TableFactor};
 
 pub struct SubqueryInGroupBy;
@@ -139,7 +139,7 @@ fn find_keyword_position(source: &str, _keyword: &str) -> Option<(usize, usize)>
                 && bytes[j..j + by.len()].eq_ignore_ascii_case(by)
                 && (j + by.len() >= len || !is_word_char(bytes[j + by.len()]))
             {
-                return Some(offset_to_line_col(source, i));
+                return Some(line_col(source, i));
             }
         }
         i += 1;
@@ -150,12 +150,4 @@ fn find_keyword_position(source: &str, _keyword: &str) -> Option<(usize, usize)>
 #[inline]
 fn is_word_char(ch: u8) -> bool {
     ch.is_ascii_alphanumeric() || ch == b'_'
-}
-
-/// Converts a byte offset to 1-indexed (line, col).
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

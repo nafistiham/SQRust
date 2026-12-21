@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 
 pub struct FloatingPointComparison;
 
@@ -70,7 +70,7 @@ impl Rule for FloatingPointComparison {
                     let followed_by_word = i < len && (bytes[i].is_ascii_alphabetic() || bytes[i] == b'_');
                     if !followed_by_word {
                         // Confirmed float literal
-                        let (line, col) = offset_to_line_col(source, op_start);
+                        let (line, col) = line_col(source, op_start);
                         diags.push(Diagnostic {
                             rule: self.name(),
                             message: "Exact equality comparison with floating-point literal; floating-point values are imprecise — consider using a range check or ROUND()".to_string(),
@@ -87,11 +87,4 @@ impl Rule for FloatingPointComparison {
 
         diags
     }
-}
-
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset.min(source.len())];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

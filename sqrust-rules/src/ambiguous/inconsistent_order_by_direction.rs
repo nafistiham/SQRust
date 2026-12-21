@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 use crate::capitalisation::is_word_char;
 use super::group_by_position::{match_keyword, skip_whitespace};
@@ -28,7 +28,7 @@ impl Rule for InconsistentOrderByDirection {
                 let after_ws = skip_whitespace(bytes, after_order);
                 if let Some(after_by) = match_keyword(bytes, skip_map, after_ws, b"BY") {
                     if is_inconsistent_direction(bytes, skip_map, after_by) {
-                        let (line, col) = offset_to_line_col(source, i);
+                        let (line, col) = line_col(source, i);
                         diags.push(Diagnostic {
                             rule: "Ambiguous/InconsistentOrderByDirection",
                             message: "ORDER BY mixes explicit direction (ASC/DESC) with implicit; specify direction for all columns".to_string(),
@@ -52,14 +52,6 @@ impl Rule for InconsistentOrderByDirection {
 const ORDER_BY_STOP: &[&[u8]] = &[
     b"LIMIT", b"UNION", b"INTERSECT", b"EXCEPT", b"FETCH", b"OFFSET", b"FOR",
 ];
-
-/// Converts a byte offset to 1-indexed (line, col).
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
-}
 
 /// Returns the last word token in `bytes[start..end]`, scanning backwards,
 /// ignoring trailing whitespace.

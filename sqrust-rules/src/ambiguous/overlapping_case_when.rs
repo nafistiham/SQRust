@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct OverlappingCaseWhen;
 
@@ -35,7 +35,7 @@ impl Rule for OverlappingCaseWhen {
 
                     // Check for always-true conditions.
                     if is_always_true_condition(bytes, len, skip, after_when_ws) {
-                        let (line, col) = offset_to_line_col(source, i);
+                        let (line, col) = line_col(source, i);
                         diags.push(Diagnostic {
                             rule: self.name(),
                             message: "CASE WHEN condition is always TRUE, making subsequent WHEN branches unreachable".to_string(),
@@ -132,11 +132,4 @@ fn is_always_true_condition(bytes: &[u8], len: usize, skip: &SkipMap, pos: usize
     }
 
     false
-}
-
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset.min(source.len())];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 use super::group_by_position::{match_keyword, skip_whitespace};
 
@@ -43,14 +43,6 @@ impl Rule for ImplicitOrderDirection {
 const ORDER_BY_STOP: &[&[u8]] = &[
     b"LIMIT", b"UNION", b"INTERSECT", b"EXCEPT", b"FETCH", b"OFFSET", b"FOR",
 ];
-
-/// Converts a byte offset to 1-indexed (line, col).
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
-}
 
 #[inline]
 fn is_word_char(ch: u8) -> bool {
@@ -207,7 +199,7 @@ fn check_order_by_items(
             && !final_word.eq_ignore_ascii_case(b"DESC")
         {
             // Report at the position of the ORDER BY keyword (item_start after whitespace trim).
-            let (line, col) = offset_to_line_col(source, item_start);
+            let (line, col) = line_col(source, item_start);
             diags.push(Diagnostic {
                 rule: "Ambiguous/ImplicitOrderDirection",
                 message: "ORDER BY expression has no explicit direction — add ASC or DESC to make sort order unambiguous".to_string(),

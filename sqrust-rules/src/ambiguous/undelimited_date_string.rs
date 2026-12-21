@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 
 pub struct UndelimitedDateString;
 
@@ -34,7 +34,7 @@ impl Rule for UndelimitedDateString {
 
                 if let Some((year, month, day)) = detect_compact_date(content) {
                     let val = std::str::from_utf8(content).unwrap_or("");
-                    let (line, col) = offset_to_line_col(source, str_start);
+                    let (line, col) = line_col(source, str_start);
                     diags.push(Diagnostic {
                         rule: self.name(),
                         message: format!(
@@ -92,11 +92,4 @@ fn detect_compact_date(content: &[u8]) -> Option<(&str, &str, &str)> {
 
 fn parse_u32(bytes: &[u8]) -> Option<u32> {
     std::str::from_utf8(bytes).ok()?.parse().ok()
-}
-
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset.min(source.len())];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct LikeEscapeChar;
 
@@ -55,7 +55,7 @@ impl Rule for LikeEscapeChar {
                                 .unwrap_or(len);
                             let look_ahead = &source[after_str..end];
                             if !has_escape_clause(look_ahead) {
-                                let (line, col) = offset_to_line_col(source, str_start);
+                                let (line, col) = line_col(source, str_start);
                                 diags.push(Diagnostic {
                                     rule: self.name(),
                                     message: "LIKE pattern uses backslash escape (\\_ or \\%) which requires an ESCAPE clause in standard SQL; add ESCAPE '\\\\' or use dialect-specific syntax".to_string(),
@@ -138,11 +138,4 @@ fn has_escape_clause(s: &str) -> bool {
 #[inline]
 fn is_word_char(ch: u8) -> bool {
     ch.is_ascii_alphanumeric() || ch == b'_'
-}
-
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset.min(source.len())];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }
