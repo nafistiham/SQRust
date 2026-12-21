@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule};
 
 pub struct IsNull;
 
@@ -13,6 +13,49 @@ fn starts_with_ci(source: &[u8], offset: usize, pattern: &[u8]) -> bool {
         .iter()
         .zip(pattern.iter())
         .all(|(&a, &b)| a.eq_ignore_ascii_case(&b))
+}
+
+/// Words that say whether an `=` after them compares or assigns.
+const COMPARES: &[&str] = &[
+    "WHERE", "ON", "HAVING", "QUALIFY", "AND", "OR", "NOT", "WHEN", "IF", "CHECK", "SELECT", "THEN",
+    "ELSE",
+];
+const ASSIGNS: &[&str] = &["SET", "UPDATE", "DECLARE", "EXEC", "EXECUTE"];
+
+/// True if the `=` at `op` sets a value, as in `UPDATE t SET a = NULL`, where
+/// `IS NULL` would be a syntax error. Decided by the nearest clause keyword to
+/// the left at the same parenthesis depth.
+fn is_assignment(source: &str, skip: &[bool], op: usize) -> bool {
+    let bytes = source.as_bytes();
+    let mut depth = 0;
+    let mut i = op;
+    while i > 0 {
+        i -= 1;
+        if skip[i] {
+            continue;
+        }
+        match bytes[i] {
+            b')' => depth += 1,
+            b'(' if depth == 0 => return false,
+            b'(' => depth -= 1,
+            b';' => return false,
+            b if depth == 0 && is_word_byte(b) => {
+                let end = i + 1;
+                while i > 0 && !skip[i - 1] && is_word_byte(bytes[i - 1]) {
+                    i -= 1;
+                }
+                let is = |words: &[&str]| words.iter().any(|w| w.eq_ignore_ascii_case(&source[i..end]));
+                if is(COMPARES) {
+                    return false;
+                }
+                if is(ASSIGNS) {
+                    return true;
+                }
+            }
+            _ => {}
+        }
+    }
+    false
 }
 
 /// A detected null-comparison pattern with metadata for diagnostics and fix.
@@ -97,9 +140,9 @@ fn find_null_matches(source: &str, skip: &[bool]) -> Vec<NullMatch> {
 
         // `= NULL` — but not when preceded by `!` (!=) or `<` (<>)
         if bytes[i] == b'=' {
-            let preceded_by_bang = i > 0 && bytes[i - 1] == b'!';
-            let preceded_by_lt = i > 0 && bytes[i - 1] == b'<';
-            if !preceded_by_bang && !preceded_by_lt {
+            // Not the end of `!=`, `<=`, `>=` or the assignment `:=`.
+            let is_compound = i > 0 && matches!(bytes[i - 1], b'!' | b'<' | b'>' | b':' | b'=');
+            if !is_compound && !is_assignment(source, skip, i) {
                 if let Some(m) = try_match_null(
                     bytes,
                     skip,

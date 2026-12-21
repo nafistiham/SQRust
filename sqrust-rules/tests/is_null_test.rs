@@ -150,3 +150,29 @@ fn null_comparison_lowercase_null_is_flagged() {
     let diags = check("SELECT * FROM t WHERE col = null");
     assert_eq!(diags.len(), 1);
 }
+
+#[test]
+fn assignment_is_not_a_comparison() {
+    for sql in [
+        "UPDATE t SET a = NULL WHERE id = 1",
+        "UPDATE t SET a = 1, b = NULL",
+        "UPDATE t SET a = COALESCE(b, 1), c = NULL",
+        "MERGE INTO t USING s ON t.id = s.id WHEN MATCHED THEN UPDATE SET a = NULL",
+        "INSERT INTO t VALUES (1) ON DUPLICATE KEY UPDATE a = NULL",
+        "SELECT @a := NULL",
+    ] {
+        assert!(check(sql).is_empty(), "{sql}");
+        assert_eq!(IsNull.fix(&FileContext::from_source(sql, "test.sql")), None);
+    }
+}
+
+#[test]
+fn comparison_after_an_assignment_is_still_flagged() {
+    let sql = "UPDATE t SET a = NULL, b = CASE WHEN c = NULL THEN 1 END WHERE d = NULL";
+    let ctx = FileContext::from_source(sql, "test.sql");
+    assert_eq!(IsNull.check(&ctx).len(), 2);
+    assert_eq!(
+        IsNull.fix(&ctx).as_deref(),
+        Some("UPDATE t SET a = NULL, b = CASE WHEN c IS NULL THEN 1 END WHERE d IS NULL")
+    );
+}
