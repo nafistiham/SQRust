@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, Token};
+use sqrust_core::{Diagnostic, FileContext, Rule, Token};
 
 pub struct SubqueryInJoinCondition;
 
@@ -15,7 +15,7 @@ impl Rule for SubqueryInJoinCondition {
         subqueries_in_join_conditions(ctx)
             .into_iter()
             .map(|subquery| {
-                let (line, col) = line_col(&ctx.source, subquery.start);
+                let (line, col) = ctx.line_col(subquery.start);
                 Diagnostic {
                     rule: self.name(),
                     message: "Subquery in JOIN ON condition may prevent index use; consider pre-computing as a CTE or derived table".to_string(),

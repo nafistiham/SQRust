@@ -1,4 +1,4 @@
-use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, Diagnostic, FileContext, Rule, SkipMap};
 
 /// Threshold: flag when the total number of set operators (UNION, UNION ALL,
 /// INTERSECT, EXCEPT) in a file reaches or exceeds this value.
@@ -20,7 +20,7 @@ impl Rule for ExcessiveUnionChain {
 
         if count >= THRESHOLD {
             let (line, col) = match first_pos {
-                Some(offset) => line_col(&ctx.source, offset),
+                Some(offset) => ctx.line_col(offset),
                 None => (1, 1),
             };
 

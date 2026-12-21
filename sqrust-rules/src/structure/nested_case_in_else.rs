@@ -1,4 +1,4 @@
-use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{Expr, Query, Select, SelectItem, SetExpr, Statement, TableFactor};
 
 pub struct NestedCaseInElse;
@@ -152,7 +152,7 @@ fn walk_expr(
                     let nth = *else_count;
                     let offset =
                         find_nth_keyword(ctx.sql(), ctx.skip_map(), "ELSE", nth).unwrap_or(0);
-                    let (line, col) = line_col(ctx.sql(), offset);
+                    let (line, col) = ctx.line_col(offset);
                     diags.push(Diagnostic {
                         rule: "Structure/NestedCaseInElse",
                         message:

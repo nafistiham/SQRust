@@ -67,7 +67,7 @@ use sqlparser::ast::{
     SetExpr, Spanned, Subscript, WindowSpec, WindowType,
 };
 use sqlparser::tokenizer::{Location, Span};
-use sqrust_core::{line_col, line_spans, FileContext};
+use sqrust_core::{line_spans, FileContext};
 
 // ── positions ─────────────────────────────────────────────────────────────────
 
@@ -124,7 +124,7 @@ fn keywords_from(
         .take_while(|w| w[0].depth >= depth && !w[0].is_symbol(&ctx.source, ';'))
         .filter(|w| w[0].depth == depth)
         .find(|w| w.iter().zip(keywords.split(' ')).all(|(t, word)| t.is_word(&ctx.source, word)))
-        .map(|w| line_col(&ctx.source, w[0].start))
+        .map(|w| ctx.line_col(w[0].start))
 }
 
 fn offset_of(sql: &str, at: Location) -> Option<usize> {
