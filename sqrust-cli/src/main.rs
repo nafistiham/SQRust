@@ -181,10 +181,12 @@ fn matches_any_glob(path: &Path, patterns: &[String]) -> bool {
     if patterns.is_empty() {
         return false;
     }
-    let path_str = path.to_string_lossy();
+    // Patterns are written with `/`, on Windows too.
+    let path_str = path
+        .to_string_lossy()
+        .replace(std::path::MAIN_SEPARATOR, "/");
     let suffix_starts: Vec<usize> = path_str
-        .char_indices()
-        .filter(|(_, c)| *c == '/' || *c == '\\')
+        .match_indices('/')
         .map(|(i, _)| i + 1)
         .collect();
 
@@ -442,11 +444,6 @@ fn main() {
                             &name,
                             effective_dialect,
                         );
-                        let original_ctx = FileContext::from_source_with_dialect(
-                            &original,
-                            &name,
-                            effective_dialect,
-                        );
                         let parsed_before = ctx.parse_errors.is_empty();
 
                         for rule in &active_rules {
@@ -481,6 +478,11 @@ fn main() {
                         // Nor SQL whose values changed. This still parses, so
                         // the check above can't see it, and nothing else would
                         // tell the user.
+                        let original_ctx = FileContext::from_source_with_dialect(
+                            &original,
+                            &name,
+                            effective_dialect,
+                        );
                         if !original_ctx.has_same_quoted_text(&ctx) {
                             eprintln!(
                                 "Skipped {}: formatting would change the text inside a string. \
