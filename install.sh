@@ -1,59 +1,106 @@
 #!/usr/bin/env sh
-set -e
+# Installs the sqrust binary.
+#
+#   SQRUST_VERSION=v0.1.4   install that release instead of the latest
+#   INSTALL_DIR=~/.local/bin   install there instead of /usr/local/bin
+set -eu
 
 REPO="nafistiham/SQRust"
 BIN="sqrust"
 INSTALL_DIR="${INSTALL_DIR:-/usr/local/bin}"
+VERSION="${SQRUST_VERSION:-latest}"
+RELEASES="https://github.com/${REPO}/releases"
 
-# Detect OS and architecture
-OS="$(uname -s)"
-ARCH="$(uname -m)"
+fail() {
+  echo "sqrust: $1" >&2
+  echo "Other ways to install: https://github.com/${REPO}#install" >&2
+  exit 1
+}
 
-case "$OS" in
-  Linux)
-    case "$ARCH" in
-      x86_64)  TARGET="x86_64-unknown-linux-gnu" ;;
-      aarch64) TARGET="aarch64-unknown-linux-gnu" ;;
-      *)
-        echo "Unsupported architecture: $ARCH"
-        echo "Download a binary manually from: https://github.com/$REPO/releases"
-        exit 1
-        ;;
-    esac
-    ;;
-  Darwin)
-    case "$ARCH" in
-      x86_64)  TARGET="x86_64-apple-darwin" ;;
-      arm64)   TARGET="aarch64-apple-darwin" ;;
-      *)
-        echo "Unsupported architecture: $ARCH"
-        echo "Download a binary manually from: https://github.com/$REPO/releases"
-        exit 1
-        ;;
-    esac
-    ;;
-  *)
-    echo "Unsupported OS: $OS"
-    echo "Download a binary manually from: https://github.com/$REPO/releases"
-    exit 1
-    ;;
-esac
+# The whole script is a function, called on the last line. If the download of
+# this script is cut short, nothing runs.
+main() {
+  target="$(detect_target)"
+  archive="${BIN}-${target}.tar.gz"
+  if [ "$VERSION" = "latest" ]; then
+    url="${RELEASES}/latest/download"
+  else
+    url="${RELEASES}/download/${VERSION}"
+  fi
 
-ARCHIVE="${BIN}-${TARGET}.tar.gz"
-URL="https://github.com/${REPO}/releases/latest/download/${ARCHIVE}"
+  work="$(mktemp -d)"
+  trap 'rm -rf "$work"' EXIT
 
-echo "Downloading sqrust for ${TARGET}..."
-curl -sSfL "$URL" | tar -xz -C /tmp
+  echo "Downloading sqrust (${VERSION}) for ${target}..."
+  curl -sSfL "${url}/${archive}" -o "${work}/${archive}" ||
+    fail "could not download ${url}/${archive}"
+  verify "$url" "$archive" "$work"
+  tar -xzf "${work}/${archive}" -C "$work"
+  chmod +x "${work}/${BIN}"
 
-echo "Installing to ${INSTALL_DIR}/${BIN}..."
-if [ -w "$INSTALL_DIR" ]; then
-  mv "/tmp/${BIN}" "${INSTALL_DIR}/${BIN}"
-else
-  sudo mv "/tmp/${BIN}" "${INSTALL_DIR}/${BIN}"
-fi
+  echo "Installing to ${INSTALL_DIR}/${BIN}..."
+  # /usr/local/bin doesn't exist on a new Mac.
+  as_needed=""
+  if ! mkdir -p "$INSTALL_DIR" 2>/dev/null || [ ! -w "$INSTALL_DIR" ]; then
+    command -v sudo >/dev/null 2>&1 ||
+      fail "cannot write to ${INSTALL_DIR}; set INSTALL_DIR to a folder you own"
+    as_needed="sudo"
+    sudo mkdir -p "$INSTALL_DIR"
+  fi
+  $as_needed mv "${work}/${BIN}" "${INSTALL_DIR}/${BIN}"
 
-chmod +x "${INSTALL_DIR}/${BIN}"
+  echo ""
+  "${INSTALL_DIR}/${BIN}" --version || fail "the installed binary does not run here"
+  case ":${PATH}:" in
+    *":${INSTALL_DIR}:"*) ;;
+    *) echo "Add ${INSTALL_DIR} to your PATH to run it as 'sqrust'." ;;
+  esac
+}
 
-echo ""
-echo "sqrust installed successfully."
-echo "Run: sqrust --version"
+detect_target() {
+  os="$(uname -s)"
+  arch="$(uname -m)"
+  case "$os" in
+    Linux)
+      # The Linux binaries need glibc.
+      if ldd --version 2>&1 | grep -qi musl; then
+        fail "no binary for musl-based Linux such as Alpine; use cargo install sqrust-cli"
+      fi
+      case "$arch" in
+        x86_64) echo "x86_64-unknown-linux-gnu" ;;
+        aarch64 | arm64) echo "aarch64-unknown-linux-gnu" ;;
+        *) fail "no binary for Linux on ${arch}" ;;
+      esac
+      ;;
+    Darwin)
+      case "$arch" in
+        x86_64) echo "x86_64-apple-darwin" ;;
+        arm64) echo "aarch64-apple-darwin" ;;
+        *) fail "no binary for macOS on ${arch}" ;;
+      esac
+      ;;
+    MINGW* | MSYS* | CYGWIN*)
+      fail "on Windows, download sqrust-x86_64-pc-windows-msvc.zip from ${RELEASES}"
+      ;;
+    *) fail "no binary for ${os}" ;;
+  esac
+}
+
+# Compare the archive with the checksum published beside it. Releases up to
+# v0.1.4 have none.
+verify() {
+  if ! curl -sSfL "$1/$2.sha256" -o "$3/$2.sha256" 2>/dev/null; then
+    echo "This release has no checksum, so the download was not verified."
+    return
+  fi
+  expected="$(cut -d ' ' -f 1 "$3/$2.sha256")"
+  if command -v sha256sum >/dev/null 2>&1; then
+    actual="$(sha256sum "$3/$2" | cut -d ' ' -f 1)"
+  else
+    actual="$(shasum -a 256 "$3/$2" | cut -d ' ' -f 1)"
+  fi
+  [ "$expected" = "$actual" ] || fail "checksum mismatch for $2; nothing was installed"
+  echo "Checksum verified."
+}
+
+main
