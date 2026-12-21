@@ -1,6 +1,6 @@
 //! `sqrust rules --enable` and `--disable`, which edit `sqrust.toml` in place.
 
-use sqrust_core::Rule;
+use sqrust_core::{config::is_name_of, Rule};
 use std::path::{Path, PathBuf};
 use toml_edit::{Array, DocumentMut, Item, Table, Value};
 
@@ -31,9 +31,9 @@ pub fn set_rule(rule: &dyn Rule, on: bool) -> Result<String, String> {
         ("disable", "enable")
     };
     let needs_listing = on != rule.enabled_by_default();
-    let mut changed = edit_list(&mut doc, &path, other, rule.name(), false)?;
+    let mut changed = edit_list(&mut doc, &path, other, rule, false)?;
     if needs_listing {
-        changed |= edit_list(&mut doc, &path, listed_in, rule.name(), true)?;
+        changed |= edit_list(&mut doc, &path, listed_in, rule, true)?;
     }
 
     let state = if on { "enabled" } else { "disabled" };
@@ -57,7 +57,7 @@ fn edit_list(
     doc: &mut DocumentMut,
     path: &Path,
     key: &str,
-    rule: &str,
+    rule: &dyn Rule,
     add: bool,
 ) -> Result<bool, String> {
     // Every step must handle a config whose keys hold the wrong TOML type —
@@ -91,18 +91,19 @@ fn edit_list(
         )
     })?;
 
-    let is_listed = list.iter().any(|v| v.as_str() == Some(rule));
+    let is_rule = |v: &Value| v.as_str().is_some_and(|name| is_name_of(name, rule));
+    let is_listed = list.iter().any(is_rule);
     if is_listed == add {
         return Ok(false);
     }
     if !add {
-        list.retain(|v| v.as_str() != Some(rule));
+        list.retain(|v| !is_rule(v));
         return Ok(true);
     }
     // Keep an already-multi-line array multi-line instead of appending onto the
     // last entry's line.
     let is_multiline = list.to_string().contains('\n');
-    list.push(rule);
+    list.push(rule.name());
     if is_multiline {
         if let Some(v) = list.iter_mut().last() {
             v.decor_mut().set_prefix("\n    ");

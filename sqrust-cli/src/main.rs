@@ -66,7 +66,7 @@ enum Commands {
         #[arg(long, value_name = "CATEGORY")]
         category: Option<String>,
         /// Enable a rule — removes it from the disable list in sqrust.toml
-        #[arg(long, value_name = "RULE")]
+        #[arg(long, value_name = "RULE", conflicts_with = "disable")]
         enable: Option<String>,
         /// Disable a rule — adds it to the disable list in sqrust.toml
         #[arg(long, value_name = "RULE")]

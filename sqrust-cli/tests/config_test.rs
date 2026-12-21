@@ -138,3 +138,23 @@ fn a_broken_pattern_is_reported() {
         "{stderr}"
     );
 }
+
+#[test]
+fn a_rule_listed_by_its_old_name_can_be_enabled() {
+    let dir = project("[rules]\ndisable = ['SelectStar', 'Layout/LongLines']\n");
+    let (code, stdout, _) = sqrust(&dir, &["rules", "--enable", "Convention/SelectStar"]);
+    assert_eq!(code, 0);
+    assert!(stdout.starts_with("Enabled: "), "{stdout}");
+    let config = fs::read_to_string(dir.path().join("sqrust.toml")).unwrap();
+    assert!(!config.contains("SelectStar"), "{config}");
+    assert!(config.contains("Layout/LongLines"), "{config}");
+}
+
+#[test]
+fn enable_and_disable_do_not_go_together() {
+    let dir = project("");
+    let rule = "Convention/SelectStar";
+    let (code, _, stderr) = sqrust(&dir, &["rules", "--enable", rule, "--disable", rule]);
+    assert_eq!(code, 2);
+    assert!(stderr.contains("cannot be used with"), "{stderr}");
+}

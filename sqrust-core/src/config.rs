@@ -150,7 +150,7 @@ impl Config {
 
 /// True if `name` is the rule's name, or its name without the category, which 18
 /// rules went by up to version 0.1.4.
-fn is_name_of(name: &str, rule: &dyn Rule) -> bool {
+pub fn is_name_of(name: &str, rule: &dyn Rule) -> bool {
     rule.name() == name || rule.name().split_once('/').is_some_and(|(_, n)| n == name)
 }
 
