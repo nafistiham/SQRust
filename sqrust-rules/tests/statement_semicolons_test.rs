@@ -119,3 +119,34 @@ fn correct_message_text() {
     let diags = StatementSemicolons.check(&ctx("SELECT 1"));
     assert_eq!(diags[0].message, "SQL statement is missing a trailing semicolon");
 }
+
+#[test]
+fn comment_after_the_semicolon_produces_no_violation() {
+    let sql = "-- load users; dedupe later\nSELECT id\nFROM users;\n-- end of file\n";
+    assert!(StatementSemicolons.check(&ctx(sql)).is_empty());
+    assert!(StatementSemicolons.check(&ctx("SELECT 1; /* end */")).is_empty());
+}
+
+#[test]
+fn file_with_only_comments_produces_no_violation() {
+    assert!(StatementSemicolons.check(&ctx("-- nothing here\n/* yet */\n")).is_empty());
+}
+
+#[test]
+fn semicolon_in_a_final_comment_does_not_end_the_statement() {
+    let diags = StatementSemicolons.check(&ctx("SELECT\n  1\n-- done;"));
+    assert_eq!(diags.len(), 1);
+    assert_eq!(diags[0].line, 2);
+}
+
+#[test]
+fn dbt_model_produces_no_violation() {
+    for sql in [
+        "SELECT * FROM {{ ref('orders') }}\n",
+        "{{ config(materialized='table') }}\nSELECT 1\n",
+        "{% set x = 1 %}\nSELECT 1\n",
+        "SELECT 1 WHERE d > '{{ var(\"start\") }}'\n",
+    ] {
+        assert!(StatementSemicolons.check(&ctx(sql)).is_empty(), "{sql}");
+    }
+}
