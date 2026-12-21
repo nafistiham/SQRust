@@ -147,3 +147,35 @@ fn standard_interval_no_violation() {
     let diags = check("SELECT col + INTERVAL 1 DAY FROM t");
     assert!(diags.is_empty());
 }
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    DateaddFunction.check(&ctx)
+}
+
+#[test]
+fn a_function_the_dialect_has_is_fine() {
+    assert!(check_in(
+        "snowflake",
+        "SELECT DATEADD(day, 1, order_date) AS nxt FROM orders"
+    )
+    .is_empty());
+    for dialect in ["bigquery", "duckdb", "mysql"] {
+        assert!(
+            check_in(
+                dialect,
+                "SELECT DATE_ADD(order_date, INTERVAL 1 DAY) AS nxt FROM orders"
+            )
+            .is_empty(),
+            "{dialect}"
+        );
+    }
+    assert_eq!(
+        check_in("snowflake", "SELECT DATE_ADD(a, 1) AS b FROM t").len(),
+        1
+    );
+    assert_eq!(
+        check_in("mysql", "SELECT DATEADD(day, 1, a) AS b FROM t").len(),
+        1
+    );
+}
