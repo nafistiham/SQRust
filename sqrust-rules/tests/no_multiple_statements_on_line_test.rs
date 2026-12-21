@@ -127,3 +127,24 @@ fn col_points_to_start_of_second_statement() {
         diags[0].col
     );
 }
+
+#[test]
+fn semicolon_in_quoted_text_comments_or_jinja_not_flagged() {
+    let bigquery = |sql| {
+        let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some("bigquery"));
+        NoMultipleStatementsOnLine.check(&ctx).len()
+    };
+    assert_eq!(bigquery("SELECT id\nFROM products\nWHERE path = \"x ;\";\n"), 0);
+    assert_eq!(bigquery("SELECT 1; # a; b\n"), 0);
+    assert!(check("SELECT a AS \"b; c\" FROM t;\n").is_empty());
+    assert!(check("SELECT 1; /* one; two */\n").is_empty());
+    assert!(check("CREATE FUNCTION f() AS $$ SELECT 1; SELECT 2; $$ LANGUAGE sql;\n").is_empty());
+    assert!(check("{% if x %} DELETE FROM t; {% endif %}\nSELECT {{ f(\"a; b\") }};\n").is_empty());
+}
+
+#[test]
+fn statement_after_a_comment_is_flagged() {
+    let diags = check("SELECT \"it's\"; /* two */ SELECT 2;");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (1, 26));
+}
