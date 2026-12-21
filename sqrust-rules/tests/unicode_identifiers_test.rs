@@ -121,3 +121,16 @@ fn empty_sql_no_violations() {
     let diags = check("");
     assert!(diags.is_empty());
 }
+
+#[test]
+fn text_in_jinja_or_quoted_names_no_violation() {
+    assert!(check("{# é #}\nSELECT {{ f('é') }} AS a FROM t {% if 'é' %}{% endif %}").is_empty());
+    assert!(check("SELECT `prénom` FROM t").is_empty());
+}
+
+#[test]
+fn position_after_wide_characters_in_a_comment() {
+    let diags = check("SELECT /* é\n数量 */ a, café\nFROM t");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 13));
+}
