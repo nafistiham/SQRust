@@ -112,3 +112,27 @@ fn message_contains_operator() {
         diags[0].message
     );
 }
+
+#[test]
+fn operators_of_several_characters_no_violation() {
+    for sql in [
+        "SELECT first_name || last_name AS full_name\nFROM users;\n",
+        "SELECT a||b FROM t",
+        "SELECT a && b, a !~ 'x', a ~* 'x', a @? 'x', a |> f",
+        "SELECT a &< b, a !~* 'x', a ~~ 'x' FROM t",
+    ] {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn unary_operator_no_violation() {
+    for sql in ["SELECT ~flags FROM t", "SELECT a & ~b", "SELECT f(~a, ~b)", "SELECT * FROM &db.t"] {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn windows_line_ending_is_a_space() {
+    assert!(check("SELECT a |\r\n  b").is_empty());
+}
