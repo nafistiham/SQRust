@@ -92,3 +92,14 @@ fn empty_file_no_violation() {
     let diags = check("");
     assert!(diags.is_empty());
 }
+
+#[test]
+fn silent_where_the_dialect_has_it() {
+    let sql = "SELECT a FROM t WHERE a ILIKE 'x%'";
+    let check = |dialect| NoIlike.check(&FileContext::from_source_with_dialect(sql, "t.sql", dialect));
+    assert_eq!(check(None).len(), 1);
+    assert_eq!(check(Some("mysql")).len(), 1);
+    for dialect in ["postgres", "snowflake", "duckdb"] {
+        assert!(check(Some(dialect)).is_empty(), "{dialect}");
+    }
+}

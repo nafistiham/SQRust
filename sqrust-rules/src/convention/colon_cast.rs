@@ -109,6 +109,9 @@ impl Rule for ColonCast {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
+        if super::has_dialect(ctx, &["postgres", "snowflake", "duckdb"]) {
+            return Vec::new();
+        }
         let source = &ctx.source;
         let offsets = find_colon_casts(source);
 

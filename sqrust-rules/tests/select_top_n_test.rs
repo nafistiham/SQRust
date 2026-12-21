@@ -104,3 +104,14 @@ fn select_top_word_boundary_not_flagged() {
     let diags = check("SELECT STOP, ATOP FROM t");
     assert!(diags.is_empty());
 }
+
+#[test]
+fn silent_where_the_dialect_has_it() {
+    let sql = "SELECT TOP 5 a FROM t ORDER BY a";
+    let check = |dialect| SelectTopN.check(&FileContext::from_source_with_dialect(sql, "t.sql", dialect));
+    assert_eq!(check(None).len(), 1);
+    assert_eq!(check(Some("mysql")).len(), 1);
+    for dialect in ["snowflake"] {
+        assert!(check(Some(dialect)).is_empty(), "{dialect}");
+    }
+}
