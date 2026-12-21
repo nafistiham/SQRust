@@ -9,6 +9,11 @@ homepage.workspace = true
 readme = "../README.md"
 keywords.workspace = true
 categories.workspace = true
+autotests = false
+
+[[test]]
+name = "rules"
+path = "tests/main.rs"
 
 [dependencies]
 sqrust-core = { workspace = true }
