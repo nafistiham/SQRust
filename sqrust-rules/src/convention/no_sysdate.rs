@@ -11,6 +11,9 @@ impl Rule for NoSysdate {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
+        if super::is_native(ctx, "SYSDATE") {
+            return Vec::new();
+        }
         find_violations(&ctx.source, ctx.skip_map(), self.name())
     }
 }

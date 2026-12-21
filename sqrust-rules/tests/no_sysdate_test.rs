@@ -128,3 +128,18 @@ fn empty_source_no_violation() {
     let diags = check("");
     assert!(diags.is_empty());
 }
+
+/// Check the way a user of this dialect would.
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    assert_eq!(ctx.parse_errors, Vec::<String>::new(), "{sql}");
+    NoSysdate.check(&ctx)
+}
+
+#[test]
+fn native_to_mysql_and_snowflake() {
+    let sql = "SELECT SYSDATE() FROM t";
+    assert!(check_in("mysql", sql).is_empty());
+    assert!(check_in("snowflake", sql).is_empty());
+    assert_eq!(check_in("postgres", sql).len(), 1);
+}
