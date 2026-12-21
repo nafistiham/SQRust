@@ -23,7 +23,7 @@
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": "limited",
-      "description": "SQRust can lint files in untrusted workspaces but will only use the executablePath from user settings, not workspace settings."
+      "description": "SQRust can lint files in untrusted workspaces. It takes executablePath from user settings only, never from the workspace."
     }
   },
   "activationEvents": ["onLanguage:sql"],
@@ -73,18 +73,14 @@
     }
   },
   "scripts": {
+    "vscode:prepublish": "npm run compile",
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
-    "package": "vsce package",
-    "lint": "eslint src --ext ts",
-    "test": "node out/test/runTests.js"
+    "package": "vsce package"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
     "@types/vscode": "^1.80.0",
-    "@typescript-eslint/eslint-plugin": "^6.0.0",
-    "@typescript-eslint/parser": "^6.0.0",
-    "eslint": "^8.0.0",
     "typescript": "^5.0.0",
     "@vscode/vsce": "^2.0.0"
   }
