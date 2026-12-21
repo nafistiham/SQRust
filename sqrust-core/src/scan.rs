@@ -77,6 +77,8 @@ impl Lexis {
 pub struct SkipMap {
     regions: Vec<Region>,
     skip: Vec<bool>,
+    /// Where each region that isn't code ends, in ascending order.
+    ends: Vec<usize>,
 }
 
 impl Deref for SkipMap {
@@ -92,6 +94,7 @@ impl SkipMap {
         let mut scanner = Scanner {
             bytes: source.as_bytes(),
             regions: vec![Region::Code; source.len()],
+            ends: Vec::new(),
             lexis: Lexis::of(dialect),
         };
         scanner.run();
@@ -99,6 +102,7 @@ impl SkipMap {
         SkipMap {
             regions: scanner.regions,
             skip,
+            ends: scanner.ends,
         }
     }
 
@@ -120,11 +124,21 @@ impl SkipMap {
     pub fn region(&self, offset: usize) -> Option<Region> {
         self.regions.get(offset).copied()
     }
+
+    /// The offset after the string, comment or tag that `offset` is in, or
+    /// `offset + 1` for code.
+    pub fn region_end(&self, offset: usize) -> usize {
+        if !self.is_skipped(offset) {
+            return offset + 1;
+        }
+        self.ends[self.ends.partition_point(|&end| end <= offset)]
+    }
 }
 
 struct Scanner<'a> {
     bytes: &'a [u8],
     regions: Vec<Region>,
+    ends: Vec<usize>,
     lexis: Lexis,
 }
 
@@ -142,6 +156,7 @@ impl Scanner<'_> {
 
     fn mark(&mut self, from: usize, to: usize, region: Region) -> usize {
         self.regions[from..to].fill(region);
+        self.ends.push(to);
         to
     }
 
@@ -290,6 +305,103 @@ impl Scanner<'_> {
         }
         find(self.bytes, start + 2, close).map(|p| p + 2)
     }
+}
+
+/// What a [`Token`] is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TokenKind {
+    /// A keyword, name or number. Letters outside ASCII count, so `café` is one
+    /// word.
+    Word,
+    /// One character of punctuation. `<=` is two of these.
+    Symbol,
+    String,
+    QuotedIdentifier,
+    /// A Jinja tag that stands for something, `{{ ... }}`.
+    Jinja,
+}
+
+/// One piece of SQL. Whitespace, comments and the Jinja tags `{% %}` and
+/// `{# #}` are left out, so the token before `JOIN` in `LEFT /* x */ JOIN` is
+/// `LEFT`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Token {
+    pub kind: TokenKind,
+    pub start: usize,
+    pub end: usize,
+    /// How many `(`, `[` and `{` are open around it. A bracket has the depth of
+    /// the text outside it, so a pair shares one depth.
+    pub depth: usize,
+}
+
+impl Token {
+    pub fn text<'a>(&self, source: &'a str) -> &'a str {
+        &source[self.start..self.end]
+    }
+
+    /// True if this is the given keyword in any case. Quoted text never is.
+    pub fn is_word(&self, source: &str, word: &str) -> bool {
+        self.kind == TokenKind::Word && self.text(source).eq_ignore_ascii_case(word)
+    }
+
+    pub fn is_symbol(&self, source: &str, symbol: char) -> bool {
+        self.kind == TokenKind::Symbol && self.text(source).starts_with(symbol)
+    }
+}
+
+/// Split `source` into tokens, given its skip map.
+pub fn tokenize(source: &str, skip: &SkipMap) -> Vec<Token> {
+    let bytes = source.as_bytes();
+    let is_word = |i: usize| {
+        i < bytes.len()
+            && skip.is_code(i)
+            && (is_word_byte(bytes[i]) || !bytes[i].is_ascii() || bytes[i] == b'$')
+    };
+    let mut tokens = Vec::new();
+    let mut depth = 0usize;
+    let mut i = 0;
+    while i < bytes.len() {
+        let start = i;
+        let region = skip.regions[i];
+        let kind = match region {
+            Region::Code if bytes[i].is_ascii_whitespace() => {
+                i += 1;
+                continue;
+            }
+            Region::Code if is_word(i) => {
+                while is_word(i) {
+                    i += 1;
+                }
+                TokenKind::Word
+            }
+            Region::Code => {
+                i += 1;
+                TokenKind::Symbol
+            }
+            _ => {
+                i = skip.region_end(i);
+                match region {
+                    Region::String => TokenKind::String,
+                    Region::QuotedIdentifier => TokenKind::QuotedIdentifier,
+                    Region::Jinja if source[start..].starts_with("{{") => TokenKind::Jinja,
+                    _ => continue,
+                }
+            }
+        };
+        if kind == TokenKind::Symbol && matches!(bytes[start], b')' | b']' | b'}') {
+            depth = depth.saturating_sub(1);
+        }
+        tokens.push(Token {
+            kind,
+            start,
+            end: i,
+            depth,
+        });
+        if kind == TokenKind::Symbol && matches!(bytes[start], b'(' | b'[' | b'{') {
+            depth += 1;
+        }
+    }
+    tokens
 }
 
 fn find(haystack: &[u8], from: usize, needle: &[u8]) -> Option<usize> {
@@ -508,6 +620,42 @@ mod tests {
         assert_eq!(masked("a /* b", None), "a ~~~~");
         assert_eq!(masked("{{ a", None), "{{ a");
         assert_eq!(masked(r"'a\", Some("mysql")), "~~~");
+    }
+
+    #[test]
+    fn regions_that_touch_keep_their_own_ends() {
+        let map = SkipMap::build("{{ a }}{{ b }}'x'c", None);
+        assert_eq!(map.region_end(0), 7);
+        assert_eq!(map.region_end(7), 14);
+        assert_eq!(map.region_end(15), 17);
+        assert_eq!(map.region_end(17), 18);
+    }
+
+    #[test]
+    fn tokens_skip_comments_and_track_depth() {
+        let sql = "SELECT f(café, '(' )[1] -- (\nFROM {{ ref('t') }} {% if x %}";
+        let tokens = tokenize(sql, &SkipMap::build(sql, None));
+        let found: Vec<_> = tokens.iter().map(|t| (t.text(sql), t.depth)).collect();
+        assert_eq!(
+            found,
+            [
+                ("SELECT", 0),
+                ("f", 0),
+                ("(", 0),
+                ("café", 1),
+                (",", 1),
+                ("'('", 1),
+                (")", 0),
+                ("[", 0),
+                ("1", 1),
+                ("]", 0),
+                ("FROM", 0),
+                ("{{ ref('t') }}", 0),
+            ]
+        );
+        assert!(tokens[0].is_word(sql, "select"));
+        assert!(!tokens[5].is_word(sql, "("));
+        assert!(tokens[2].is_symbol(sql, '('));
     }
 
     #[test]

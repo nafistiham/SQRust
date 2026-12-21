@@ -1,7 +1,9 @@
 pub mod config;
 pub mod scan;
 pub use config::Config;
-pub use scan::{apply_edits, is_word_byte, line_col, line_spans, LineSpan, Region, SkipMap};
+pub use scan::{
+    apply_edits, is_word_byte, line_col, line_spans, LineSpan, Region, SkipMap, Token, TokenKind,
+};
 
 use sqlparser::ast::Statement;
 use sqlparser::dialect::{BigQueryDialect, GenericDialect, SnowflakeDialect, DuckDbDialect, PostgreSqlDialect, MySqlDialect, AnsiDialect};
@@ -30,6 +32,7 @@ pub struct FileContext {
     /// The dialect the file was parsed with, or `None` for the generic one.
     pub dialect: Option<String>,
     skip_map: OnceLock<SkipMap>,
+    tokens: OnceLock<Vec<Token>>,
 }
 
 impl FileContext {
@@ -54,6 +57,7 @@ impl FileContext {
             parse_errors,
             dialect: dialect.map(str::to_string),
             skip_map: OnceLock::new(),
+            tokens: OnceLock::new(),
         }
     }
 
@@ -62,6 +66,13 @@ impl FileContext {
     pub fn skip_map(&self) -> &SkipMap {
         self.skip_map
             .get_or_init(|| SkipMap::build(&self.source, self.dialect.as_deref()))
+    }
+
+    /// The words, symbols, strings and `{{ }}` tags of `source`, without
+    /// whitespace or comments. Split once per file and shared by every rule.
+    pub fn tokens(&self) -> &[Token] {
+        self.tokens
+            .get_or_init(|| scan::tokenize(&self.source, self.skip_map()))
     }
 
     /// Returns (1-indexed line number, line content) for each line.
