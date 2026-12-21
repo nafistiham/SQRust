@@ -222,3 +222,12 @@ fn diagnostic_has_correct_rule_name() {
     assert_eq!(diags.len(), 1);
     assert_eq!(diags[0].rule, "Structure/DeepCteChain");
 }
+
+#[test]
+fn quoted_column_that_starts_like_a_cte_name_is_not_a_reference() {
+    let sql = "WITH \"é\" AS (SELECT 1 AS x), b AS (SELECT \"éx\" FROM t) SELECT \"éx\" FROM b;";
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some("postgres"));
+    assert!(ctx.parse_errors.is_empty(), "{:?}", ctx.parse_errors);
+    let rule = DeepCteChain { max_depth: 1 };
+    assert!(rule.check(&ctx).is_empty());
+}
