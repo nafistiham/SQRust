@@ -144,3 +144,24 @@ fn not_after_is_belongs_to_is() {
     assert!(NegatedIsNull.check(&ctx).is_empty());
     assert_eq!(NegatedIsNull.fix(&ctx), None);
 }
+
+#[test]
+fn an_operator_after_the_test_is_negated_as_well() {
+    for sql in [
+        "SELECT NOT (a IS NULL) IS NULL FROM t",
+        "SELECT NOT (a IS NULL) >= FALSE FROM t",
+        "SELECT NOT a IS NULL = b FROM t",
+    ] {
+        let ctx = FileContext::from_source(sql, "test.sql");
+        assert!(NegatedIsNull.check(&ctx).is_empty(), "{sql}");
+        assert_eq!(NegatedIsNull.fix(&ctx), None, "{sql}");
+    }
+    for sql in [
+        "SELECT CASE WHEN NOT (a IS NULL) THEN 1 END FROM t",
+        "SELECT NOT (a IS NULL) AS x, b FROM t",
+        "SELECT a FROM t WHERE NOT (a IS NULL)\nORDER BY a",
+        "SELECT a FROM t WHERE NOT a IS NULL::BOOLEAN OR NOT (b IS NULL)",
+    ] {
+        assert_eq!(check(sql).len(), 1, "{sql}");
+    }
+}

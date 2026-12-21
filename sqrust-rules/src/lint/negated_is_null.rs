@@ -1,4 +1,4 @@
-use sqrust_core::{apply_edits, is_word_byte, Diagnostic, FileContext, Rule};
+use sqrust_core::{apply_edits, is_word_byte, Diagnostic, FileContext, Rule, TokenKind};
 use std::ops::Range;
 
 pub struct NegatedIsNull;
@@ -88,6 +88,9 @@ fn find_negated(ctx: &FileContext) -> Vec<(Range<usize>, String)> {
             }
             end = close + 1;
         }
+        if !ends_operand(ctx, end) {
+            continue;
+        }
         found.push((
             not_start..end,
             format!("{} IS NOT NULL", &ctx.source[column]),
@@ -120,4 +123,21 @@ fn starts_with_ci(bytes: &[u8], offset: usize, pattern: &[u8]) -> bool {
         .iter()
         .zip(pattern.iter())
         .all(|(&a, &b)| a.eq_ignore_ascii_case(&b))
+}
+
+/// True if no operator follows at `offset`. `NOT` binds weaker than `IS` and
+/// the comparisons, so in `NOT (a IS NULL) = b` it negates the whole of it.
+fn ends_operand(ctx: &FileContext, offset: usize) -> bool {
+    const OPERATORS: &[&str] = &[
+        "IS", "IN", "LIKE", "ILIKE", "RLIKE", "BETWEEN", "NOT", "SIMILAR", "COLLATE", "AT",
+        "REGEXP", "ISNULL", "NOTNULL", "OVERLAPS", "ESCAPE",
+    ];
+    let tokens = ctx.tokens();
+    let Some(next) = tokens.get(tokens.partition_point(|token| token.start < offset)) else {
+        return true;
+    };
+    match next.kind {
+        TokenKind::Symbol => [")", ",", ";", "]"].contains(&next.text(&ctx.source)),
+        _ => !OPERATORS.iter().any(|word| next.is_word(&ctx.source, word)),
+    }
 }
