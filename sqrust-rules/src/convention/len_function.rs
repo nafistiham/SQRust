@@ -218,6 +218,9 @@ impl Rule for LenFunction {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
+        if super::is_native(ctx, "LEN") {
+            return Vec::new();
+        }
         // AST-based — return empty if the file did not parse.
         if !ctx.parse_errors.is_empty() {
             return Vec::new();
