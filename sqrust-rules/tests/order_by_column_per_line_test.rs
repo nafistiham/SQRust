@@ -93,3 +93,48 @@ fn single_column_with_desc_no_violation() {
 fn empty_file_no_violation() {
     assert!(check("").is_empty());
 }
+
+#[test]
+fn commas_after_a_window_no_violation() {
+    let sql = "SELECT\n  id,\n  RANK() OVER (ORDER BY id) AS r,\n  COALESCE(a, b) AS c\nFROM users\nWHERE id IN (1, 2);\n";
+    assert!(check(sql).is_empty());
+}
+
+#[test]
+fn clause_on_one_line_in_parentheses_no_violation() {
+    let sql = "SELECT\n  RANK() OVER (PARTITION BY x ORDER BY a, b) AS r\nFROM t";
+    assert!(check(sql).is_empty());
+}
+
+#[test]
+fn single_line_statement_with_a_final_newline_no_violation() {
+    assert!(check("SELECT a, b FROM t ORDER BY a, b;\n\nSELECT 1;\n").is_empty());
+}
+
+#[test]
+fn every_order_by_is_checked() {
+    let sql = "SELECT\n  RANK() OVER (ORDER BY id) AS r\nFROM t\nORDER BY\n  a, b;\n\nSELECT a\nFROM t\nORDER BY f(a, b), c\nLIMIT 1, 2;\n";
+    let found: Vec<_> = check(sql).iter().map(|d| (d.line, d.col)).collect();
+    assert_eq!(found, [(5, 4), (9, 17)]);
+}
+
+#[test]
+fn windows_line_endings_no_violation() {
+    assert!(check("SELECT a\r\nFROM t\r\nORDER BY\r\n  a,\r\n  b\r\n").is_empty());
+}
+
+#[test]
+fn comment_after_a_comma_no_violation() {
+    assert!(check("SELECT a\nFROM t\nORDER BY\n  a, -- first\n  b /* c, d */\n").is_empty());
+}
+
+#[test]
+fn commas_after_a_window_frame_no_violation() {
+    let sql = "SELECT SUM(a) OVER (\n  ORDER BY b\n  ROWS BETWEEN 1 PRECEDING AND CURRENT ROW\n), c, d\nFROM t";
+    assert!(check(sql).is_empty());
+}
+
+#[test]
+fn leading_commas_no_violation() {
+    assert!(check("SELECT a\nFROM t\nORDER BY\n  a\n  , b\n  , c").is_empty());
+}
