@@ -1,7 +1,8 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use super::start_of;
+use sqrust_core::{Diagnostic, FileContext, Rule};
 use sqlparser::ast::{
     DuplicateTreatment, Expr, FunctionArg, FunctionArgExpr, FunctionArguments, GroupByExpr, Query,
-    Select, SelectItem, SetExpr, Statement, TableFactor,
+    Select, SelectItem, SetExpr, Spanned, Statement, TableFactor,
 };
 
 pub struct CountDistinctInGroup;
@@ -19,7 +20,7 @@ impl Rule for CountDistinctInGroup {
         let mut diags = Vec::new();
         for stmt in &ctx.statements {
             if let Statement::Query(query) = stmt {
-                check_query(query, self.name(), ctx, &mut diags);
+                check_query(query, self.name(), &mut diags);
             }
         }
         diags
@@ -31,33 +32,31 @@ impl Rule for CountDistinctInGroup {
 fn check_query(
     query: &Query,
     rule: &'static str,
-    ctx: &FileContext,
     diags: &mut Vec<Diagnostic>,
 ) {
     if let Some(with) = &query.with {
         for cte in &with.cte_tables {
-            check_query(&cte.query, rule, ctx, diags);
+            check_query(&cte.query, rule, diags);
         }
     }
-    check_set_expr(&query.body, rule, ctx, diags);
+    check_set_expr(&query.body, rule, diags);
 }
 
 fn check_set_expr(
     expr: &SetExpr,
     rule: &'static str,
-    ctx: &FileContext,
     diags: &mut Vec<Diagnostic>,
 ) {
     match expr {
         SetExpr::Select(sel) => {
-            check_select(sel, rule, ctx, diags);
+            check_select(sel, rule, diags);
         }
         SetExpr::Query(inner) => {
-            check_query(inner, rule, ctx, diags);
+            check_query(inner, rule, diags);
         }
         SetExpr::SetOperation { left, right, .. } => {
-            check_set_expr(left, rule, ctx, diags);
-            check_set_expr(right, rule, ctx, diags);
+            check_set_expr(left, rule, diags);
+            check_set_expr(right, rule, diags);
         }
         _ => {}
     }
@@ -66,7 +65,6 @@ fn check_set_expr(
 fn check_select(
     sel: &Select,
     rule: &'static str,
-    ctx: &FileContext,
     diags: &mut Vec<Diagnostic>,
 ) {
     // Collect GROUP BY column names (case-insensitive).
@@ -85,7 +83,7 @@ fn check_select(
             if let Some(col) = count_distinct_col(expr) {
                 let col_upper = col.to_ascii_uppercase();
                 if group_by_cols.iter().any(|g| g.to_ascii_uppercase() == col_upper) {
-                    let (line, col_pos) = find_keyword_pos(ctx.sql(), "COUNT");
+                    let (line, col_pos) = start_of(expr.span()).unwrap_or((1, 1));
                     diags.push(Diagnostic {
                         rule,
                         message: format!(
@@ -102,9 +100,9 @@ fn check_select(
 
     // Recurse into subqueries in FROM.
     for table_with_joins in &sel.from {
-        recurse_table_factor(&table_with_joins.relation, rule, ctx, diags);
+        recurse_table_factor(&table_with_joins.relation, rule, diags);
         for join in &table_with_joins.joins {
-            recurse_table_factor(&join.relation, rule, ctx, diags);
+            recurse_table_factor(&join.relation, rule, diags);
         }
     }
 }
@@ -112,11 +110,10 @@ fn check_select(
 fn recurse_table_factor(
     tf: &TableFactor,
     rule: &'static str,
-    ctx: &FileContext,
     diags: &mut Vec<Diagnostic>,
 ) {
     if let TableFactor::Derived { subquery, .. } = tf {
-        check_query(subquery, rule, ctx, diags);
+        check_query(subquery, rule, diags);
     }
 }
 
@@ -151,7 +148,8 @@ fn count_distinct_col(expr: &Expr) -> Option<String> {
             .map(|ident| ident.value.to_ascii_uppercase())
             .unwrap_or_default();
 
-        if func_name != "COUNT" {
+        // A window counts across the groups, not inside one.
+        if func_name != "COUNT" || func.over.is_some() {
             return None;
         }
 
@@ -169,30 +167,4 @@ fn count_distinct_col(expr: &Expr) -> Option<String> {
         }
     }
     None
-}
-
-/// Find the first occurrence of a keyword (case-insensitive, word-boundary) in
-/// `source`. Returns a 1-indexed (line, col) pair. Falls back to (1, 1).
-fn find_keyword_pos(source: &str, keyword: &str) -> (usize, usize) {
-    let upper = source.to_ascii_uppercase();
-    let kw_upper = keyword.to_ascii_uppercase();
-    let bytes = upper.as_bytes();
-    let kw_bytes = kw_upper.as_bytes();
-    let kw_len = kw_bytes.len();
-
-    let mut i = 0;
-    while i + kw_len <= bytes.len() {
-        if bytes[i..i + kw_len] == *kw_bytes {
-            let before_ok =
-                i == 0 || (!bytes[i - 1].is_ascii_alphanumeric() && bytes[i - 1] != b'_');
-            let after = i + kw_len;
-            let after_ok = after >= bytes.len()
-                || (!bytes[after].is_ascii_alphanumeric() && bytes[after] != b'_');
-            if before_ok && after_ok {
-                return line_col(source, i);
-            }
-        }
-        i += 1;
-    }
-    (1, 1)
 }

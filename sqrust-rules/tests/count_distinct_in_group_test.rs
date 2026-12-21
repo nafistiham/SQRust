@@ -126,3 +126,26 @@ fn cte_with_count_distinct_violation() {
     );
     assert_eq!(diags.len(), 1);
 }
+
+// ── by dialect ───────────────────────────────────────────────────────────────
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    assert!(ctx.parse_errors.is_empty(), "{:?}", ctx.parse_errors);
+    CountDistinctInGroup.check(&ctx)
+}
+
+#[test]
+fn window_counts_across_groups() {
+    let sql = "SELECT department, COUNT(DISTINCT department) OVER () AS departments FROM employees GROUP BY department;";
+    assert!(check_in("bigquery", sql).is_empty());
+    let sql = "SELECT a, COUNT(DISTINCT a) OVER w FROM t GROUP BY a WINDOW w AS ()";
+    assert!(check(sql).is_empty());
+}
+
+#[test]
+fn position_is_the_redundant_count() {
+    let diags = check("SELECT COUNT(DISTINCT a) OVER (), COUNT(DISTINCT a) FROM t GROUP BY a");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (1, 35));
+}
