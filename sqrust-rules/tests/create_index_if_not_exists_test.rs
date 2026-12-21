@@ -112,3 +112,25 @@ fn create_index_with_where_clause_violation() {
     let diags = check(sql);
     assert_eq!(diags.len(), 1);
 }
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    CreateIndexIfNotExists.check(&FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect)))
+}
+
+/// The line and column of each violation.
+fn places(diags: &[sqrust_core::Diagnostic]) -> Vec<(usize, usize)> {
+    diags.iter().map(|d| (d.line, d.col)).collect()
+}
+
+#[test]
+fn mysql_has_no_if_not_exists_for_indexes() {
+    let sql = "CREATE INDEX idx_email ON users (email);";
+    assert!(check_in("mysql", sql).is_empty());
+    assert_eq!(check_in("postgres", sql).len(), 1);
+}
+
+#[test]
+fn the_index_that_lacks_it_is_reported() {
+    let sql = "-- create index a\nCREATE INDEX IF NOT EXISTS a ON t (x);\nCREATE UNIQUE INDEX b ON t (y);";
+    assert_eq!(places(&check(sql)), [(3, 1)]);
+}
