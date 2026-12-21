@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Expr, Query, Select, SelectItem, SetExpr, Statement, With};
 use std::collections::HashSet;
 
@@ -98,7 +98,7 @@ fn find_alias_refs(
             let lower = ident.value.to_lowercase();
             if aliases.contains(&lower) {
                 if let Some(off) = find_word_in_source(src, &ident.value, start_offset) {
-                    let (line, col) = offset_to_line_col(src, off);
+                    let (line, col) = line_col(src, off);
                     diags.push(Diagnostic {
                         rule,
                         message: format!(
@@ -163,11 +163,4 @@ fn find_word_in_source(src: &str, word: &str, start: usize) -> Option<usize> {
 
 fn is_word_char(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_'
-}
-
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset.min(source.len())];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

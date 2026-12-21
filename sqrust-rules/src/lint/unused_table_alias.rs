@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{Query, Select, SetExpr, Statement, TableFactor};
 use crate::capitalisation::is_word_char;
 
@@ -92,7 +92,7 @@ fn check_alias_used(alias: &str, ctx: &FileContext, diags: &mut Vec<Diagnostic>)
         return;
     }
 
-    let (line, col) = offset_to_line_col(source, def_pos);
+    let (line, col) = line_col(source, def_pos);
     diags.push(Diagnostic {
         rule: "Lint/UnusedTableAlias",
         message: format!("Table alias '{}' is defined but never used as a qualifier", alias),
@@ -182,11 +182,4 @@ fn find_word_position(source: &str, skip: &SkipMap, word: &str) -> Option<usize>
         i += 1;
     }
     None
-}
-
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset.min(source.len())];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

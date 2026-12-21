@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::Statement;
 
 pub struct InsertWithoutColumnList;
@@ -106,29 +106,11 @@ fn find_keyword_inner(
             };
 
         if before_ok && after_ok {
-            let (line, col) = offset_to_line_col(source, abs);
+            let (line, col) = line_col(source, abs);
             return (line, col, after);
         }
         search_from = abs + 1;
     }
 
     (1, 1, start)
-}
-
-/// Converts a byte offset in `source` to a 1-indexed (line, col) pair.
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let mut line = 1usize;
-    let mut col = 1usize;
-    for (i, ch) in source.char_indices() {
-        if i == offset {
-            break;
-        }
-        if ch == '\n' {
-            line += 1;
-            col = 1;
-        } else {
-            col += 1;
-        }
-    }
-    (line, col)
 }

@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::Statement;
 use std::collections::{HashMap, HashSet};
 
@@ -85,7 +85,7 @@ fn find_second_occurrence(source: &str, name: &str) -> (usize, usize) {
         if before_ok && after_ok {
             occurrences_found += 1;
             if occurrences_found == 2 {
-                return offset_to_line_col(source, abs);
+                return line_col(source, abs);
             }
         }
 
@@ -94,12 +94,4 @@ fn find_second_occurrence(source: &str, name: &str) -> (usize, usize) {
 
     // Fallback: return position of first occurrence if second not found distinctly.
     (1, 1)
-}
-
-/// Converts a byte offset in `source` to a 1-indexed (line, col) pair.
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

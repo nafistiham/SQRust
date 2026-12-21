@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{
     Delete, FromTable, Query, Select, SetExpr, Statement, TableFactor, TableWithJoins,
 };
@@ -140,15 +140,7 @@ fn find_name_position(source: &str, name: &str) -> (usize, usize) {
     let source_upper = source.to_uppercase();
     let name_upper = name.to_uppercase();
     if let Some(pos) = source_upper.find(&name_upper) {
-        return offset_to_line_col(source, pos);
+        return line_col(source, pos);
     }
     (1, 1)
-}
-
-/// Converts a byte offset in `source` to a 1-indexed (line, col) pair.
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset.min(source.len())];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

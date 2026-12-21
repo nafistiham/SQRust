@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{
     Expr, FunctionArg, FunctionArgExpr, FunctionArguments, Query, Select, SelectItem, SetExpr,
     Statement, TableFactor,
@@ -185,7 +185,7 @@ fn walk_expr(
                 *occ += 1;
 
                 let offset = find_occurrence(source, &name_upper, occurrence);
-                let (line, col) = offset_to_line_col(source, offset);
+                let (line, col) = line_col(source, offset);
 
                 diags.push(Diagnostic {
                     rule: "Lint/NonDeterministicFunction",
@@ -352,12 +352,4 @@ fn find_occurrence(source: &str, name: &str, nth: usize) -> usize {
     }
 
     0
-}
-
-/// Converts a byte offset in `source` to a 1-indexed (line, col) pair.
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

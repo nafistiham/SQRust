@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 
 pub struct AddColumnWithoutDefault;
 
@@ -88,7 +88,7 @@ impl Rule for AddColumnWithoutDefault {
 
             // Check if "default" appears in this statement with word boundaries.
             if !contains_word_boundary_keyword(stmt_lower, "default") {
-                let (line, col) = offset_to_line_col(source, add_start);
+                let (line, col) = line_col(source, add_start);
                 diags.push(Diagnostic {
                     rule: self.name(),
                     message: "ADD COLUMN without DEFAULT may cause a full table rewrite in some databases; consider adding a DEFAULT value".to_string(),
@@ -135,12 +135,4 @@ fn contains_word_boundary_keyword(text: &str, keyword: &str) -> bool {
     }
 
     false
-}
-
-/// Converts a byte offset in `source` to a 1-indexed (line, col) pair.
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

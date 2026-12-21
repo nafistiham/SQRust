@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 
 pub struct SetVariableStatement;
 
@@ -47,7 +47,7 @@ impl Rule for SetVariableStatement {
                     }
                     // Check if next non-whitespace character is '@'
                     if j < len && src_bytes[j] == b'@' {
-                        let (line, col) = offset_to_line_col(source, i);
+                        let (line, col) = line_col(source, i);
                         diags.push(Diagnostic {
                             rule: self.name(),
                             message: "SET @variable is a dialect-specific variable assignment \
@@ -65,11 +65,4 @@ impl Rule for SetVariableStatement {
 
         diags
     }
-}
-
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

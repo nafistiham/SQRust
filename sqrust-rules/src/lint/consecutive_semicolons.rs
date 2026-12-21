@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 
 pub struct ConsecutiveSemicolons;
 
@@ -34,7 +34,7 @@ impl Rule for ConsecutiveSemicolons {
                     j += 1;
                 }
                 if j < len && skip.is_code(j) && bytes[j] == b';' {
-                    let (line, col) = offset_to_line_col(source, first_semi);
+                    let (line, col) = line_col(source, first_semi);
                     diags.push(Diagnostic {
                         rule: "Lint/ConsecutiveSemicolons",
                         message: "Consecutive semicolons (;;) found; remove the extra semicolon"
@@ -62,11 +62,4 @@ impl Rule for ConsecutiveSemicolons {
 
         diags
     }
-}
-
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset.min(source.len())];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 
 pub struct CreateViewWithSelectStar;
 
@@ -58,7 +58,7 @@ impl Rule for CreateViewWithSelectStar {
                             if let Some(vp) = view_pos_in_window {
                                 let after_view = &window[vp..];
                                 if contains_select_star(after_view) {
-                                    let (line, col) = offset_to_line_col(source, i);
+                                    let (line, col) = line_col(source, i);
                                     diags.push(Diagnostic {
                                         rule: self.name(),
                                         message: "CREATE VIEW with SELECT * is fragile; new \
@@ -154,11 +154,4 @@ fn find_stmt_end(lower: &str, from: usize) -> usize {
         .find(';')
         .map(|rel| from + rel)
         .unwrap_or(lower.len())
-}
-
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

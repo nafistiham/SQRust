@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct InsertOverwrite;
 
@@ -86,7 +86,7 @@ fn find_two_word_keyword(
                     };
 
                 if after_w2_ok {
-                    let (line, col) = offset_to_line_col(source, i);
+                    let (line, col) = line_col(source, i);
                     results.push((line, col));
                 }
             }
@@ -96,11 +96,4 @@ fn find_two_word_keyword(
     }
 
     results
-}
-
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

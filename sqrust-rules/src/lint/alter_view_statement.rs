@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct AlterViewStatement;
 
@@ -76,7 +76,7 @@ impl Rule for AlterViewStatement {
 
             if next_word_ok && view_after_ok {
                 let stmt_end = find_stmt_end(&lower, skip, next_word_end);
-                let (line, col) = offset_to_line_col(source, alter_start);
+                let (line, col) = line_col(source, alter_start);
                 diags.push(Diagnostic {
                     rule: self.name(),
                     message: "ALTER VIEW statements should not appear in SQL files".to_string(),
@@ -106,11 +106,4 @@ fn find_stmt_end(lower: &str, skip: &SkipMap, from: usize) -> usize {
         k += 1;
     }
     len
-}
-
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

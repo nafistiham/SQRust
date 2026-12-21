@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Query, Select, SetExpr, Statement, TableFactor, TableWithJoins, With};
 use std::collections::{HashMap, HashSet};
 
@@ -80,7 +80,7 @@ fn check_table_with_joins(
         if let Some((name, off)) = table_factor_name(&join.relation, src, last_off) {
             last_off = off + 1;
             if seen.contains_key(&name) && !already_flagged.contains(&name) {
-                let (line, col) = offset_to_line_col(src, off);
+                let (line, col) = line_col(src, off);
                 diags.push(Diagnostic {
                     rule,
                     message: format!(
@@ -149,11 +149,4 @@ fn find_word_in_source(src: &str, word: &str, start: usize) -> Option<usize> {
 
 fn is_wc(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_'
-}
-
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset.min(source.len())];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

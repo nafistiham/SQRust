@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct CreateSequenceStatement;
 
@@ -69,7 +69,7 @@ impl Rule for CreateSequenceStatement {
             let stmt_slice = &lower[j..stmt_end];
 
             if contains_word_boundary_keyword(stmt_slice, "sequence") {
-                let (line, col) = offset_to_line_col(source, create_start);
+                let (line, col) = line_col(source, create_start);
                 diags.push(Diagnostic {
                     rule: self.name(),
                     message: "CREATE SEQUENCE is not universally supported; MySQL uses AUTO_INCREMENT, SQLite uses AUTOINCREMENT — check dialect compatibility".to_string(),
@@ -134,12 +134,4 @@ fn contains_word_boundary_keyword(text: &str, keyword: &str) -> bool {
     }
 
     false
-}
-
-/// Converts a byte offset in `source` to a 1-indexed (line, col) pair.
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 
 pub struct AlterTableAddNotNullWithoutDefault;
 
@@ -99,7 +99,7 @@ impl Rule for AlterTableAddNotNullWithoutDefault {
                 if !contains_word_boundary_keyword(stmt_upper, "DEFAULT") {
                     // Report position of NOT NULL within the original source.
                     let abs_offset = stmt_start + rel_offset;
-                    let (line, col) = offset_to_line_col(source, abs_offset);
+                    let (line, col) = line_col(source, abs_offset);
                     diags.push(Diagnostic {
                         rule: self.name(),
                         message:
@@ -156,12 +156,4 @@ fn find_word_boundary_keyword(text: &str, keyword: &str) -> Option<usize> {
 /// Returns `true` if `keyword` (already uppercased) appears with word boundaries in `text`.
 fn contains_word_boundary_keyword(text: &str, keyword: &str) -> bool {
     find_word_boundary_keyword(text, keyword).is_some()
-}
-
-/// Converts a byte offset in `source` to a 1-indexed (line, col) pair.
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

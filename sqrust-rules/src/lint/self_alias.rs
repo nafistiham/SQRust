@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Expr, Query, SelectItem, SetExpr, Statement, TableFactor};
 
 pub struct SelfAlias;
@@ -125,7 +125,7 @@ fn find_alias_position(source: &str, col_name: &str, alias: &str) -> (usize, usi
                 // Move past "AS " to point at the alias name.
                 let alias_abs = as_abs + 3;
                 if alias_abs < src_len {
-                    return offset_to_line_col(source, alias_abs);
+                    return line_col(source, alias_abs);
                 }
             }
         }
@@ -151,17 +151,10 @@ fn find_alias_position(source: &str, col_name: &str, alias: &str) -> (usize, usi
         };
 
         if before_ok && after_ok {
-            return offset_to_line_col(source, abs);
+            return line_col(source, abs);
         }
         search_from = abs + 1;
     }
 
     (1, 1)
-}
-
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

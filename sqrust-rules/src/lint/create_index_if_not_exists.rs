@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{CreateIndex, Statement};
 
 pub struct CreateIndexIfNotExists;
@@ -98,7 +98,7 @@ fn find_nth_create_index(
             // to see if INDEX follows.
             if is_create_index_at(source_upper, after_create, text_len) {
                 if count == nth {
-                    return offset_to_line_col(source, abs);
+                    return line_col(source, abs);
                 }
                 count += 1;
             }
@@ -151,22 +151,4 @@ fn is_create_index_at(source_upper: &str, pos: usize, len: usize) -> bool {
             let b = bytes[after_index];
             !b.is_ascii_alphanumeric() && b != b'_'
         }
-}
-
-/// Converts a byte offset in `source` to a 1-indexed (line, col) pair.
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let mut line = 1usize;
-    let mut col = 1usize;
-    for (i, ch) in source.char_indices() {
-        if i == offset {
-            break;
-        }
-        if ch == '\n' {
-            line += 1;
-            col = 1;
-        } else {
-            col += 1;
-        }
-    }
-    (line, col)
 }

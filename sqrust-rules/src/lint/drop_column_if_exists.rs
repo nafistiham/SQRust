@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 
 pub struct DropColumnIfExists;
 
@@ -56,7 +56,7 @@ impl Rule for DropColumnIfExists {
                     let has_if_exists = window.contains("if exists");
 
                     if !has_if_exists {
-                        let (line, col) = offset_to_line_col(source, i);
+                        let (line, col) = line_col(source, i);
                         diags.push(Diagnostic {
                             rule: self.name(),
                             message: "DROP COLUMN without IF EXISTS may fail if the column does \
@@ -84,11 +84,4 @@ fn find_stmt_end(lower: &str, from: usize) -> usize {
         .find(';')
         .map(|rel| from + rel)
         .unwrap_or(lower.len())
-}
-
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

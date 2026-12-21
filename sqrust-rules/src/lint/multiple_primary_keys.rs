@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{ColumnOption, Statement, TableConstraint};
 
 pub struct MultiplePrimaryKeys;
@@ -103,7 +103,7 @@ fn find_create_table_position(source: &str, source_upper: &str, table_name: &str
             let window_end = (abs + 512).min(len);
             let window = &source_upper[abs..window_end];
             if window.contains(&table_upper as &str) {
-                return offset_to_line_col(source, abs);
+                return line_col(source, abs);
             }
         }
 
@@ -111,12 +111,4 @@ fn find_create_table_position(source: &str, source_upper: &str, table_name: &str
     }
 
     (1, 1)
-}
-
-/// Converts a byte offset in `source` to a 1-indexed (line, col) pair.
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

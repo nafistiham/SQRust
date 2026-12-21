@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 
 pub struct WhereTautology;
 
@@ -36,7 +36,7 @@ impl Rule for WhereTautology {
 
             // Try to match one of the tautology patterns starting at i.
             if let Some(end) = match_where_tautology(bytes, i, len) {
-                let (line, col) = offset_to_line_col(source, i);
+                let (line, col) = line_col(source, i);
                 diags.push(Diagnostic {
                     rule: self.name(),
                     message: "Tautological WHERE condition always evaluates to true".to_string(),
@@ -164,14 +164,6 @@ fn skip_optional_whitespace(bytes: &[u8], mut pos: usize, len: usize) -> usize {
         pos += 1;
     }
     pos
-}
-
-/// Converts a byte offset in `source` to a 1-indexed (line, col) pair.
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }
 
 /// Tracks byte positions that are inside single-quoted strings, double-quoted

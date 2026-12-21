@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct SelectForUpdate;
 
@@ -35,7 +35,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
 
         // Try to match each locking pattern at position i.
         if let Some((msg, advance)) = match_locking_hint(upper_bytes, skip, i, len) {
-            let (line, col) = offset_to_line_col(source, i);
+            let (line, col) = line_col(source, i);
             diags.push(Diagnostic {
                 rule: rule_name,
                 message: msg.to_string(),
@@ -171,22 +171,4 @@ fn skip_whitespace(bytes: &[u8], mut i: usize, len: usize) -> usize {
 #[inline]
 fn is_word_char(ch: u8) -> bool {
     ch.is_ascii_alphanumeric() || ch == b'_'
-}
-
-/// Converts a byte offset in `source` to a 1-indexed (line, col) pair.
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let mut line = 1usize;
-    let mut col = 1usize;
-    for (i, ch) in source.char_indices() {
-        if i == offset {
-            break;
-        }
-        if ch == '\n' {
-            line += 1;
-            col = 1;
-        } else {
-            col += 1;
-        }
-    }
-    (line, col)
 }

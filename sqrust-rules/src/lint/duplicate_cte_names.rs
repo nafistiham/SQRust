@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Query, SetExpr, Statement, TableFactor};
 use std::collections::HashMap;
 
@@ -118,18 +118,10 @@ fn find_name_position(source: &str, name: &str) -> (usize, usize) {
                 !b.is_ascii_alphanumeric() && b != b'_'
             };
             if before_ok && after_ok {
-                return offset_to_line_col(source, pos);
+                return line_col(source, pos);
             }
         }
         pos += 1;
     }
     (1, 1)
-}
-
-/// Converts a byte offset in `source` to a 1-indexed (line, col) pair.
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

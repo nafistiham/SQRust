@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{ObjectType, Statement};
 
 pub struct DropViewIfExists;
@@ -97,7 +97,7 @@ fn find_nth_keyword(
 
         if before_ok && after_ok {
             if count == nth {
-                return offset_to_line_col(source, abs);
+                return line_col(source, abs);
             }
             count += 1;
         }
@@ -105,22 +105,4 @@ fn find_nth_keyword(
     }
 
     (1, 1)
-}
-
-/// Converts a byte offset in `source` to a 1-indexed (line, col) pair.
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let mut line = 1usize;
-    let mut col = 1usize;
-    for (i, ch) in source.char_indices() {
-        if i == offset {
-            break;
-        }
-        if ch == '\n' {
-            line += 1;
-            col = 1;
-        } else {
-            col += 1;
-        }
-    }
-    (line, col)
 }

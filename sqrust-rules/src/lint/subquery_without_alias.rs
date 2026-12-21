@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Query, SetExpr, Statement, TableFactor};
 
 pub struct SubqueryWithoutAlias;
@@ -83,21 +83,13 @@ fn find_subquery_position(source: &str, _subquery: &Query) -> (usize, usize) {
 
     // Walk all occurrences and return the first one (leftmost).
     if let Some(pos) = source_upper.find(needle) {
-        return offset_to_line_col(source, pos);
+        return line_col(source, pos);
     }
 
     // Fallback: find the first bare `(`.
     if let Some(pos) = source.find('(') {
-        return offset_to_line_col(source, pos);
+        return line_col(source, pos);
     }
 
     (1, 1)
-}
-
-/// Converts a byte offset in `source` to a 1-indexed (line, col) pair.
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }

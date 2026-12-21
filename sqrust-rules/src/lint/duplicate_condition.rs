@@ -1,4 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 
 pub struct DuplicateCondition;
 
@@ -131,7 +131,7 @@ fn check_clause_for_duplicates(
         let already_seen = seen.iter().any(|(norm, _)| norm == &normalized);
         if already_seen {
             // This is a duplicate — report the position of this occurrence.
-            let (line, col) = offset_to_line_col(full_source, source_offset);
+            let (line, col) = line_col(full_source, source_offset);
             diags.push(Diagnostic {
                 rule: "Lint/DuplicateCondition",
                 message: "Duplicate condition in WHERE/HAVING clause".to_string(),
@@ -256,12 +256,4 @@ fn match_keyword_at(
     } else {
         None
     }
-}
-
-/// Converts a byte offset in `source` to a 1-indexed (line, col) pair.
-fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
-    let before = &source[..offset.min(source.len())];
-    let line = before.chars().filter(|&c| c == '\n').count() + 1;
-    let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
-    (line, col)
 }
