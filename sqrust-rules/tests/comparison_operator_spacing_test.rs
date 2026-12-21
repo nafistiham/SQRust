@@ -130,3 +130,54 @@ fn col_nonzero() {
     assert_eq!(diags.len(), 1);
     assert!(diags[0].col >= 1, "col must be >= 1, got {}", diags[0].col);
 }
+
+#[test]
+fn type_parameters_no_violation() {
+    for sql in [
+        "CREATE TABLE ds.t (\n  tags ARRAY<STRING>,\n  addr STRUCT<city STRING, zip STRING>\n);\n",
+        "SELECT ARRAY<STRUCT<a INT64, b ARRAY<STRING>>>[(1, ['x'])]",
+        "SELECT CAST(a AS ARRAY<INT64>), MAP<STRING, INT>()",
+    ] {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn comparison_after_type_parameters_is_still_flagged() {
+    let diags = check("SELECT ARRAY_LENGTH(ARRAY<INT64>[1])>0, map<3");
+    assert_eq!(diags.len(), 2);
+}
+
+#[test]
+fn longer_operators_no_violation() {
+    for sql in [
+        "SELECT tags @> x, tags<@x, a->b, a->>'b', a#>b, a#>>b",
+        "SELECT f(a=>1), a<<2, a>>2, a<->b, a&<b, a|>b",
+    ] {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn null_safe_equals_of_mysql_is_a_comparison() {
+    let diags = check("SELECT a<=>b, a <=> b");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (1, 9));
+}
+
+#[test]
+fn quoted_names_no_violation() {
+    assert!(check("SELECT a AS \"age>18\", `b<c` FROM t").is_empty());
+}
+
+#[test]
+fn sign_after_the_operator_does_not_hide_it() {
+    let diags = check("WHERE a>=-1");
+    assert_eq!(diags.len(), 1);
+    assert!(diags[0].message.contains("'>='"), "{}", diags[0].message);
+}
+
+#[test]
+fn operator_at_a_line_start_no_violation() {
+    assert!(check("WHERE a\n>= b").is_empty());
+}

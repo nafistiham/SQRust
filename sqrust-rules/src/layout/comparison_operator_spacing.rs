@@ -1,6 +1,16 @@
+use super::arithmetic_operator_padding::has_spaces_around;
 use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 
 pub struct ComparisonOperatorSpacing;
+
+const COMPARISONS: &[&str] = &["<", ">", "<=", ">=", "<>", "!=", "<=>"];
+
+/// Characters that form one operator when they are next to each other, so that
+/// `->`, `@>` and `<<` are not taken for a comparison.
+const OPERATOR_CHARS: &str = "<>=!~@#%^&|+-*/";
+
+/// Types with parameters in angle brackets, `ARRAY<STRING>`.
+const TYPES: &[&str] = &["ARRAY", "STRUCT", "MAP", "TABLE", "RANGE"];
 
 impl Rule for ComparisonOperatorSpacing {
     fn name(&self) -> &'static str {
@@ -8,196 +18,77 @@ impl Rule for ComparisonOperatorSpacing {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        find_violations(&ctx.source, self.name())
+        let tokens = ctx.tokens();
+        let mut diags = Vec::new();
+        let mut i = 0;
+
+        while i < tokens.len() {
+            if let Some(end) = type_parameters_end(ctx, i) {
+                i = end;
+                continue;
+            }
+            let Some(end) = operator_end(ctx, i) else {
+                i += 1;
+                continue;
+            };
+            let start = tokens[i].start;
+            // In `a >=-1` the sign belongs to the number.
+            let operator = ctx.source[start..tokens[end - 1].end].trim_end_matches(['+', '-']);
+            i = end;
+            if !COMPARISONS.contains(&operator)
+                || has_spaces_around(&ctx.source, start, start + operator.len())
+            {
+                continue;
+            }
+            let (line, col) = line_col(&ctx.source, start);
+            diags.push(Diagnostic {
+                rule: self.name(),
+                message: format!("Missing spaces around comparison operator '{operator}'"),
+                line,
+                col,
+            });
+        }
+
+        diags
     }
 }
 
-fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
-    let bytes = source.as_bytes();
-    let len = bytes.len();
-    let mut diags = Vec::new();
-
-    let mut i = 0;
-    let mut in_string = false;
-    let mut in_line_comment = false;
-    let mut block_depth: usize = 0;
-
-    while i < len {
-        // Reset line comment at newline
-        if bytes[i] == b'\n' {
-            in_line_comment = false;
-            i += 1;
-            continue;
-        }
-
-        // Skip line comment content
-        if in_line_comment {
-            i += 1;
-            continue;
-        }
-
-        // Single-quoted string handling (outside block comments)
-        if !in_string && block_depth == 0 && bytes[i] == b'\'' {
-            in_string = true;
-            i += 1;
-            continue;
-        }
-        if in_string {
-            if bytes[i] == b'\'' {
-                // SQL '' escape
-                if i + 1 < len && bytes[i + 1] == b'\'' {
-                    i += 2;
-                    continue;
-                }
-                in_string = false;
-            }
-            i += 1;
-            continue;
-        }
-
-        // Block comment open: /*
-        if block_depth == 0 && i + 1 < len && bytes[i] == b'/' && bytes[i + 1] == b'*' {
-            block_depth += 1;
-            i += 2;
-            continue;
-        }
-        // Inside block comment
-        if block_depth > 0 {
-            if i + 1 < len && bytes[i] == b'*' && bytes[i + 1] == b'/' {
-                block_depth -= 1;
-                i += 2;
-            } else {
-                i += 1;
-            }
-            continue;
-        }
-
-        // Line comment start: --
-        if i + 1 < len && bytes[i] == b'-' && bytes[i + 1] == b'-' {
-            in_line_comment = true;
-            i += 2;
-            continue;
-        }
-
-        // ── Operator detection ────────────────────────────────────────────────
-
-        // Check for multi-character operators first to avoid double-flagging
-        // their component characters.
-
-        // !=  (two bytes: ! =)
-        if bytes[i] == b'!' && i + 1 < len && bytes[i + 1] == b'=' {
-            let op = "!=";
-            if !well_spaced(bytes, i, 2) {
-                let (line, col) = line_col(source, i);
-                diags.push(make_diag(rule_name, op, line, col));
-            }
-            i += 2;
-            continue;
-        }
-
-        // <>, <=, >=  — all start with < or >
-        if bytes[i] == b'<' {
-            // Skip <<  (bit-shift)
-            if i + 1 < len && bytes[i + 1] == b'<' {
-                i += 2;
-                continue;
-            }
-            // Skip ->  (not applicable to '<', but skip =>)
-            // Handle <>, <=
-            if i + 1 < len && (bytes[i + 1] == b'>' || bytes[i + 1] == b'=') {
-                let op = if bytes[i + 1] == b'>' { "<>" } else { "<=" };
-                if !well_spaced(bytes, i, 2) {
-                    let (line, col) = line_col(source, i);
-                    diags.push(make_diag(rule_name, op, line, col));
-                }
-                i += 2;
-                continue;
-            }
-            // Skip <!  (XML/HTML-like: <!)
-            if i + 1 < len && bytes[i + 1] == b'!' {
-                i += 1;
-                continue;
-            }
-            // Skip </  (XML/HTML-like: </)
-            if i + 1 < len && bytes[i + 1] == b'/' {
-                i += 1;
-                continue;
-            }
-            // Single <
-            if !well_spaced(bytes, i, 1) {
-                let (line, col) = line_col(source, i);
-                diags.push(make_diag(rule_name, "<", line, col));
-            }
-            i += 1;
-            continue;
-        }
-
-        if bytes[i] == b'>' {
-            // Skip >>  (bit-shift)
-            if i + 1 < len && bytes[i + 1] == b'>' {
-                i += 2;
-                continue;
-            }
-            // >=
-            if i + 1 < len && bytes[i + 1] == b'=' {
-                let op = ">=";
-                if !well_spaced(bytes, i, 2) {
-                    let (line, col) = line_col(source, i);
-                    diags.push(make_diag(rule_name, op, line, col));
-                }
-                i += 2;
-                continue;
-            }
-            // Single >  — skip => (fat arrow, handled by prior '=' check if any)
-            // The '>' here could be part of '->' or '=>'. Check the byte before.
-            // '->' : byte before '>' is '-'
-            // '=>' : byte before '>' is '='
-            let prev = if i > 0 { bytes[i - 1] } else { b' ' };
-            if prev == b'-' || prev == b'=' {
-                // part of -> or => — skip
-                i += 1;
-                continue;
-            }
-            if !well_spaced(bytes, i, 1) {
-                let (line, col) = line_col(source, i);
-                diags.push(make_diag(rule_name, ">", line, col));
-            }
-            i += 1;
-            continue;
-        }
-
-        i += 1;
+/// The token after the operator that starts at token `i`, if one does.
+fn operator_end(ctx: &FileContext, i: usize) -> Option<usize> {
+    let tokens = ctx.tokens();
+    let is_operator = |i: usize| OPERATOR_CHARS.chars().any(|c| tokens[i].is_symbol(&ctx.source, c));
+    if !is_operator(i) {
+        return None;
     }
-
-    diags
+    let mut end = i + 1;
+    while end < tokens.len() && is_operator(end) && tokens[end - 1].end == tokens[end].start {
+        end += 1;
+    }
+    Some(end)
 }
 
-/// Returns true if the operator of `op_len` bytes starting at `pos` is
-/// surrounded by whitespace (or start/end of source) on both sides.
-fn well_spaced(bytes: &[u8], pos: usize, op_len: usize) -> bool {
-    let before_ok = if pos == 0 {
-        true
-    } else {
-        let b = bytes[pos - 1];
-        b == b' ' || b == b'\t'
-    };
-
-    let after_pos = pos + op_len;
-    let after_ok = if after_pos >= bytes.len() {
-        true
-    } else {
-        let b = bytes[after_pos];
-        b == b' ' || b == b'\t' || b == b'\n' || b == b'\r'
-    };
-
-    before_ok && after_ok
-}
-
-fn make_diag(rule_name: &'static str, op: &str, line: usize, col: usize) -> Diagnostic {
-    Diagnostic {
-        rule: rule_name,
-        message: format!("Missing spaces around comparison operator '{op}'"),
-        line,
-        col,
+/// The token after the `>` that closes the type parameters opened at token `i`.
+fn type_parameters_end(ctx: &FileContext, i: usize) -> Option<usize> {
+    let tokens = ctx.tokens();
+    let before = tokens[i.checked_sub(1)?];
+    let opens = tokens[i].is_symbol(&ctx.source, '<')
+        && before.end == tokens[i].start
+        && TYPES.iter().any(|word| before.is_word(&ctx.source, word));
+    if !opens {
+        return None;
     }
+    let mut depth = 0;
+    for (j, token) in tokens.iter().enumerate().skip(i) {
+        if token.is_symbol(&ctx.source, '<') {
+            depth += 1;
+        } else if token.is_symbol(&ctx.source, '>') {
+            depth -= 1;
+        } else if token.is_symbol(&ctx.source, ';') {
+            return None;
+        }
+        if depth == 0 {
+            return Some(j + 1);
+        }
+    }
+    None
 }
