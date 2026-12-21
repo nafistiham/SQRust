@@ -1,4 +1,5 @@
-use sqrust_core::{is_word_byte, Diagnostic, FileContext, Rule, SkipMap};
+use super::{starts_line, starts_statement};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, TokenKind};
 
 pub struct AliasOnNewLine;
 
@@ -8,117 +9,60 @@ impl Rule for AliasOnNewLine {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        find_violations(&ctx.source, ctx.skip_map(), self.name())
+        let tokens = ctx.tokens();
+        let is = |i: usize, words: &[&str]| {
+            words.iter().any(|word| tokens[i].is_word(&ctx.source, word))
+        };
+        let mut diags = Vec::new();
+        // Between CREATE and its query, AS introduces the body.
+        let mut is_before_body = false;
+
+        for i in 0..tokens.len() {
+            if starts_statement(ctx, i) {
+                is_before_body = is(i, &["CREATE", "ALTER"]);
+            } else if is(i, &["SELECT"]) {
+                is_before_body = false;
+            }
+            if is_before_body || !is(i, &["AS"]) || !starts_line(ctx, i) || !is_alias(ctx, i) {
+                continue;
+            }
+            let (line, col) = line_col(&ctx.source, tokens[i].start);
+            diags.push(Diagnostic {
+                rule: self.name(),
+                message: "Table alias AS keyword is on a new line — place the alias on the same line as the table name".to_string(),
+                line,
+                col,
+            });
+        }
+
+        diags
     }
 }
 
-fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec<Diagnostic> {
-    let bytes = source.as_bytes();
-    let len = bytes.len();
+/// True if the `AS` at token `i` gives a name to a table or an expression that
+/// could have it on the same line. After the `)` of a subquery or a `{{ }}` tag,
+/// a new line is fine. Before `(` or a query it introduces the body of a CTE or
+/// a view, and in `CAST(a AS INT)` it introduces a type.
+fn is_alias(ctx: &FileContext, i: usize) -> bool {
+    let tokens = ctx.tokens();
+    let Some(before) = i.checked_sub(1) else {
+        return false;
+    };
+    let is_body = tokens.get(i + 1).is_some_and(|next| {
+        next.is_symbol(&ctx.source, '(')
+            || next.is_word(&ctx.source, "SELECT")
+            || next.is_word(&ctx.source, "WITH")
+    });
+    let is_after_block = tokens[before].is_symbol(&ctx.source, ')')
+        || tokens[before].kind == TokenKind::Jinja;
+    !is_after_block && !is_body && !is_in_cast(ctx, i)
+}
 
-    if len == 0 {
-        return Vec::new();
-    }
-
-    let mut diags = Vec::new();
-    let mut i = 0;
-    let mut line: usize = 1;
-    let mut line_start: usize = 0;
-
-    while i < len {
-        if bytes[i] == b'\n' {
-            line += 1;
-            line_start = i + 1;
-            i += 1;
-            continue;
-        }
-
-        if skip[i] {
-            i += 1;
-            continue;
-        }
-
-        // Try to match `AS` keyword (case-insensitive, word-bounded).
-        if i + 2 <= len && bytes[i..i + 2].eq_ignore_ascii_case(b"AS") {
-            let after = i + 2;
-            let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
-            let after_ok = after >= len || !is_word_byte(bytes[after]);
-
-            if before_ok && after_ok {
-                // Check whether AS is the first non-whitespace token on this line.
-                // Scan backwards from i along the current line (not past line_start).
-                let only_whitespace_before_on_line = (line_start..i)
-                    .all(|k| bytes[k] == b' ' || bytes[k] == b'\t');
-
-                if only_whitespace_before_on_line {
-                    // AS is at the start of a line (possibly indented).
-                    // Now check what the previous line ended with.
-                    // Find the character just before this line's newline.
-                    // i.e., look backwards from line_start - 1 (the '\n') to find the
-                    // last non-whitespace byte on the previous line.
-                    if line_start == 0 {
-                        // AS is on the very first line at column 1 — nothing before it.
-                        i += 2;
-                        continue;
-                    }
-
-                    // line_start - 1 is the '\n' character; go to line_start - 2.
-                    let prev_newline = line_start - 1; // index of the '\n'
-                    if prev_newline == 0 {
-                        i += 2;
-                        continue;
-                    }
-
-                    // Find last non-whitespace byte on the previous line.
-                    let mut k = prev_newline - 1;
-                    while k > 0 && (bytes[k] == b' ' || bytes[k] == b'\t') {
-                        k -= 1;
-                    }
-
-                    let last_byte = bytes[k];
-
-                    // If preceded by `)` — subquery or CTE body — do not flag.
-                    // These are legitimate multi-line patterns:
-                    //   ) AS sub_alias
-                    //   ) AS (SELECT ...)  — CTE
-                    if last_byte == b')' {
-                        i += 2;
-                        continue;
-                    }
-
-                    // If AS is followed by `(` — CTE body definition (`cte_name\nAS (...)`)
-                    // — do not flag. We are only targeting table aliases.
-                    let mut j = after;
-                    while j < len && (bytes[j] == b' ' || bytes[j] == b'\t') {
-                        j += 1;
-                    }
-                    if j < len && bytes[j] == b'(' {
-                        i += 2;
-                        continue;
-                    }
-
-                    // If the position k is in the skip set (inside a string/comment),
-                    // skip. This handles edge cases where the previous line is
-                    // entirely a comment or string.
-                    if skip[k] {
-                        i += 2;
-                        continue;
-                    }
-
-                    // Otherwise: AS is on its own line after an identifier — flag it.
-                    let col = source[line_start..i].chars().count() + 1;
-                    diags.push(Diagnostic {
-                        rule: rule_name,
-                        message: "Table alias AS keyword is on a new line — place the alias on the same line as the table name".to_string(),
-                        line,
-                        col,
-                    });
-                }
-            }
-        }
-
-        i += 1;
-    }
-
-    diags
+fn is_in_cast(ctx: &FileContext, i: usize) -> bool {
+    let tokens = ctx.tokens();
+    let parenthesis = (0..i).rev().find(|&j| tokens[j].depth < tokens[i].depth);
+    parenthesis.and_then(|j| j.checked_sub(1)).is_some_and(|function| {
+        let name = tokens[function].text(&ctx.source).to_ascii_uppercase();
+        name.ends_with("CAST")
+    })
 }

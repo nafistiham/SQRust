@@ -151,3 +151,41 @@ fn violation_points_to_as_line() {
     assert_eq!(diags.len(), 1);
     assert_eq!(diags[0].line, 3);
 }
+
+#[test]
+fn as_before_the_body_of_a_view_no_violation() {
+    for sql in [
+        "CREATE VIEW active_users\nAS\nSELECT id\nFROM users;\n",
+        "CREATE TABLE t\nAS WITH a AS (SELECT 1) SELECT * FROM a;\n",
+        "CREATE FUNCTION f(x INT) RETURNS INT\nLANGUAGE sql\nAS 'SELECT x';\n",
+        "CREATE PROCEDURE p\nAS\nBEGIN\n  SELECT 1;\nEND;\n",
+        "ALTER VIEW v\nAS\nSELECT 1;\n",
+    ] {
+        assert!(AliasOnNewLine.check(&ctx(sql)).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn alias_in_the_body_of_a_view_violation() {
+    let diags = AliasOnNewLine.check(&ctx("CREATE VIEW v AS\nSELECT a\n  AS b\nFROM t;\n"));
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (3, 3));
+}
+
+#[test]
+fn windows_line_ending_after_a_subquery_no_violation() {
+    let sql = "SELECT *\r\nFROM (\r\n  SELECT 1\r\n)\r\nAS s\r\n";
+    assert!(AliasOnNewLine.check(&ctx(sql)).is_empty());
+}
+
+#[test]
+fn type_of_a_cast_no_violation() {
+    let sql = "SELECT CAST(\n  a + b\n  AS INT\n) AS c, TRY_CAST(\n  a\n  AS INT\n) AS d\nFROM t";
+    assert!(AliasOnNewLine.check(&ctx(sql)).is_empty());
+}
+
+#[test]
+fn alias_after_a_jinja_tag_no_violation() {
+    let sql = "SELECT\n  {{ dbt_utils.generate_surrogate_key(['a', 'b']) }}\n    AS id\nFROM t";
+    assert!(AliasOnNewLine.check(&ctx(sql)).is_empty());
+}
