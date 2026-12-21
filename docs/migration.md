@@ -23,8 +23,8 @@ dialect = "ansi"   # ansi | bigquery | snowflake | duckdb | postgres | mysql
 
 [rules]
 disable = [
-    "Structure/WildcardInUnion",   # ST07
-    "Lint/UnusedTableAlias",       # AL05
+    "Convention/NoUsingClause",   # ST07
+    "Lint/UnusedTableAlias",      # AL05
 ]
 ```
 
@@ -34,83 +34,116 @@ Currently, SQRust does not support per-rule configuration parameters (like `max_
 
 ## Rule name mapping
 
-SQRust rule names follow the same concepts as sqlfluff where they overlap. The naming convention differs: SQRust uses `Category/RuleName` (e.g. `Convention/SelectStar`) while sqlfluff uses codes like `AM04`.
+sqlfluff names rules by code, such as `ST03`. SQRust uses `Category/RuleName`, such as `Lint/UnusedCte`. The table follows sqlfluff 4.1. The rules on a line check the same thing, but not always in the same cases. A dash means that SQRust has no such rule.
+
+### Aliasing
+
+| sqlfluff | What it checks | SQRust |
+|----------|----------------|--------|
+| AL01 | Explicit `AS` for table aliases | `Convention/ExplicitAlias` |
+| AL02 | Explicit `AS` for column aliases | `Convention/ExplicitColumnAlias` |
+| AL03 | Expression without an alias | `Ambiguous/UnaliasedExpression` |
+| AL04 | Table aliases are unique | `Ambiguous/TableAliasConflict` |
+| AL05 | Unused table alias | `Lint/UnusedTableAlias` |
+| AL06 | Length of table aliases | — |
+| AL07 | Avoid table aliases | — |
+| AL08 | Column aliases are unique | `Lint/DuplicateAlias` |
+| AL09 | Column aliased to itself | `Lint/SelfAlias` |
 
 ### Ambiguous
 
-| sqlfluff | SQRust |
-|----------|--------|
-| AM01 | `Ambiguous/SelectStarWithOtherColumns` |
-| AM02 | `Ambiguous/OrderByPosition` |
-| AM03 | `Ambiguous/ImplicitOrderDirection` |
-| AM04 | `Ambiguous/AmbiguousDateFormat` |
-| AM05 | `Ambiguous/JoinWithoutCondition` |
-| AM06 | `Ambiguous/FloatingPointComparison` |
-| AM07 | `Ambiguous/UnionColumnMismatch` |
+| sqlfluff | What it checks | SQRust |
+|----------|----------------|--------|
+| AM01 | `DISTINCT` with `GROUP BY` | `Ambiguous/SelectDistinctWithGroupBy` |
+| AM02 | `UNION` without `ALL` or `DISTINCT` | `Structure/UnionAll` |
+| AM03 | Mixed `ORDER BY` directions | `Ambiguous/InconsistentOrderByDirection` |
+| AM04 | Unknown number of columns | `Convention/SelectStar` |
+| AM05 | Join type is explicit | `Convention/ExplicitJoinType` |
+| AM06 | Column positions in `GROUP BY` and `ORDER BY` | `Ambiguous/GroupByPosition`, `Ambiguous/OrderByPosition` |
+| AM07 | Set queries with different column counts | `Ambiguous/UnionColumnMismatch` |
+| AM08 | Implicit cross join | `Ambiguous/JoinWithoutCondition`, `Ambiguous/ImplicitCrossJoin` |
+| AM09 | `LIMIT` without `ORDER BY` | `Structure/LimitWithoutOrderBy` |
+
+### Capitalisation
+
+| sqlfluff | What it checks | SQRust |
+|----------|----------------|--------|
+| CP01 | Keywords | `Capitalisation/Keywords` |
+| CP02 | Identifiers | — |
+| CP03 | Functions | `Capitalisation/Functions` |
+| CP04 | `NULL`, `TRUE` and `FALSE` | `Capitalisation/Literals` |
+| CP05 | Data types | `Capitalisation/Types` |
 
 ### Convention
 
-| sqlfluff | SQRust |
-|----------|--------|
-| AL01 | `Convention/ExplicitAlias` |
-| AL02 | `Convention/ExplicitColumnAlias` |
-| AL03 | `Convention/ExplicitJoinType` |
-| AL04 | `Convention/RedundantAlias` |
-| AL05 | `Lint/UnusedTableAlias` |
-| AL06 | `Ambiguous/UnaliasedExpression` |
-| AL07 | `Convention/DistinctParenthesis` |
-| AL08 | `Lint/DuplicateAlias` |
-| AL09 | `Convention/ColonCast` |
-| CV01 | `Convention/NotEqual` |
-| CV02 | `Convention/SelectStar` |
-| CV03 | `Convention/CommaStyle` |
-| CV04 | `Convention/CountStar` |
-| CV05 | `Convention/IsNull` |
-| CV06 | `Convention/TrailingComma` |
-| CV07 | `Convention/NoUsingClause` |
-| CV08 | `Convention/BooleanComparison` |
-| CV09 | `Convention/ConcatOperator` |
-| CV10 | `Convention/CaseElse` |
-| CV11 | `Convention/ExistsOverIn` |
+| sqlfluff | What it checks | SQRust |
+|----------|----------------|--------|
+| CV01 | `!=` or `<>` | `Convention/NotEqual` |
+| CV02 | `COALESCE` instead of `IFNULL` or `NVL` | `Convention/Coalesce` |
+| CV03 | Trailing comma in `SELECT` | `Convention/TrailingComma` |
+| CV04 | How to count rows | `Convention/CountStar` |
+| CV05 | `IS NULL` instead of `= NULL` | `Convention/IsNull` |
+| CV06 | Statements end with a semicolon | `Layout/StatementSemicolons` |
+| CV07 | Brackets around a whole statement | — |
+| CV08 | `LEFT JOIN` instead of `RIGHT JOIN` | `Convention/LeftJoin` |
+| CV09 | Blocked words | — |
+| CV10 | Quotes around strings | `Layout/ConsistentQuoteStyle` |
+| CV11 | Casting style | `Convention/ColonCast`, `Convention/CastVsConvert` |
+| CV12 | Join condition in `WHERE` | `Convention/JoinConditionStyle` |
+
+### Jinja
+
+| sqlfluff | What it checks | SQRust |
+|----------|----------------|--------|
+| JJ01 | Spaces inside Jinja tags | — |
 
 ### Layout
 
-| sqlfluff | SQRust |
-|----------|--------|
-| LT01 | `Layout/TrailingWhitespace` |
-| LT02 | `Layout/IndentationConsistency` |
-| LT03 | `Layout/SpaceAfterKeyword` |
-| LT04 | `Layout/LeadingComma` |
-| LT05 | `Layout/LongLines` |
-| LT06 | `Layout/FunctionCallSpacing` |
-| LT07 | `Layout/ClauseOnNewLine` |
-| LT08 | `Layout/BlankLineAfterCte` |
-| LT09 | `Layout/SelectColumnPerLine` |
-| LT10 | `Layout/SelectTargetNewLine` |
-| LT11 | `Layout/SetOperatorNewLine` |
-| LT12 | `Layout/TrailingNewline` |
-| LT13 | `Layout/TrailingBlankLines` |
+| sqlfluff | What it checks | SQRust |
+|----------|----------------|--------|
+| LT01 | Spacing | `Layout/NoDoubleSpaces`, `Layout/TrailingWhitespace`, `Layout/SpaceBeforeComma`, `Layout/SingleSpaceAfterComma`, `Layout/SpaceAroundEquals` and others |
+| LT02 | Indentation | `Layout/IndentationConsistency`, `Layout/TabIndentation` |
+| LT03 | Operators at line breaks | `Layout/OperatorAtLineStart`, `Layout/ArithmeticOperatorAtLineEnd` |
+| LT04 | Commas at line breaks | `Layout/LeadingComma` |
+| LT05 | Long lines | `Layout/LongLines` |
+| LT06 | Space before a function's `(` | `Layout/FunctionCallSpacing` |
+| LT07 | Closing bracket of a CTE | `Layout/ClosingParenNewLine` |
+| LT08 | Blank line after a CTE | `Layout/BlankLineBetweenCTEs`, `Layout/BlankLineAfterCte` |
+| LT09 | One `SELECT` column per line | `Layout/SelectColumnPerLine` |
+| LT10 | `DISTINCT` on the `SELECT` line | — |
+| LT11 | Set operators on their own line | `Layout/SetOperatorNewLine` |
+| LT12 | End of file | `Layout/TrailingNewline`, `Layout/TrailingBlankLines` |
+| LT13 | Start of file | — |
+| LT14 | Clauses on a new line | `Layout/ClauseOnNewLine` |
+| LT15 | Too many blank lines | `Layout/MaxBlankLines` |
 
-### Lint / Structure
+### References
 
-| sqlfluff | SQRust |
-|----------|--------|
-| JJ01 | `Structure/NaturalJoin` |
-| RF01 | `Lint/UnusedCte` |
-| RF02 | `Lint/DuplicateJoin` |
-| RF03 | `Lint/UnusedTableAlias` |
-| RF04 | `Lint/ColumnAliasInWhere` |
-| RF05 | `Lint/DuplicateSelectColumn` |
-| RF06 | `Ambiguous/GroupByPosition` |
-| ST01 | `Structure/WildcardInUnion` |
-| ST02 | `Lint/DeleteWithoutWhere` |
-| ST03 | `Lint/UpdateWithoutWhere` |
-| ST04 | `Structure/NestedCaseInElse` |
-| ST05 | `Structure/SubqueryInSelect` |
-| ST06 | `Structure/SelectOnlyLiterals` |
-| ST07 | `Structure/WildcardInUnion` |
-| ST08 | `Structure/MixedAggregateAndColumns` |
-| ST09 | `Structure/DistinctGroupBy` |
+| sqlfluff | What it checks | SQRust |
+|----------|----------------|--------|
+| RF01 | Reference to a table not in `FROM` | — |
+| RF02 | Qualified columns when joining | `Structure/UnqualifiedColumnInJoin` |
+| RF03 | Consistent qualification | `Ambiguous/InconsistentColumnReference` |
+| RF04 | Keywords as identifiers | `Lint/KeywordIdentifier` |
+| RF05 | Special characters in identifiers | `Layout/UnicodeIdentifiers` |
+| RF06 | Unnecessary quotes | `Layout/UnnecessaryAliasQuoting` |
+
+### Structure
+
+| sqlfluff | What it checks | SQRust |
+|----------|----------------|--------|
+| ST01 | `ELSE NULL` | `Convention/UnnecessaryElseNull` |
+| ST02 | Unnecessary `CASE` | `Convention/UnnecessaryCaseWhen`, `Convention/PreferCoalesceOverNullCase` |
+| ST03 | Unused CTE | `Lint/UnusedCte` |
+| ST04 | Nested `CASE` in `ELSE` | `Structure/NestedCaseInElse` |
+| ST05 | Subquery in `FROM` or `JOIN` | `Structure/NestedSubquery` |
+| ST06 | Order of `SELECT` columns | — |
+| ST07 | `USING` | `Convention/NoUsingClause` |
+| ST08 | `DISTINCT` with parentheses | `Convention/DistinctParenthesis` |
+| ST09 | Order of tables in a join condition | — |
+| ST10 | Constant condition | `Lint/WhereTautology` |
+| ST11 | Unused join | `Structure/UnusedJoin` |
+| ST12 | Consecutive semicolons | — |
 
 ---
 
@@ -142,16 +175,18 @@ repos:
 
 Key differences:
 - No `--dialect` flag required (ANSI is the default)
-- `sqrust fmt` for auto-fix (layout rules only, in v0.1)
-- Single binary — no pip install step in pre-commit
+- `sqrust fmt` for auto-fix (16 rules, mostly layout)
+- The hook runs the `sqrust` on your PATH, so [install it](../README.md#install) first. `rev` picks the version of the hook, not of the binary.
 
 ---
 
 ## Differences to be aware of
 
-**Dialect scope.** SQRust supports ANSI, BigQuery, Snowflake, DuckDB, PostgreSQL, and MySQL parsing. Set `dialect` in `sqrust.toml` or pass `--dialect` on the CLI. Dialect-aware parsing prevents parse errors on dialect-specific syntax; dialect-specific lint rules (rules that only fire on BigQuery SQL, etc.) are on the v0.2 roadmap.
+**Dialect scope.** SQRust supports ANSI, BigQuery, Snowflake, DuckDB, PostgreSQL, and MySQL parsing. Set `dialect` in `sqrust.toml` or pass `--dialect` on the CLI. It decides how the file is parsed, what counts as a string or a comment, and which functions are native and so not worth a report.
 
-**Auto-fix scope.** sqlfluff's `--fix` covers many rule categories. SQRust's `fmt` command currently fixes layout violations only (trailing whitespace, indentation, etc.). Semantic rule fixes are on the roadmap.
+**dbt models.** Both tools read a model with its Jinja in place. sqlfluff renders the template; SQRust replaces each tag with a stand-in, keeps the first branch of an `if`, and needs neither dbt nor Python. It can't see SQL that a macro writes.
+
+**Auto-fix scope.** sqlfluff's `--fix` covers many rule categories. SQRust's `fmt` command fixes 16 rules: spacing, blank lines, line endings and a few conventions such as `= NULL`.
 
 **Rule parameters.** sqlfluff rules can be tuned per-project (e.g. `max_line_length = 120`). SQRust v0.1 does not support per-rule parameters — all rules use built-in defaults. This is planned for a future release.
 
