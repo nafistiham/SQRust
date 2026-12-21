@@ -120,3 +120,44 @@ fn not_in_multiple_nulls_one_violation_per_expression() {
     let diags = check(sql);
     assert_eq!(diags.len(), 1);
 }
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    NullInNotIn.check(&FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect)))
+}
+
+/// The line and column of each violation.
+fn places(diags: &[sqrust_core::Diagnostic]) -> Vec<(usize, usize)> {
+    diags.iter().map(|d| (d.line, d.col)).collect()
+}
+
+#[test]
+fn a_cte_is_checked() {
+    let sql = "WITH filtered AS (\nSELECT id\nFROM users\nWHERE id NOT IN (1, NULL)\n)\nSELECT id\nFROM filtered;";
+    assert_eq!(places(&check_in("ansi", sql)), [(4, 10)]);
+}
+
+#[test]
+fn every_place_for_a_condition_is_checked() {
+    for sql in [
+        "SELECT a FROM t JOIN u ON t.id = u.id AND u.x NOT IN (1, NULL)",
+        "CREATE VIEW v AS SELECT a FROM t WHERE a NOT IN (NULL, 1)",
+        "SELECT a FROM t WHERE a IS NULL OR (a NOT\nIN (f(1, 2), NULL)) IS TRUE",
+        "SELECT a FROM (SELECT a FROM t WHERE a NOT IN (1, NULL)) AS s",
+    ] {
+        assert_eq!(check(sql).len(), 1, "{sql}");
+    }
+}
+
+#[test]
+fn a_null_that_is_not_an_item_is_not_reported() {
+    for list in ["(COALESCE(b, NULL), 1)", "(SELECT NULL)", "(1, 2) AND b IN (NULL)"] {
+        let sql = format!("SELECT a FROM t WHERE a NOT IN {list}");
+        assert!(check(&sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn the_list_with_null_is_reported() {
+    let sql = "-- NOT IN\nSELECT a FROM t WHERE a NOT IN (1, 2)\nAND b NOT IN (1, NULL)";
+    assert_eq!(places(&check(sql)), [(3, 7)]);
+}
