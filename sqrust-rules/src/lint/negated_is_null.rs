@@ -58,6 +58,11 @@ fn find_negated(ctx: &FileContext) -> Vec<(Range<usize>, String)> {
         if !keyword(not_start, b"NOT") {
             continue;
         }
+        // The NOT of `a IS NOT NULL IS NULL` belongs to the IS before it.
+        let before = ctx.source[..not_start].trim_end();
+        if keyword(before.len().saturating_sub(2), b"IS") {
+            continue;
+        }
         let mut j = skip_spaces(not_start + 3);
         let has_paren = skip.is_code(j) && bytes[j] == b'(';
         if has_paren {

@@ -136,3 +136,11 @@ fn fix_replaces_the_closing_parenthesis_too() {
         Some("SELECT * FROM t WHERE t.a IS NOT NULL AND b")
     );
 }
+
+#[test]
+fn not_after_is_belongs_to_is() {
+    let sql = "SELECT * FROM t WHERE a IS NOT NULL IS NULL";
+    let ctx = FileContext::from_source(sql, "test.sql");
+    assert!(NegatedIsNull.check(&ctx).is_empty());
+    assert_eq!(NegatedIsNull.fix(&ctx), None);
+}
