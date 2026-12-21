@@ -139,3 +139,38 @@ fn no_where_clause_no_violation() {
     let diags = check(sql);
     assert!(diags.is_empty());
 }
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    WhereTautology.check(&FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect)))
+}
+
+/// The line and column of each violation.
+fn places(diags: &[sqrust_core::Diagnostic]) -> Vec<(usize, usize)> {
+    diags.iter().map(|d| (d.line, d.col)).collect()
+}
+
+#[test]
+fn a_condition_that_only_starts_with_true() {
+    for condition in [
+        "TRUE = active",
+        "TRUE IS NOT active",
+        "TRUE <> active AND id = 1",
+        "TRUE IN (a, b)",
+        "1 = 1.5",
+        "1 = 1 - x",
+        "id = 1 AND TRUE = active",
+    ] {
+        let sql = format!("SELECT id FROM users WHERE {condition};");
+        assert!(check_in("ansi", &sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn a_whole_condition_that_is_true() {
+    for rest in [";", " AND active", " OR active", " GROUP BY id", " LIMIT 1", " -- all", " UNION SELECT 1"] {
+        let sql = format!("SELECT id FROM users WHERE TRUE{rest}");
+        assert_eq!(places(&check(&sql)), [(1, 22)], "{sql}");
+    }
+    let sql = "SELECT id FROM (SELECT id FROM users WHERE 1 = 1) AS u";
+    assert_eq!(places(&check(sql)), [(1, 38)]);
+}
