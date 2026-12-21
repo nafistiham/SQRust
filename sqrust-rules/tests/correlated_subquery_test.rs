@@ -25,7 +25,7 @@ fn parse_error_returns_no_violations() {
 #[test]
 fn subquery_in_where_flagged() {
     let diags = check(
-        "SELECT * FROM orders o WHERE o.amount > (SELECT AVG(amount) FROM orders)",
+        "SELECT * FROM orders o WHERE o.amount > (SELECT AVG(i.amount) FROM orders i WHERE i.dept = o.dept)",
     );
     assert_eq!(diags.len(), 1);
     assert_eq!(diags[0].rule, "Structure/CorrelatedSubquery");
@@ -34,7 +34,7 @@ fn subquery_in_where_flagged() {
 #[test]
 fn subquery_in_having_flagged() {
     let diags = check(
-        "SELECT dept, COUNT(*) FROM t GROUP BY dept HAVING COUNT(*) > (SELECT AVG(cnt) FROM summary)",
+        "SELECT t.dept, COUNT(*) FROM t GROUP BY t.dept HAVING COUNT(*) > (SELECT AVG(cnt) FROM summary s WHERE s.dept = t.dept)",
     );
     assert_eq!(diags.len(), 1);
     assert_eq!(diags[0].rule, "Structure/CorrelatedSubquery");
@@ -43,7 +43,7 @@ fn subquery_in_having_flagged() {
 #[test]
 fn in_subquery_in_where_flagged() {
     let diags = check(
-        "SELECT * FROM orders WHERE order_id IN (SELECT order_id FROM flagged_orders)",
+        "SELECT * FROM orders WHERE order_id IN (SELECT order_id FROM flagged_orders f WHERE f.dept = orders.dept)",
     );
     assert_eq!(diags.len(), 1);
 }
@@ -86,16 +86,19 @@ fn subquery_in_from_not_flagged() {
 #[test]
 fn multiple_subqueries_in_where_multiple_violations() {
     let diags = check(
-        "SELECT * FROM t WHERE a IN (SELECT a FROM a_table) AND b IN (SELECT b FROM b_table)",
+        "SELECT * FROM t WHERE a IN (SELECT a FROM a_table x WHERE x.id = t.id) \
+         AND b IN (SELECT b FROM b_table y WHERE y.id = t.id)",
     );
-    assert!(diags.len() >= 1, "at least one violation expected");
+    assert_eq!(diags.len(), 2);
 }
 
 #[test]
 fn subquery_in_cte_where_flagged() {
     let sql = "
         WITH filtered AS (
-            SELECT id FROM orders WHERE amount > (SELECT AVG(amount) FROM orders)
+            SELECT id FROM orders o WHERE amount > (
+                SELECT AVG(i.amount) FROM orders i WHERE i.dept = o.dept
+            )
         )
         SELECT * FROM filtered
     ";
@@ -106,7 +109,7 @@ fn subquery_in_cte_where_flagged() {
 #[test]
 fn message_mentions_performance() {
     let diags = check(
-        "SELECT * FROM orders o WHERE o.amount > (SELECT AVG(amount) FROM orders)",
+        "SELECT * FROM orders o WHERE o.amount > (SELECT AVG(i.amount) FROM orders i WHERE i.dept = o.dept)",
     );
     assert_eq!(diags.len(), 1);
     let msg = diags[0].message.to_lowercase();
@@ -120,7 +123,7 @@ fn message_mentions_performance() {
 #[test]
 fn line_col_nonzero() {
     let diags = check(
-        "SELECT * FROM orders o WHERE o.amount > (SELECT AVG(amount) FROM orders)",
+        "SELECT * FROM orders o WHERE o.amount > (SELECT AVG(i.amount) FROM orders i WHERE i.dept = o.dept)",
     );
     assert_eq!(diags.len(), 1);
     assert!(diags[0].line >= 1, "line must be >= 1");
@@ -133,4 +136,79 @@ fn exists_subquery_in_where_flagged() {
         "SELECT * FROM customers c WHERE EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.id)",
     );
     assert_eq!(diags.len(), 1);
+}
+
+// ── by dialect ───────────────────────────────────────────────────────────────
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    assert!(ctx.parse_errors.is_empty(), "{:?}", ctx.parse_errors);
+    CorrelatedSubquery.check(&ctx)
+}
+
+#[test]
+fn subquery_without_outer_reference_not_flagged() {
+    let sql = "SELECT id FROM orders WHERE amount > (SELECT AVG(amount) FROM orders);";
+    assert!(check_in("ansi", sql).is_empty());
+    for sql in [
+        "SELECT * FROM orders o WHERE o.amount > (SELECT AVG(amount) FROM orders)",
+        "SELECT * FROM orders WHERE order_id IN (SELECT order_id FROM flagged_orders)",
+        "SELECT dept FROM t GROUP BY dept HAVING COUNT(*) > (SELECT AVG(cnt) FROM summary)",
+        "SELECT * FROM t WHERE EXISTS (SELECT 1 FROM u WHERE u.id > 0)",
+    ] {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn position_is_the_subquery() {
+    let diags = check(
+        "SELECT o.id FROM orders o\nWHERE o.x IN (SELECT 1)\n  AND EXISTS (SELECT 1 FROM lines l WHERE l.order_id = o.id)",
+    );
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (3, 15));
+}
+
+#[test]
+fn inner_table_hides_outer_table_of_the_same_name() {
+    let sql = "SELECT o.id FROM orders o WHERE EXISTS (SELECT 1 FROM returns o WHERE o.id > 0)";
+    assert!(check(sql).is_empty());
+    let sql = "SELECT o.id FROM orders o WHERE EXISTS (SELECT 1 FROM returns R WHERE r.id > O.id)";
+    assert_eq!(check(sql).len(), 1);
+}
+
+#[test]
+fn unknown_qualifier_is_not_an_outer_reference() {
+    let sql = "SELECT o.id FROM orders o WHERE EXISTS (SELECT 1 FROM x WHERE sales.x.id = missing.id)";
+    assert!(check(sql).is_empty());
+}
+
+#[test]
+fn outer_reference_is_found_wherever_it_is() {
+    for subquery in [
+        "SELECT COALESCE(MAX(x.id), o.id) FROM x",
+        "SELECT x.id FROM x JOIN y ON y.id = x.id AND y.day = o.day",
+        "SELECT x.id FROM x WHERE x.name LIKE o.name",
+        "SELECT x.id FROM x GROUP BY x.id HAVING MAX(x.day) > o.day",
+        "SELECT x.id FROM x ORDER BY ABS(x.day - o.day) LIMIT 1",
+        "SELECT x.id FROM x UNION ALL SELECT y.id FROM y WHERE y.day = o.day",
+        "SELECT x.id FROM (SELECT y.id FROM y WHERE y.day = o.day) x",
+        "WITH y AS (SELECT z.id FROM z WHERE z.day = o.day) SELECT y.id FROM y",
+    ] {
+        let sql = format!("SELECT o.id FROM orders o WHERE o.id = ({subquery})");
+        assert_eq!(check(&sql).len(), 1, "{sql}");
+    }
+}
+
+#[test]
+fn nested_subquery_that_uses_the_outermost_table_is_correlated_at_both_levels() {
+    let sql = "SELECT o.id FROM o WHERE o.id IN (SELECT x.id FROM x WHERE x.id IN \
+               (SELECT y.id FROM y WHERE y.day = o.day))";
+    assert_eq!(check(sql).len(), 2);
+}
+
+#[test]
+fn unnest_of_an_outer_column_is_an_outer_reference() {
+    let sql = "SELECT o.id FROM o WHERE EXISTS (SELECT 1 FROM UNNEST(o.items) AS item WHERE item > 1)";
+    assert_eq!(check_in("bigquery", sql).len(), 1);
 }
