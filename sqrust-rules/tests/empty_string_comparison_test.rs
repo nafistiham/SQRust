@@ -145,3 +145,11 @@ fn a_string_that_starts_with_an_escaped_quote_is_not_empty() {
     let sql = "SELECT id FROM settings WHERE a = '' AND b = '''' AND c <> ''";
     assert_eq!(places(&check(sql)), [(1, 33), (1, 57)]);
 }
+
+#[test]
+fn assignment_is_not_a_comparison() {
+    for sql in ["UPDATE t SET a = '', b = '' WHERE id = 1", "SELECT f(a => '')", "SELECT @a := ''"] {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+    assert_eq!(check("UPDATE t SET a = '' WHERE b = ''").len(), 1);
+}

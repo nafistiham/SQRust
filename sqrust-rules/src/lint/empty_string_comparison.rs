@@ -1,6 +1,12 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use crate::convention::clauses;
+use sqrust_core::{Diagnostic, FileContext, Rule, TokenKind};
 
 pub struct EmptyStringComparison;
+
+/// Words that say whether an `=` after them compares or, for `SET`, assigns.
+const CLAUSES: &[&str] = &[
+    "SET", "SELECT", "WHERE", "ON", "HAVING", "QUALIFY", "WHEN", "THEN", "ELSE",
+];
 
 impl Rule for EmptyStringComparison {
     fn name(&self) -> &'static str {
@@ -8,71 +14,36 @@ impl Rule for EmptyStringComparison {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        let source = &ctx.source;
-        let bytes = source.as_bytes();
-        let len = bytes.len();
-        let skip = ctx.skip_map();
+        let clauses = clauses(ctx, CLAUSES);
+        let tokens = ctx.tokens();
+        let is_symbol = |i: usize, symbol| tokens[i].is_symbol(&ctx.source, symbol);
 
-        let mut diags = Vec::new();
-        let mut i = 0;
-
-        while i < len {
-            // Only examine bytes outside strings/comments.
-            if skip[i] {
-                i += 1;
-                continue;
-            }
-
-            // Try to match one of: `!=`, `<>`, `=` (in that order so we
-            // don't accidentally consume just the `!` or `<` alone).
-            let (op_len, op_start) = if i + 1 < len
-                && bytes[i] == b'!'
-                && bytes[i + 1] == b'='
-                && !skip[i + 1]
-            {
-                (2, i)
-            } else if i + 1 < len
-                && bytes[i] == b'<'
-                && bytes[i + 1] == b'>'
-                && !skip[i + 1]
-            {
-                (2, i)
-            } else if bytes[i] == b'=' {
-                (1, i)
-            } else {
-                i += 1;
-                continue;
-            };
-
-            let after_op = op_start + op_len;
-
-            // Skip whitespace after operator (outside skip regions).
-            let mut j = after_op;
-            while j < len && bytes[j].is_ascii_whitespace() && !skip[j] {
-                j += 1;
-            }
-
-            // An empty string is a literal of just its two quotes. In `''''` they
-            // only start a longer one, whose value is an apostrophe.
-            if bytes[j..].starts_with(b"''") && skip.region_end(j) == j + 2 {
-                let (line, col) = line_col(source, op_start);
-                diags.push(Diagnostic {
+        (1..tokens.len())
+            // An empty string is just its two quotes. `''''` holds an apostrophe.
+            .filter(|&i| tokens[i].kind == TokenKind::String && tokens[i].text(&ctx.source) == "''")
+            .filter_map(|i| {
+                let follows = |first| i >= 2 && is_symbol(i - 2, first);
+                if is_symbol(i - 1, '=') {
+                    let is_not_equal = follows('!');
+                    // `f(a => '')`, `@a := ''` and `UPDATE t SET a = ''` give a value.
+                    let assigns = follows(':') || clauses[i] == Some("SET");
+                    let is_ordering = follows('<') || follows('>');
+                    let start = if is_not_equal { i - 2 } else { i - 1 };
+                    (!is_ordering && !assigns).then_some(start)
+                } else {
+                    (is_symbol(i - 1, '>') && follows('<')).then_some(i - 2)
+                }
+            })
+            .map(|operator| {
+                let (line, col) = ctx.line_col(tokens[operator].start);
+                Diagnostic {
                     rule: self.name(),
                     message: "Comparison with empty string; consider checking for NULL as well"
                         .to_string(),
                     line,
                     col,
-                });
-
-                // Advance past the operator and empty string so we don't
-                // re-scan them.
-                i = j + 2;
-                continue;
-            }
-
-            i += op_len;
-        }
-
-        diags
+                }
+            })
+            .collect()
     }
 }
