@@ -1,4 +1,4 @@
-use sqrust_core::{apply_edits, line_col, line_spans, Diagnostic, FileContext, Region, Rule};
+use sqrust_core::{apply_edits, line_spans, Diagnostic, FileContext, Region, Rule};
 use std::ops::Range;
 
 pub struct TrailingWhitespace;
@@ -11,7 +11,7 @@ impl Rule for TrailingWhitespace {
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
         find_trailing(ctx)
             .map(|range| {
-                let (line, col) = line_col(&ctx.source, range.start);
+                let (line, col) = ctx.line_col(range.start);
                 Diagnostic {
                     rule: self.name(),
                     message: "Trailing whitespace".to_string(),

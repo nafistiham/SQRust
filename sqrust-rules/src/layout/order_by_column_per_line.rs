@@ -1,6 +1,6 @@
 use super::select_column_per_line::inline_commas;
 use super::{phrase_at, spans_lines};
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct OrderByColumnPerLine;
 
@@ -33,7 +33,7 @@ impl Rule for OrderByColumnPerLine {
             .filter(|&i| phrase_at(ctx, i, &["ORDER", "BY"]) && spans_lines(ctx, i))
             .flat_map(|i| inline_commas(ctx, i + 2, ORDER_BY_ENDS))
             .map(|comma| {
-                let (line, col) = line_col(&ctx.source, tokens[comma].start);
+                let (line, col) = ctx.line_col(tokens[comma].start);
                 Diagnostic {
                     rule: self.name(),
                     message: "In multi-line ORDER BY, each column should be on its own line"

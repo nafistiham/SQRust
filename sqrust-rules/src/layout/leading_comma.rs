@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct LeadingComma;
 
@@ -14,7 +14,7 @@ impl Rule for LeadingComma {
                 token.is_symbol(&ctx.source, ',') && is_first_on_line(&ctx.source, token.start)
             })
             .map(|token| {
-                let (line, col) = line_col(&ctx.source, token.start);
+                let (line, col) = ctx.line_col(token.start);
                 Diagnostic {
                     rule: self.name(),
                     message: "Comma at start of line; place commas at the end of the previous line"

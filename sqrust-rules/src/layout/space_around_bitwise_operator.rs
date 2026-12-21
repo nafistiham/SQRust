@@ -1,5 +1,5 @@
 use super::arithmetic_operator_padding::{has_operand_before, has_spaces_around, touches_symbol};
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct SpaceAroundBitwiseOperator;
 
@@ -25,7 +25,7 @@ impl Rule for SpaceAroundBitwiseOperator {
                     && !has_spaces_around(&ctx.source, tokens[i].start, tokens[i].end)
             })
             .map(|i| {
-                let (line, col) = line_col(&ctx.source, tokens[i].start);
+                let (line, col) = ctx.line_col(tokens[i].start);
                 Diagnostic {
                     rule: self.name(),
                     message: format!(

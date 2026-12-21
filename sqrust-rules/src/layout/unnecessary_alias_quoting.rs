@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct UnnecessaryAliasQuoting;
 
@@ -39,7 +39,7 @@ impl Rule for UnnecessaryAliasQuoting {
                 let name = quoted_name(pair[1].text(&ctx.source))?;
                 let is_unnecessary =
                     is_simple_identifier(name) && keeps_its_case(name, ctx.dialect.as_deref());
-                let (line, col) = line_col(&ctx.source, pair[1].start);
+                let (line, col) = ctx.line_col(pair[1].start);
                 is_unnecessary.then(|| Diagnostic {
                     rule: self.name(),
                     message: format!(

@@ -1,4 +1,4 @@
-use sqrust_core::{apply_edits, line_col, Diagnostic, FileContext, Region, Rule};
+use sqrust_core::{apply_edits, Diagnostic, FileContext, Region, Rule};
 
 pub struct CommentSpacing;
 
@@ -11,7 +11,7 @@ impl Rule for CommentSpacing {
         find_unspaced(ctx)
             .into_iter()
             .map(|offset| {
-                let (line, col) = line_col(&ctx.source, offset);
+                let (line, col) = ctx.line_col(offset);
                 Diagnostic {
                     rule: self.name(),
                     message: "Line comment should have a space after '--'; write '-- comment'"

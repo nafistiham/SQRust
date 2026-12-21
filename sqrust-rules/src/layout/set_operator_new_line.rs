@@ -1,5 +1,5 @@
 use super::{is_in_expression, phrase_at, starts_line};
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct SetOperatorNewLine;
 
@@ -18,7 +18,7 @@ impl Rule for SetOperatorNewLine {
         (0..tokens.len())
             .filter(|&i| is_set_operator(ctx, i) && !is_alone_on_line(ctx, i))
             .map(|i| {
-                let (line, col) = line_col(&ctx.source, tokens[i].start);
+                let (line, col) = ctx.line_col(tokens[i].start);
                 Diagnostic {
                     rule: self.name(),
                     message: "Set operator (UNION/INTERSECT/EXCEPT) must be on its own line, surrounded by newlines".to_string(),

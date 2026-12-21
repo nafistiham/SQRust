@@ -1,7 +1,7 @@
 use super::blank_line_between_ctes::cte_lists;
 use super::blank_line_between_statements::has_blank_line_before;
 use super::spans_lines;
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct BlankLineAfterCte;
 
@@ -15,7 +15,7 @@ impl Rule for BlankLineAfterCte {
             .filter_map(|list| main_query(ctx, list.end))
             .filter(|&query| spans_lines(ctx, query) && !has_blank_line_before(ctx, query))
             .map(|query| {
-                let (line, col) = line_col(&ctx.source, ctx.tokens()[query].start);
+                let (line, col) = ctx.line_col(ctx.tokens()[query].start);
                 Diagnostic {
                     rule: self.name(),
                     message: "Missing blank line between the last CTE and the main query".to_string(),

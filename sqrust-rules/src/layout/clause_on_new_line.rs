@@ -1,5 +1,5 @@
 use super::{is_in_expression, phrase_at, spans_lines, starts_line};
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct ClauseOnNewLine;
 
@@ -53,7 +53,7 @@ impl Rule for ClauseOnNewLine {
                 .iter()
                 .map(|token| token.text(&ctx.source).to_ascii_uppercase())
                 .collect();
-            let (line, col) = line_col(&ctx.source, tokens[start].start);
+            let (line, col) = ctx.line_col(tokens[start].start);
             diags.push(Diagnostic {
                 rule: self.name(),
                 message: format!("Clause '{}' should start on its own line", clause.join(" ")),

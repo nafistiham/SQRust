@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, TokenKind};
+use sqrust_core::{Diagnostic, FileContext, Rule, TokenKind};
 
 pub struct SpaceAfterAs;
 
@@ -18,7 +18,7 @@ impl Rule for SpaceAfterAs {
                     && pair[0].end == pair[1].start
             })
             .map(|pair| {
-                let (line, col) = line_col(&ctx.source, pair[0].start);
+                let (line, col) = ctx.line_col(pair[0].start);
                 let alias = pair[1].text(&ctx.source);
                 Diagnostic {
                     rule: self.name(),

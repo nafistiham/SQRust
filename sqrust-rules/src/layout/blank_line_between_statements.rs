@@ -1,5 +1,5 @@
 use super::starts_line;
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct BlankLineBetweenStatements;
 
@@ -18,7 +18,7 @@ impl Rule for BlankLineBetweenStatements {
                     && !has_blank_line_before(ctx, next)
             })
             .map(|next| {
-                let (line, col) = line_col(&ctx.source, tokens[next].start);
+                let (line, col) = ctx.line_col(tokens[next].start);
                 Diagnostic {
                     rule: self.name(),
                     message: "Statements must be separated by a blank line".to_string(),

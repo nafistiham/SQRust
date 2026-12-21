@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct TrailingNewline;
 
@@ -17,7 +17,7 @@ impl Rule for TrailingNewline {
             return Vec::new();
         }
         // Missing trailing newline — emit one diagnostic
-        let (line, col) = line_col(&ctx.source, ctx.source.len());
+        let (line, col) = ctx.line_col(ctx.source.len());
         vec![Diagnostic {
             rule: self.name(),
             message: "File must end with a newline".to_string(),

@@ -1,5 +1,5 @@
 use super::{starts_line, starts_statement};
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, TokenKind};
+use sqrust_core::{Diagnostic, FileContext, Rule, TokenKind};
 
 pub struct AliasOnNewLine;
 
@@ -26,7 +26,7 @@ impl Rule for AliasOnNewLine {
             if is_before_body || !is(i, &["AS"]) || !starts_line(ctx, i) || !is_alias(ctx, i) {
                 continue;
             }
-            let (line, col) = line_col(&ctx.source, tokens[i].start);
+            let (line, col) = ctx.line_col(tokens[i].start);
             diags.push(Diagnostic {
                 rule: self.name(),
                 message: "Table alias AS keyword is on a new line — place the alias on the same line as the table name".to_string(),

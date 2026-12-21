@@ -1,5 +1,5 @@
 use super::starts_line;
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct CaseEndNewLine;
 
@@ -13,7 +13,7 @@ impl Rule for CaseEndNewLine {
             .into_iter()
             .filter(|case| !starts_line(ctx, case.end))
             .map(|case| {
-                let (line, col) = line_col(&ctx.source, ctx.tokens()[case.end].start);
+                let (line, col) = ctx.line_col(ctx.tokens()[case.end].start);
                 Diagnostic {
                     rule: self.name(),
                     message: "END keyword should be on its own line in multi-line CASE expressions"

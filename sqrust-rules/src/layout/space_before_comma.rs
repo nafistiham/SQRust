@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct SpaceBeforeComma;
 
@@ -75,7 +75,7 @@ impl Rule for SpaceBeforeComma {
                 space_start -= 1;
             }
 
-            let (line, col) = line_col(&ctx.source, space_start);
+            let (line, col) = ctx.line_col(space_start);
             diags.push(Diagnostic {
                 rule: self.name(),
                 message: "Remove space before comma".to_string(),

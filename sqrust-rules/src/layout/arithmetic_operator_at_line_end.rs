@@ -1,6 +1,6 @@
 use super::arithmetic_operator_padding::is_in_path;
 use super::starts_line;
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct ArithmeticOperatorAtLineEnd;
 
@@ -19,7 +19,7 @@ impl Rule for ArithmeticOperatorAtLineEnd {
                     && !is_in_path(ctx, i)
             })
             .map(|i| {
-                let (line, col) = line_col(&ctx.source, tokens[i].start);
+                let (line, col) = ctx.line_col(tokens[i].start);
                 Diagnostic {
                     rule: self.name(),
                     message: format!(

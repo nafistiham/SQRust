@@ -1,5 +1,5 @@
 use super::starts_line;
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct OperatorAtLineStart;
 
@@ -16,7 +16,7 @@ impl Rule for OperatorAtLineStart {
                 let operator = ["AND", "OR"]
                     .into_iter()
                     .find(|word| tokens[i].is_word(&ctx.source, word))?;
-                let (line, col) = line_col(&ctx.source, tokens[i].start);
+                let (line, col) = ctx.line_col(tokens[i].start);
                 Some(Diagnostic {
                     rule: self.name(),
                     message: format!("{operator} at end of line; prefer leading operators \u{2014} move {operator} to the start of the next line"),

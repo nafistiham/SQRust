@@ -1,5 +1,5 @@
 use super::phrase_at;
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct FunctionCallSpacing;
 
@@ -46,7 +46,7 @@ impl Rule for FunctionCallSpacing {
         gaps_in_function_calls(ctx)
             .filter(|gap| gap.whitespace.chars().all(|c| c == ' '))
             .map(|gap| {
-                let (line, col) = line_col(&ctx.source, gap.start);
+                let (line, col) = ctx.line_col(gap.start);
                 let function = gap.function;
                 Diagnostic {
                     rule: self.name(),

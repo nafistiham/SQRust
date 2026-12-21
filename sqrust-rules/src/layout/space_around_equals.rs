@@ -1,4 +1,4 @@
-use sqrust_core::{apply_edits, line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{apply_edits, Diagnostic, FileContext, Rule};
 
 pub struct SpaceAroundEquals;
 
@@ -11,7 +11,7 @@ impl Rule for SpaceAroundEquals {
         find_unspaced(ctx)
             .into_iter()
             .map(|equals| {
-                let (line, col) = line_col(&ctx.source, equals.offset);
+                let (line, col) = ctx.line_col(equals.offset);
                 Diagnostic {
                     rule: self.name(),
                     message: "Operator '=' should have spaces on both sides".to_string(),

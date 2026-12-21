@@ -1,5 +1,5 @@
 use super::function_call_spacing::gaps_in_function_calls;
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct NoSpaceBeforeOpenParen;
 
@@ -13,7 +13,7 @@ impl Rule for NoSpaceBeforeOpenParen {
         gaps_in_function_calls(ctx)
             .filter(|gap| gap.whitespace.contains('\t') && !gap.whitespace.contains('\n'))
             .map(|gap| {
-                let (line, col) = line_col(&ctx.source, gap.start);
+                let (line, col) = ctx.line_col(gap.start);
                 let function = gap.function;
                 Diagnostic {
                     rule: self.name(),

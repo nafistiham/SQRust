@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, Token, TokenKind};
+use sqrust_core::{Diagnostic, FileContext, Rule, Token, TokenKind};
 
 pub struct MaxIdentifierLength {
     pub max_length: usize,
@@ -28,7 +28,7 @@ impl Rule for MaxIdentifierLength {
                 if length <= max {
                     continue;
                 }
-                let (line, col) = line_col(&ctx.source, token.start);
+                let (line, col) = ctx.line_col(token.start);
                 diags.push(Diagnostic {
                     rule: self.name(),
                     message: format!(

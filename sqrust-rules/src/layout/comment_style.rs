@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Region, Rule};
+use sqrust_core::{Diagnostic, FileContext, Region, Rule};
 use std::ops::Range;
 
 pub struct CommentStyle;
@@ -12,7 +12,7 @@ impl Rule for CommentStyle {
         block_comments(ctx)
             .filter(|comment| can_be_line_comment(&ctx.source, comment))
             .map(|comment| {
-                let (line, col) = line_col(&ctx.source, comment.start);
+                let (line, col) = ctx.line_col(comment.start);
                 Diagnostic {
                     rule: self.name(),
                     message: "Single-line /* */ comment; use -- for single-line comments"

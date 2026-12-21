@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct UnicodeIdentifiers;
 
@@ -18,7 +18,7 @@ impl Rule for UnicodeIdentifiers {
             .char_indices()
             .filter(|&(at, c)| !c.is_ascii() && ctx.skip_map().is_code(at))
             .map(|(at, _)| {
-                let (line, col) = line_col(&ctx.source, at);
+                let (line, col) = ctx.line_col(at);
                 Diagnostic {
                     rule: self.name(),
                     message: "Non-ASCII character found in SQL; use ASCII identifiers for portability"

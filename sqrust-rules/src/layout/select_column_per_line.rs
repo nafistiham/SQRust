@@ -1,5 +1,5 @@
 use super::{is_in_expression, phrase_at, starts_line};
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct SelectColumnPerLine;
 
@@ -19,7 +19,7 @@ impl Rule for SelectColumnPerLine {
                     .filter(move |&comma| next_line.is_some_and(|start| comma > start))
             })
             .map(|i| {
-                let (line, col) = line_col(&ctx.source, tokens[i].start);
+                let (line, col) = ctx.line_col(tokens[i].start);
                 Diagnostic {
                     rule: self.name(),
                     message: "Multiple SELECT columns on one line; prefer placing each column expression on its own line".to_string(),

@@ -65,7 +65,7 @@ pub mod group_by_column_per_line;
 pub mod space_around_modulo;
 pub mod space_around_bitwise_operator;
 
-use sqrust_core::{line_col, FileContext, TokenKind};
+use sqrust_core::{FileContext, TokenKind};
 
 /// True if the tokens from `i` on are the given keywords in a row.
 pub(crate) fn phrase_at(ctx: &FileContext, i: usize, words: &[&str]) -> bool {
@@ -96,7 +96,7 @@ pub(crate) fn clause_after_on_same_line<'a>(
                 tokens[j].depth == tokens[i].depth
                     && earlier.iter().any(|words| phrase_at(ctx, j, words))
             });
-        follows_one.then(|| line_col(&ctx.source, tokens[i].start))
+        follows_one.then(|| ctx.line_col(tokens[i].start))
     })
 }
 

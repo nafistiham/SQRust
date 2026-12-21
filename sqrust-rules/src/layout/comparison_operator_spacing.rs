@@ -1,5 +1,5 @@
 use super::arithmetic_operator_padding::has_spaces_around;
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct ComparisonOperatorSpacing;
 
@@ -40,7 +40,7 @@ impl Rule for ComparisonOperatorSpacing {
             {
                 continue;
             }
-            let (line, col) = line_col(&ctx.source, start);
+            let (line, col) = ctx.line_col(start);
             diags.push(Diagnostic {
                 rule: self.name(),
                 message: format!("Missing spaces around comparison operator '{operator}'"),

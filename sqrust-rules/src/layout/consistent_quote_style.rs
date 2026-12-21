@@ -1,5 +1,5 @@
 use super::statement_semicolons::is_template;
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, TokenKind};
+use sqrust_core::{Diagnostic, FileContext, Rule, TokenKind};
 
 pub struct ConsistentQuoteStyle;
 
@@ -23,7 +23,7 @@ impl Rule for ConsistentQuoteStyle {
         let (Some(_), Some(double_quoted)) = (first_with('\''), first_with('"')) else {
             return Vec::new();
         };
-        let (line, col) = line_col(&ctx.source, double_quoted.start);
+        let (line, col) = ctx.line_col(double_quoted.start);
         vec![Diagnostic {
             rule: self.name(),
             message: "Mixed string quote styles detected \u{2014} use single quotes consistently for string literals".to_string(),

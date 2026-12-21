@@ -1,6 +1,6 @@
 use super::case_end_new_line::multi_line_cases;
 use super::starts_line;
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct WhenOnNewLine;
 
@@ -15,7 +15,7 @@ impl Rule for WhenOnNewLine {
             .flat_map(|case| case.whens)
             .filter(|&when| !starts_line(ctx, when))
             .map(|when| {
-                let (line, col) = line_col(&ctx.source, ctx.tokens()[when].start);
+                let (line, col) = ctx.line_col(ctx.tokens()[when].start);
                 Diagnostic {
                     rule: self.name(),
                     message: "WHEN clause should start on a new line for readability".to_string(),

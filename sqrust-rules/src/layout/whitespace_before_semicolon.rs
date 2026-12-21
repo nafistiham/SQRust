@@ -1,4 +1,4 @@
-use sqrust_core::{apply_edits, line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{apply_edits, Diagnostic, FileContext, Rule};
 use std::ops::Range;
 
 pub struct WhitespaceBeforeSemicolon;
@@ -11,7 +11,7 @@ impl Rule for WhitespaceBeforeSemicolon {
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
         find_whitespace(ctx)
             .map(|range| {
-                let (line, col) = line_col(&ctx.source, range.start);
+                let (line, col) = ctx.line_col(range.start);
                 Diagnostic {
                     rule: self.name(),
                     message: "Unexpected whitespace before semicolon".to_string(),

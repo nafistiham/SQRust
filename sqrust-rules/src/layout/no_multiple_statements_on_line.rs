@@ -1,5 +1,5 @@
 use super::starts_line;
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct NoMultipleStatementsOnLine;
 
@@ -15,7 +15,7 @@ impl Rule for NoMultipleStatementsOnLine {
                 tokens[next - 1].is_symbol(&ctx.source, ';') && !starts_line(ctx, next)
             })
             .map(|next| {
-                let (line, col) = line_col(&ctx.source, tokens[next].start);
+                let (line, col) = ctx.line_col(tokens[next].start);
                 Diagnostic {
                     rule: self.name(),
                     message: "Multiple statements on the same line; each statement should be on its own line".to_string(),

@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct StatementSemicolons;
 
@@ -21,7 +21,7 @@ impl Rule for StatementSemicolons {
             return Vec::new();
         }
 
-        let (line, _) = line_col(&ctx.source, last.end);
+        let (line, _) = ctx.line_col(last.end);
         vec![Diagnostic {
             rule: self.name(),
             message: "SQL statement is missing a trailing semicolon".to_string(),

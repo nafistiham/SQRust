@@ -1,5 +1,5 @@
 use super::is_in_expression;
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule, TokenKind};
+use sqrust_core::{Diagnostic, FileContext, Rule, TokenKind};
 
 pub struct ArithmeticOperatorPadding;
 
@@ -29,7 +29,7 @@ impl Rule for ArithmeticOperatorPadding {
         (0..tokens.len())
             .filter(|&i| is_arithmetic(ctx, i) && !is_padded(ctx, i))
             .map(|i| {
-                let (line, col) = line_col(&ctx.source, tokens[i].start);
+                let (line, col) = ctx.line_col(tokens[i].start);
                 Diagnostic {
                     rule: self.name(),
                     message: format!(

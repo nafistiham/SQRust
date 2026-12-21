@@ -1,5 +1,5 @@
 use super::arithmetic_operator_padding::has_spaces_around;
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule};
 
 pub struct SpaceAroundConcatOperator;
 
@@ -17,7 +17,7 @@ impl Rule for SpaceAroundConcatOperator {
                     && !has_spaces_around(&ctx.source, pair[0].start, pair[1].end)
             })
             .map(|pair| {
-                let (line, col) = line_col(&ctx.source, pair[0].start);
+                let (line, col) = ctx.line_col(pair[0].start);
                 Diagnostic {
                     rule: self.name(),
                     message: "Missing space around || concat operator \u{2014} use 'a || b' style"
