@@ -1,3 +1,4 @@
+use super::arithmetic_operator_padding::has_spaces_around;
 use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 
 pub struct SpaceAroundConcatOperator;
@@ -8,102 +9,23 @@ impl Rule for SpaceAroundConcatOperator {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        let src = &ctx.source;
-        let bytes = src.as_bytes();
-        let len = bytes.len();
-
-        let mut diags = Vec::new();
-
-        let mut in_single_quote = false;
-        let mut in_block_comment = false;
-        let mut in_line_comment = false;
-
-        let mut i = 0;
-        while i < len {
-            // Handle single-quoted string interior
-            if in_single_quote {
-                if bytes[i] == b'\'' {
-                    // Check for escaped quote ''
-                    if i + 1 < len && bytes[i + 1] == b'\'' {
-                        i += 2;
-                        continue;
-                    } else {
-                        in_single_quote = false;
-                    }
+        ctx.tokens()
+            .windows(2)
+            .filter(|pair| {
+                pair.iter().all(|token| token.is_symbol(&ctx.source, '|'))
+                    && pair[0].end == pair[1].start
+                    && !has_spaces_around(&ctx.source, pair[0].start, pair[1].end)
+            })
+            .map(|pair| {
+                let (line, col) = line_col(&ctx.source, pair[0].start);
+                Diagnostic {
+                    rule: self.name(),
+                    message: "Missing space around || concat operator \u{2014} use 'a || b' style"
+                        .to_string(),
+                    line,
+                    col,
                 }
-                i += 1;
-                continue;
-            }
-
-            // End block comment
-            if in_block_comment {
-                if i + 1 < len && bytes[i] == b'*' && bytes[i + 1] == b'/' {
-                    in_block_comment = false;
-                    i += 2;
-                    continue;
-                }
-                i += 1;
-                continue;
-            }
-
-            // End line comment on newline
-            if in_line_comment {
-                if bytes[i] == b'\n' {
-                    in_line_comment = false;
-                }
-                i += 1;
-                continue;
-            }
-
-            // Detect start of block comment
-            if i + 1 < len && bytes[i] == b'/' && bytes[i + 1] == b'*' {
-                in_block_comment = true;
-                i += 2;
-                continue;
-            }
-
-            // Detect start of line comment
-            if i + 1 < len && bytes[i] == b'-' && bytes[i + 1] == b'-' {
-                in_line_comment = true;
-                i += 2;
-                continue;
-            }
-
-            // Detect start of single-quoted string
-            if bytes[i] == b'\'' {
-                in_single_quote = true;
-                i += 1;
-                continue;
-            }
-
-            // Detect || operator
-            if i + 1 < len && bytes[i] == b'|' && bytes[i + 1] == b'|' {
-                let has_space_before = i == 0 || bytes[i - 1] == b' ' || bytes[i - 1] == b'\n' || bytes[i - 1] == b'\r';
-                let after_idx = i + 2;
-                let has_space_after = after_idx >= len
-                    || bytes[after_idx] == b' '
-                    || bytes[after_idx] == b'\n'
-                    || bytes[after_idx] == b'\r';
-
-                if !has_space_before || !has_space_after {
-                    let (line, col) = line_col(src, i);
-                    diags.push(Diagnostic {
-                        rule: self.name(),
-                        message: "Missing space around || concat operator \u{2014} use 'a || b' style"
-                            .to_string(),
-                        line,
-                        col,
-                    });
-                }
-
-                // Skip past the ||
-                i += 2;
-                continue;
-            }
-
-            i += 1;
-        }
-
-        diags
+            })
+            .collect()
     }
 }

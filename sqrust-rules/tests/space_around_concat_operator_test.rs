@@ -107,3 +107,16 @@ fn violation_rule_name_is_correct() {
     let diags = check("SELECT a||b FROM t");
     assert_eq!(diags[0].rule, "Layout/SpaceAroundConcatOperator");
 }
+
+#[test]
+fn pipes_in_quoted_names_or_jinja_no_violation() {
+    assert!(check("SELECT a AS \"b||c\", `d||e` FROM t").is_empty());
+    assert!(check("SELECT {{ f(\"a||b\") }} FROM t").is_empty());
+}
+
+#[test]
+fn apostrophe_in_a_quoted_name_does_not_hide_the_operator() {
+    let diags = check("SELECT \"it's\",\n  a||b FROM t");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 4));
+}
