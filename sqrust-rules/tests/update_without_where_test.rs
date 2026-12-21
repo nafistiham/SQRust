@@ -115,3 +115,37 @@ fn correct_col_number_for_update_keyword() {
     assert_eq!(diags.len(), 1);
     assert_eq!(diags[0].col, 1);
 }
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    UpdateWithoutWhere.check(&FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect)))
+}
+
+/// The line and column of each violation.
+fn places(diags: &[sqrust_core::Diagnostic]) -> Vec<(usize, usize)> {
+    diags.iter().map(|d| (d.line, d.col)).collect()
+}
+
+#[test]
+fn an_update_after_with_is_checked() {
+    let sql = "WITH ids AS (SELECT id FROM users)\nUPDATE orders SET priority = 0\nFROM ids;";
+    assert_eq!(places(&check_in("postgres", sql)), [(2, 1)]);
+    let sql = "WITH ids AS (SELECT id FROM users) UPDATE orders SET a = 0 FROM ids WHERE orders.id = ids.id";
+    assert!(check_in("postgres", sql).is_empty());
+}
+
+#[test]
+fn an_update_in_a_cte_is_checked() {
+    let sql = "WITH done AS (\n  UPDATE orders SET priority = 0 RETURNING id\n)\nSELECT id FROM done";
+    assert_eq!(places(&check_in("postgres", sql)), [(2, 3)]);
+}
+
+#[test]
+fn the_update_without_where_is_reported() {
+    let sql = concat!(
+        "UPDATE a SET x = 1 WHERE id = 1; -- update one\n",
+        "SELECT id FROM a FOR UPDATE;\n",
+        "INSERT INTO a (id) VALUES (1) ON CONFLICT (id) DO UPDATE SET x = 1;\n",
+        "UPDATE a SET x = 1;",
+    );
+    assert_eq!(places(&check_in("postgres", sql)), [(4, 1)]);
+}
