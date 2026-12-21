@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{apply_edits, line_col, Diagnostic, FileContext, Region, Rule};
 
 pub struct CommentSpacing;
 
@@ -8,191 +8,46 @@ impl Rule for CommentSpacing {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        find_violations(&ctx.source, self.name())
+        find_unspaced(ctx)
+            .into_iter()
+            .map(|offset| {
+                let (line, col) = line_col(&ctx.source, offset);
+                Diagnostic {
+                    rule: self.name(),
+                    message: "Line comment should have a space after '--'; write '-- comment'"
+                        .to_string(),
+                    line,
+                    col,
+                }
+            })
+            .collect()
     }
 
     fn fix(&self, ctx: &FileContext) -> Option<String> {
-        let violations = find_violations(&ctx.source, self.name());
-        if violations.is_empty() {
-            return None;
-        }
-
-        // Build a set of byte offsets where we need to insert a space.
-        // Each violation points to the first `-` of `--`. We need to insert
-        // a space at offset+2 (right after `--`).
-        let bytes = ctx.source.as_bytes();
-        let len = bytes.len();
-
-        // Collect insert positions (byte offset of the character right after `--`).
-        let mut inserts: Vec<usize> = Vec::new();
-        // Re-scan to get byte offsets directly rather than going via line/col.
-        let mut i = 0;
-        let mut in_string = false;
-        let mut block_depth: usize = 0;
-
-        while i < len {
-            // Single-quoted string
-            if !in_string && block_depth == 0 && bytes[i] == b'\'' {
-                in_string = true;
-                i += 1;
-                continue;
-            }
-            if in_string {
-                if bytes[i] == b'\'' {
-                    // SQL '' escape
-                    if i + 1 < len && bytes[i + 1] == b'\'' {
-                        i += 2;
-                        continue;
-                    }
-                    in_string = false;
-                }
-                i += 1;
-                continue;
-            }
-
-            // Block comment open
-            if block_depth == 0 && i + 1 < len && bytes[i] == b'/' && bytes[i + 1] == b'*' {
-                block_depth += 1;
-                i += 2;
-                continue;
-            }
-            // Block comment close
-            if block_depth > 0 {
-                if i + 1 < len && bytes[i] == b'*' && bytes[i + 1] == b'/' {
-                    block_depth -= 1;
-                    i += 2;
-                } else {
-                    i += 1;
-                }
-                continue;
-            }
-
-            // Line comment: `--`
-            if i + 1 < len && bytes[i] == b'-' && bytes[i + 1] == b'-' {
-                let after = i + 2;
-                // Check the byte immediately after `--`
-                let next_byte = if after < len { Some(bytes[after]) } else { None };
-                match next_byte {
-                    // `---` or more dashes → divider, exempt
-                    Some(b'-') => {}
-                    // Space, newline, or EOF → OK (empty comment or has space)
-                    None | Some(b' ') | Some(b'\n') | Some(b'\r') | Some(b'\t') => {}
-                    // Any other character → violation; record insert position
-                    Some(_) => {
-                        inserts.push(after);
-                    }
-                }
-                // Skip to end of line
-                i += 2;
-                while i < len && bytes[i] != b'\n' {
-                    i += 1;
-                }
-                continue;
-            }
-
-            i += 1;
-        }
-
-        if inserts.is_empty() {
-            return None;
-        }
-
-        // Build fixed string by inserting a space at each recorded position.
-        // inserts is in ascending order because we scanned left-to-right.
-        let mut result = Vec::with_capacity(len + inserts.len());
-        let mut prev = 0;
-        for &pos in &inserts {
-            result.extend_from_slice(&bytes[prev..pos]);
-            result.push(b' ');
-            prev = pos;
-        }
-        result.extend_from_slice(&bytes[prev..]);
-
-        Some(String::from_utf8(result).expect("source was valid UTF-8"))
+        let edits: Vec<_> = find_unspaced(ctx)
+            .into_iter()
+            .map(|offset| (offset + 2..offset + 2, " "))
+            .collect();
+        apply_edits(&ctx.source, &edits)
     }
 }
 
-/// Scan `source` and return Diagnostics for every `--` that is:
-/// - outside single-quoted strings and block comments
-/// - immediately followed by a non-space, non-newline, non-dash character
-fn find_violations(source: &str, rule_name: &'static str) -> Vec<Diagnostic> {
-    let bytes = source.as_bytes();
-    let len = bytes.len();
-    let mut diags = Vec::new();
-
-    let mut i = 0;
-    let mut in_string = false;
-    let mut block_depth: usize = 0;
-
-    while i < len {
-        // Single-quoted string
-        if !in_string && block_depth == 0 && bytes[i] == b'\'' {
-            in_string = true;
-            i += 1;
-            continue;
-        }
-        if in_string {
-            if bytes[i] == b'\'' {
-                // SQL '' escape
-                if i + 1 < len && bytes[i + 1] == b'\'' {
-                    i += 2;
-                    continue;
-                }
-                in_string = false;
-            }
-            i += 1;
-            continue;
-        }
-
-        // Block comment open
-        if block_depth == 0 && i + 1 < len && bytes[i] == b'/' && bytes[i + 1] == b'*' {
-            block_depth += 1;
-            i += 2;
-            continue;
-        }
-        // Block comment content / close
-        if block_depth > 0 {
-            if i + 1 < len && bytes[i] == b'*' && bytes[i + 1] == b'/' {
-                block_depth -= 1;
-                i += 2;
-            } else {
-                i += 1;
-            }
-            continue;
-        }
-
-        // Line comment: `--`
-        if i + 1 < len && bytes[i] == b'-' && bytes[i + 1] == b'-' {
-            let after = i + 2;
-            let next_byte = if after < len { Some(bytes[after]) } else { None };
-            match next_byte {
-                // `---` or more dashes → divider, exempt
-                Some(b'-') => {}
-                // Space, tab, newline, CR, or EOF → OK
-                None | Some(b' ') | Some(b'\t') | Some(b'\n') | Some(b'\r') => {}
-                // Any other character → violation
-                Some(_) => {
-                    let (line, col) = line_col(source, i);
-                    diags.push(Diagnostic {
-                        rule: rule_name,
-                        message:
-                            "Line comment should have a space after '--'; write '-- comment'"
-                                .to_string(),
-                        line,
-                        col,
-                    });
-                }
-            }
-            // Skip to end of line
-            i += 2;
-            while i < len && bytes[i] != b'\n' {
-                i += 1;
-            }
-            continue;
-        }
-
-        i += 1;
-    }
-
-    diags
+/// The offset of every `--` comment with text right after the dashes.
+///
+/// `---` is a divider and `--+` opens an optimizer hint, which a space would
+/// turn off.
+fn find_unspaced(ctx: &FileContext) -> Vec<usize> {
+    let bytes = ctx.source.as_bytes();
+    let skip = ctx.skip_map();
+    let is_comment = |i: usize| skip.region(i) == Some(Region::LineComment);
+    ctx.source
+        .match_indices("--")
+        .map(|(offset, _)| offset)
+        .filter(|&offset| is_comment(offset) && (offset == 0 || !is_comment(offset - 1)))
+        .filter(|&offset| {
+            bytes
+                .get(offset + 2)
+                .is_some_and(|&b| !b.is_ascii_whitespace() && b != b'-' && b != b'+')
+        })
+        .collect()
 }

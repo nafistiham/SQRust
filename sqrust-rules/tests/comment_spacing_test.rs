@@ -111,3 +111,16 @@ fn correct_message_text() {
         "Line comment should have a space after '--'; write '-- comment'"
     );
 }
+
+#[test]
+fn double_minus_is_arithmetic_in_mysql() {
+    let sql = "SELECT 5--1";
+    let c = FileContext::from_source_with_dialect(sql, "test.sql", Some("mysql"));
+    assert!(CommentSpacing.check(&c).is_empty());
+    assert_eq!(CommentSpacing.fix(&c), None);
+}
+
+#[test]
+fn optimizer_hint_is_left_alone() {
+    assert_eq!(CommentSpacing.fix(&ctx("SELECT --+ index(t)\n a FROM t")), None);
+}
