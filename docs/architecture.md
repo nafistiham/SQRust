@@ -13,11 +13,11 @@ sqrust check models/
       │
       ├── rayon par_iter()        One thread per file
       │    │
-      │    ├── FileContext::from_source()   Parse with sqlparser-rs
+      │    ├── FileContext::from_source()   Scan, stand in for Jinja, parse
       │    │
       │    └── for rule in rules            Apply all enabled rules
       │         ├── AST rules    walk Statement tree
-      │         └── Text rules   byte-scan with SkipMap
+      │         └── Text rules   read the shared token list
       │
       └── Collect + sort diagnostics, print output
 ```
@@ -51,14 +51,21 @@ pub struct FileContext {
     pub source: String,
     pub statements: Vec<Statement>,   // parsed AST
     pub parse_errors: Vec<String>,
+    pub dialect: Option<String>,
+    // skip_map(), tokens() and sql(): see below
 }
 
 pub trait Rule: Send + Sync {
     fn name(&self) -> &'static str;
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic>;
+    fn enabled_by_default(&self) -> bool { true }
     fn fix(&self, _ctx: &FileContext) -> Option<String> { None }
 }
 ```
+
+**`scan.rs`** tells code from strings, quoted names, comments and Jinja tags, following the selected dialect: `$$` strings, backslash escapes, `#` comments, nested comments. `FileContext` runs it once per file. `skip_map()` answers what a byte belongs to, and `tokens()` lists the words, symbols and strings with their bracket depth.
+
+**`jinja.rs`** makes a dbt model parseable. Each tag is replaced by text of the same length, so an offset is valid in both texts: a name for `{{ ref('orders') }}`, spaces for `{% if %}`. Only the first branch of an `if` is kept. `sql()` returns the result. Rules that look up a name from the syntax tree have to search there.
 
 **`config.rs`** implements `Config::load(path)` — walks up the directory tree from the linted path to find `sqrust.toml`. If no config file is found, all rules are enabled with no exclusions.
 
@@ -102,20 +109,20 @@ fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
 
 Do byte-level scanning of the raw SQL source. Needed for layout rules where whitespace and formatting information is not preserved in the AST.
 
-The key challenge: text patterns must not fire inside string literals or comments. SQRust uses a **`SkipMap`** — a bitset marking every byte that is inside a string literal or comment as non-code. Text-scan rules check `skip_map[offset]` before recording a violation.
+The key challenge: text patterns must not fire inside strings, comments or templates. Rules get this from `ctx.tokens()` and `ctx.skip_map()` and never scan for quotes themselves.
 
 Example:
 
 ```rust
-// Layout/TrailingWhitespace — scan lines for trailing spaces
-fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-    for (line_no, line) in ctx.lines() {
-        if line.ends_with(' ') || line.ends_with('\t') {
-            // emit Diagnostic
-        }
-    }
-}
+// Convention/NotEqual — every `!=` in code
+ctx.source
+    .match_indices("!=")
+    .filter(|(offset, _)| ctx.skip_map().is_code(*offset))
 ```
+
+### Fixes
+
+`sqrust fmt` applies the `fix()` of each enabled rule in turn. A fix lists byte ranges with their new text, and `apply_edits` builds the result. Before writing, `fmt` checks that the file still parses, and that every string, quoted name and Jinja tag is unchanged. If either fails, the file is left alone and the exit code is 1.
 
 ---
 
@@ -130,7 +137,7 @@ let results: Vec<Vec<Diagnostic>> = files
     .collect();
 ```
 
-Rules within a file are applied sequentially. This keeps the hot path allocation-free: each rule gets a `&FileContext` (read-only) and produces a `Vec<Diagnostic>`.
+Rules within a file are applied sequentially. Each gets the same read-only `&FileContext` and produces a `Vec<Diagnostic>`.
 
 ---
 
@@ -139,7 +146,7 @@ Rules within a file are applied sequentially. This keeps the hot path allocation
 `sqrust.toml` is discovered by walking up from the linted path. Config affects two things:
 
 1. **File exclusion** — `[sqrust] exclude = ["dbt_packages/**"]` — glob patterns applied to each file path before linting
-2. **Rule selection** — `[rules] disable = ["Convention/SelectStar"]` — list of rule names to skip
+2. **Rule selection** — `[rules] disable` lists rules to skip, and `[rules] enable` turns on rules that are off by default
 
 Config is loaded once per `sqrust` invocation and passed as a shared reference to all threads.
 
@@ -161,12 +168,12 @@ JSON output: `sqrust check --format json` — available since v0.1.1.
 
 ## Rule registration
 
-All 330 rules are instantiated in `sqrust-cli/src/main.rs` as a `Vec<Box<dyn Rule>>`. Adding a new rule requires:
+All 330 rules are listed in `sqrust-rules/src/registry.rs`, and `sqrust_rules::rules()` returns them as a `Vec<Box<dyn Rule>>`. Adding a new rule requires:
 
 1. Create `sqrust-rules/src/<category>/<rule_name>.rs`
 2. `impl Rule for <RuleName>`
 3. Add to `mod.rs` in the category
-4. Add to the rule list in `main.rs`
+4. Add to the list in `registry.rs`; a test fails if a rule file is missing there
 
 ---
 
