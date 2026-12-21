@@ -1,4 +1,5 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use super::statement_semicolons::is_template;
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, TokenKind};
 
 pub struct ConsistentQuoteStyle;
 
@@ -7,118 +8,27 @@ impl Rule for ConsistentQuoteStyle {
         "Layout/ConsistentQuoteStyle"
     }
 
+    /// Only BigQuery and MySQL have strings in double quotes. Elsewhere those
+    /// hold a name, and single quotes would turn it into a string.
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        let src = &ctx.source;
-        let bytes = src.as_bytes();
-        let len = bytes.len();
-
-        let mut in_single_quote = false;
-        let mut in_block_comment = false;
-        let mut in_line_comment = false;
-
-        let mut single_quote_count: usize = 0;
-        let mut double_quote_count: usize = 0;
-        // Track position (byte offset) of the first double-quoted string
-        let mut first_double_quote_pos: Option<usize> = None;
-
-        let mut i = 0;
-        while i < len {
-            // Handle escape sequence: '' inside a single-quoted string is an escaped quote
-            if in_single_quote {
-                if bytes[i] == b'\'' {
-                    // Check if next char is also a quote (escaped quote)
-                    if i + 1 < len && bytes[i + 1] == b'\'' {
-                        // Skip the escaped quote pair
-                        i += 2;
-                        continue;
-                    } else {
-                        // End of single-quoted string
-                        in_single_quote = false;
-                        i += 1;
-                        continue;
-                    }
-                }
-                i += 1;
-                continue;
-            }
-
-            // End block comment
-            if in_block_comment {
-                if i + 1 < len && bytes[i] == b'*' && bytes[i + 1] == b'/' {
-                    in_block_comment = false;
-                    i += 2;
-                    continue;
-                }
-                i += 1;
-                continue;
-            }
-
-            // End line comment on newline
-            if in_line_comment {
-                if bytes[i] == b'\n' {
-                    in_line_comment = false;
-                }
-                i += 1;
-                continue;
-            }
-
-            // Detect start of block comment
-            if i + 1 < len && bytes[i] == b'/' && bytes[i + 1] == b'*' {
-                in_block_comment = true;
-                i += 2;
-                continue;
-            }
-
-            // Detect start of line comment
-            if i + 1 < len && bytes[i] == b'-' && bytes[i + 1] == b'-' {
-                in_line_comment = true;
-                i += 2;
-                continue;
-            }
-
-            // Detect start of single-quoted string
-            if bytes[i] == b'\'' {
-                in_single_quote = true;
-                single_quote_count += 1;
-                i += 1;
-                continue;
-            }
-
-            // Detect start of double-quoted string
-            if bytes[i] == b'"' {
-                if first_double_quote_pos.is_none() {
-                    first_double_quote_pos = Some(i);
-                }
-                double_quote_count += 1;
-                // Scan to end of double-quoted string
-                i += 1;
-                while i < len && bytes[i] != b'"' {
-                    i += 1;
-                }
-                // Skip the closing quote
-                if i < len {
-                    i += 1;
-                }
-                continue;
-            }
-
-            i += 1;
+        let has_two_styles = matches!(ctx.dialect.as_deref(), Some("bigquery" | "mysql"));
+        if !has_two_styles || is_template(ctx) {
+            return Vec::new();
         }
-
-        if single_quote_count > 0 && double_quote_count > 0 {
-            // Compute line/col from the position of the first double-quoted string
-            let pos = first_double_quote_pos.unwrap_or(0);
-            let (line, col) = line_col(src, pos);
-            vec![Diagnostic {
-                rule: self.name(),
-                message:
-                    "Mixed string quote styles detected \u{2014} use single quotes consistently for string literals"
-                        .to_string(),
-                line,
-                col,
-            }]
-        } else {
-            Vec::new()
-        }
+        let first_with = |quote| {
+            ctx.tokens().iter().find(|token| {
+                token.kind == TokenKind::String && token.text(&ctx.source).starts_with(quote)
+            })
+        };
+        let (Some(_), Some(double_quoted)) = (first_with('\''), first_with('"')) else {
+            return Vec::new();
+        };
+        let (line, col) = line_col(&ctx.source, double_quoted.start);
+        vec![Diagnostic {
+            rule: self.name(),
+            message: "Mixed string quote styles detected \u{2014} use single quotes consistently for string literals".to_string(),
+            line,
+            col,
+        }]
     }
 }

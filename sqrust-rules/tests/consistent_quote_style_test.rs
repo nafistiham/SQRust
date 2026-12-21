@@ -2,7 +2,7 @@ use sqrust_core::{FileContext, Rule};
 use sqrust_rules::layout::consistent_quote_style::ConsistentQuoteStyle;
 
 fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
-    let ctx = FileContext::from_source(sql, "test.sql");
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some("bigquery"));
     ConsistentQuoteStyle.check(&ctx)
 }
 
@@ -103,4 +103,31 @@ fn violation_message_is_correct() {
 fn violation_rule_name_is_correct() {
     let diags = check("SELECT 'hello', \"world\" FROM t");
     assert_eq!(diags[0].rule, "Layout/ConsistentQuoteStyle");
+}
+
+#[test]
+fn double_quotes_hold_a_name_in_other_dialects() {
+    let sql = "SELECT \"Name\"\nFROM users\nWHERE city = 'Oslo';\n";
+    for dialect in [None, Some("ansi"), Some("postgres"), Some("snowflake"), Some("duckdb")] {
+        let ctx = FileContext::from_source_with_dialect(sql, "test.sql", dialect);
+        assert!(ConsistentQuoteStyle.check(&ctx).is_empty(), "{dialect:?}");
+    }
+}
+
+#[test]
+fn mysql_is_checked_and_backticks_are_not_strings() {
+    let check = |sql| {
+        let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some("mysql"));
+        ConsistentQuoteStyle.check(&ctx)
+    };
+    let diags = check("SELECT 'a',\n  \"b\"");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 3));
+    assert!(check("SELECT `a`, 'it\\'s \"b\"'").is_empty());
+}
+
+#[test]
+fn dbt_model_no_violation() {
+    let sql = "{{ config(materialized=\"table\") }}\nSELECT * FROM {{ ref(\"a\") }} WHERE b = 'c'\n";
+    assert!(check(sql).is_empty());
 }
