@@ -1,4 +1,4 @@
-use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
+use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule};
 
 pub struct UseCurrentDate;
 
@@ -8,7 +8,7 @@ impl Rule for UseCurrentDate {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        find_violations(&ctx.source, ctx.skip_map(), self.name())
+        find_violations(ctx, self.name())
     }
 }
 
@@ -21,45 +21,47 @@ enum MatchMode {
 }
 
 struct FunctionPattern {
-    keyword: &'static [u8],
+    keyword: &'static str,
     message: &'static str,
     mode: MatchMode,
 }
 
 const PATTERNS: &[FunctionPattern] = &[
     FunctionPattern {
-        keyword: b"SYSDATETIMEOFFSET",
+        keyword: "SYSDATETIMEOFFSET",
         message: "SYSDATETIMEOFFSET() is SQL Server-specific; use CURRENT_TIMESTAMP for standard SQL",
         mode: MatchMode::RequiresParen,
     },
     FunctionPattern {
-        keyword: b"SYSDATETIME",
+        keyword: "SYSDATETIME",
         message: "SYSDATETIME() is SQL Server-specific; use CURRENT_TIMESTAMP for standard SQL",
         mode: MatchMode::RequiresParen,
     },
     FunctionPattern {
-        keyword: b"GETUTCDATE",
+        keyword: "GETUTCDATE",
         message: "GETUTCDATE() is SQL Server-specific; use CURRENT_TIMESTAMP AT TIME ZONE 'UTC' for standard SQL",
         mode: MatchMode::RequiresParen,
     },
     FunctionPattern {
-        keyword: b"GETDATE",
+        keyword: "GETDATE",
         message: "GETDATE() is SQL Server-specific; use CURRENT_TIMESTAMP for standard SQL",
         mode: MatchMode::RequiresParen,
     },
     FunctionPattern {
-        keyword: b"SYSDATE",
+        keyword: "SYSDATE",
         message: "SYSDATE is Oracle-specific; use CURRENT_DATE or CURRENT_TIMESTAMP for standard SQL",
         mode: MatchMode::WordBoundaryOnly,
     },
     FunctionPattern {
-        keyword: b"NOW",
+        keyword: "NOW",
         message: "NOW() is MySQL/PostgreSQL-specific; use CURRENT_TIMESTAMP for standard SQL",
         mode: MatchMode::RequiresParen,
     },
 ];
 
-fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec<Diagnostic> {
+fn find_violations(ctx: &FileContext, rule_name: &'static str) -> Vec<Diagnostic> {
+    let source = &ctx.source;
+    let skip = ctx.skip_map();
     let bytes = source.as_bytes();
     let len = bytes.len();
 
@@ -91,7 +93,7 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
                 continue;
             }
 
-            if !bytes[i..i + kw_len].eq_ignore_ascii_case(pattern.keyword) {
+            if !bytes[i..i + kw_len].eq_ignore_ascii_case(pattern.keyword.as_bytes()) {
                 continue;
             }
 
@@ -117,6 +119,10 @@ fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec
                         continue;
                     }
                 }
+            }
+
+            if super::is_native(ctx, pattern.keyword) {
+                continue;
             }
 
             let (line, col) = line_col(source, i);

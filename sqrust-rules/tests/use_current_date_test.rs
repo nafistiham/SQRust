@@ -184,3 +184,24 @@ fn line_col_is_nonzero() {
     assert!(diags[0].line >= 1);
     assert!(diags[0].col >= 1);
 }
+
+/// Check the way a user of this dialect would.
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    assert_eq!(ctx.parse_errors, Vec::<String>::new(), "{sql}");
+    UseCurrentDate.check(&ctx)
+}
+
+#[test]
+fn each_function_is_native_somewhere_else() {
+    let sql = "SELECT NOW(), GETDATE(), SYSDATE() FROM t";
+    for (dialect, count) in [
+        ("bigquery", 3),
+        ("duckdb", 2),
+        ("mysql", 1),
+        ("postgres", 2),
+        ("snowflake", 1),
+    ] {
+        assert_eq!(check_in(dialect, sql).len(), count, "{dialect}");
+    }
+}
