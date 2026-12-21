@@ -82,3 +82,28 @@ fn asc_in_string_not_counted() {
 fn no_order_by_no_violation() {
     assert!(check("SELECT * FROM t WHERE id > 1").is_empty());
 }
+
+#[test]
+fn a_direction_is_seen_before_comments_and_window_frames() {
+    let queries = [
+        "SELECT d, SUM(x) OVER (PARTITION BY r ORDER BY y DESC, d ASC ROWS BETWEEN 6 PRECEDING AND CURRENT ROW) AS s FROM t",
+        "SELECT SUM(x) OVER (ORDER BY y DESC, d ASC NULLS LAST RANGE UNBOUNDED PRECEDING) AS s FROM t",
+        "SELECT id FROM orders ORDER BY\n  created_at DESC, -- newest first\n  id ASC -- tie breaker\n;",
+        "SELECT id FROM orders ORDER BY created_at DESC /* newest */, id ASC FOR UPDATE",
+        "SELECT GROUP_CONCAT(a ORDER BY b DESC, c ASC SEPARATOR ', ') AS s FROM t",
+    ];
+    for sql in queries {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn a_function_without_direction_is_noticed() {
+    let queries = [
+        "SELECT a FROM t ORDER BY LOWER(a), b DESC",
+        "SELECT SUM(a) OVER (ORDER BY b DESC, c ROWS UNBOUNDED PRECEDING) FROM t",
+    ];
+    for sql in queries {
+        assert_eq!(check(sql).len(), 1, "{sql}");
+    }
+}

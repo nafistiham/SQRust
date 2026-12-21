@@ -91,3 +91,27 @@ fn correct_message_text() {
         "Avoid positional GROUP BY references; use column names"
     );
 }
+
+#[test]
+fn a_number_after_the_list_is_not_a_position() {
+    let queries = [
+        "WITH a AS (SELECT id FROM orders GROUP BY id) SELECT id FROM a WHERE id IN (1, 2, 3)",
+        "SELECT a, SUM(b) OVER (PARTITION BY c) FROM t GROUP BY a, COALESCE(b, 1), 2 + c",
+    ];
+    for sql in queries {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn a_position_at_the_end_of_a_subquery_is_reported() {
+    let queries = [
+        "WITH a AS (SELECT region, COUNT(*) AS n FROM orders GROUP BY 1) SELECT region, n FROM a",
+        "SELECT a FROM t GROUP BY 1 QUALIFY RANK() OVER (ORDER BY a) = 1",
+        "SELECT a FROM t GROUP /* x */ BY a, /* y */ 2 -- z\n",
+        "SELECT a FROM t GROUP BY 1 WITH ROLLUP",
+    ];
+    for sql in queries {
+        assert_eq!(check(sql).len(), 1, "{sql}");
+    }
+}

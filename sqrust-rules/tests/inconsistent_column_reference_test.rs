@@ -82,3 +82,10 @@ fn no_order_by_no_violation() {
 fn no_group_by_no_violation() {
     assert!(check("SELECT * FROM t").is_empty());
 }
+
+#[test]
+fn position_is_that_of_the_list() {
+    let diags = check("SELECT a, b FROM t GROUP BY 1, 2 ORDER BY 1;\nSELECT a, b FROM t GROUP BY 1, b ORDER BY a, 2 DESC NULLS LAST");
+    let places: Vec<_> = diags.iter().map(|d| (d.line, d.col)).collect();
+    assert_eq!(places, [(2, 20), (2, 34)]);
+}

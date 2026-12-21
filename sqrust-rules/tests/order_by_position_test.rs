@@ -85,3 +85,27 @@ fn multi_digit_integer_flagged() {
 fn col1_identifier_not_flagged() {
     assert!(check("SELECT col1 FROM t ORDER BY col1").is_empty());
 }
+
+#[test]
+fn a_number_after_the_list_is_not_a_position() {
+    let queries = [
+        "SELECT ROW_NUMBER() OVER (PARTITION BY a ORDER BY ts DESC) AS n FROM t WHERE status IN (1, 2, 3)",
+        "SELECT a FROM t ORDER BY a LIMIT 5, 10",
+    ];
+    for sql in queries {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn a_position_before_another_clause_is_reported() {
+    let queries = [
+        "SELECT a FROM t ORDER BY 1 OFFSET 10",
+        "SELECT a FROM t ORDER BY 1 FETCH FIRST 5 ROWS ONLY",
+        "SELECT a FROM t ORDER BY 1 DESC NULLS LAST",
+        "SELECT a FROM (SELECT a FROM t ORDER BY 1) AS s",
+    ];
+    for sql in queries {
+        assert_eq!(check(sql).len(), 1, "{sql}");
+    }
+}

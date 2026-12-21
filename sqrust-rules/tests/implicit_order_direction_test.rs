@@ -89,3 +89,25 @@ fn order_by_position_no_direction_violation() {
     let d = check("SELECT a FROM t ORDER BY 1");
     assert_eq!(d.len(), 1);
 }
+
+#[test]
+fn a_direction_is_seen_before_comments_and_window_frames() {
+    let queries = [
+        "SELECT d, SUM(x) OVER (PARTITION BY r ORDER BY y DESC, d ASC ROWS BETWEEN 6 PRECEDING AND CURRENT ROW) AS s FROM t",
+        "SELECT SUM(x) OVER (ORDER BY y DESC, d ASC NULLS LAST RANGE UNBOUNDED PRECEDING) AS s FROM t",
+        "SELECT id FROM orders ORDER BY\n  created_at DESC, -- newest first\n  id ASC -- tie breaker\n;",
+        "SELECT id FROM orders ORDER BY created_at DESC /* newest */, id ASC FOR UPDATE",
+        "SELECT GROUP_CONCAT(a ORDER BY b DESC, c ASC SEPARATOR ', ') AS s FROM t",
+    ];
+    for sql in queries {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn position_is_that_of_the_item() {
+    // A template may write the direction itself.
+    let diags = check("SELECT a FROM t ORDER BY range, /* b */ t.rows, LOWER(c),\n  {{ d }}, e");
+    let places: Vec<_> = diags.iter().map(|d| (d.line, d.col)).collect();
+    assert_eq!(places, [(1, 26), (1, 41), (1, 49), (2, 12)]);
+}

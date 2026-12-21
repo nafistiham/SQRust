@@ -114,3 +114,36 @@ fn nulls_last_case_insensitive_no_violation() {
     let diags = check("SELECT * FROM t ORDER BY name nulls last");
     assert!(diags.is_empty());
 }
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    NullsOrdering.check(&ctx)
+}
+
+#[test]
+fn mysql_has_no_nulls_first() {
+    assert!(check_in("mysql", "SELECT id FROM t ORDER BY id ASC").is_empty());
+    assert_eq!(
+        check_in("postgres", "SELECT id FROM t ORDER BY id ASC").len(),
+        1
+    );
+}
+
+#[test]
+fn order_by_in_a_comment_is_ignored() {
+    assert!(check("-- ORDER BY removed for speed\nSELECT id FROM t").is_empty());
+}
+
+#[test]
+fn an_apostrophe_in_a_comment_hides_nothing() {
+    let diags = check("-- don't sort twice\nSELECT id FROM t ORDER BY id ASC");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 18));
+}
+
+#[test]
+fn each_order_by_needs_its_own_nulls() {
+    let diags = check("SELECT RANK() OVER (ORDER BY a) AS r FROM t ORDER BY a NULLS LAST");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (1, 21));
+}
