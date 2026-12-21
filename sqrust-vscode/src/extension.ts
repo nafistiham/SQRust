@@ -20,7 +20,12 @@ const debounceTimers = new Map<string, ReturnType<typeof setTimeout>>();
 /** Active child processes keyed by file URI string (or "folder:" and one). */
 const activeProcs = new Map<string, child_process.ChildProcess>();
 
+/** Failures the user has been told about. */
+const shownFailures = new Set<string>();
+
 const DEBOUNCE_MS = 300;
+
+const INSTALL_URL = "https://github.com/nafistiham/SQRust#install";
 
 export function activate(context: vscode.ExtensionContext): void {
   diagnosticCollection = vscode.languages.createDiagnosticCollection("sqrust");
@@ -357,12 +362,25 @@ function isNotFound(err: Error): boolean {
   return (err as NodeJS.ErrnoException).code === "ENOENT";
 }
 
-function reportFailure(error: Error): void {
-  if (isNotFound(error)) {
-    vscode.window.showErrorMessage(
-      `SQRust: '${getExecutablePath()}' not found. Install with: brew install nafistiham/tap/sqrust`
-    );
-  } else {
-    outputChannel.appendLine(`[error] ${error.message}`);
+/**
+ * Show why sqrust didn't run. The same problem usually affects every file, so
+ * each message appears once until the settings change.
+ */
+async function reportFailure(error: Error): Promise<void> {
+  outputChannel.appendLine(`[error] ${error.message}`);
+  const message = isNotFound(error)
+    ? `SQRust: '${getExecutablePath()}' was not found. Install it, or set sqrust.executablePath.`
+    : `SQRust could not check this project: ${error.message}`;
+  if (shownFailures.has(message)) {
+    return;
+  }
+  shownFailures.add(message);
+
+  const action = isNotFound(error) ? "How to install" : "Show output";
+  const chosen = await vscode.window.showErrorMessage(message, action);
+  if (chosen === "How to install") {
+    vscode.env.openExternal(vscode.Uri.parse(INSTALL_URL));
+  } else if (chosen === "Show output") {
+    outputChannel.show();
   }
 }
