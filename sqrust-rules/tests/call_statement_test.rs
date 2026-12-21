@@ -93,3 +93,9 @@ fn empty_file_no_violation() {
     let results = check("");
     assert_eq!(results.len(), 0);
 }
+
+#[test]
+fn call_in_block_comment_no_violation() {
+    let results = check("/* call a stored procedure */\nSELECT id FROM users;");
+    assert!(results.is_empty());
+}
