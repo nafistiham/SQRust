@@ -151,3 +151,37 @@ fn multiple_aliases_in_non_first_branch() {
     // Two aliases in the second branch — two violations.
     assert_eq!(diags.len(), 2);
 }
+
+// ── by dialect ───────────────────────────────────────────────────────────────
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    assert!(ctx.parse_errors.is_empty(), "{:?}", ctx.parse_errors);
+    UnionColumnAlias.check(&ctx)
+}
+
+#[test]
+fn union_by_name_no_violation() {
+    for quantifier in ["BY NAME", "ALL BY NAME", "DISTINCT BY NAME"] {
+        let sql = format!("SELECT 1 AS x UNION {quantifier} SELECT 2 AS y;");
+        assert!(check_in("duckdb", &sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn union_by_name_inside_a_branch_keeps_its_aliases() {
+    let sql = "SELECT 1 AS x UNION ALL (SELECT 2 AS y UNION ALL BY NAME SELECT 3 AS y)";
+    assert!(check_in("duckdb", sql).is_empty());
+    let sql = "SELECT 1 AS x UNION ALL SELECT 2 AS y UNION ALL BY NAME SELECT 3 AS x";
+    let diags = check_in("duckdb", sql);
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (1, 37));
+}
+
+#[test]
+fn position_is_the_alias() {
+    let sql = "SELECT 1 AS x UNION ALL SELECT 2 AS x, 3 AS \"Long Alias\";\n\
+               SELECT 'a' AS 'x' UNION\nSELECT 'x' AS 'x'";
+    let positions: Vec<_> = check(sql).iter().map(|d| (d.line, d.col)).collect();
+    assert_eq!(positions, [(1, 37), (1, 45), (3, 15)]);
+}
