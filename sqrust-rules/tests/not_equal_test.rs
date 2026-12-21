@@ -116,3 +116,14 @@ fn backtick_identifiers_and_jinja_are_preserved() {
     assert_eq!(NotEqual.check(&ctx).len(), 1);
     assert_eq!(NotEqual.fix(&ctx).unwrap(), "SELECT `a!=b` FROM t WHERE x <> 1");
 }
+
+#[test]
+fn dollar_quoted_string_is_left_alone() {
+    let sql = "SELECT $$a != b$$ FROM t WHERE c != d";
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some("postgres"));
+    assert_eq!(NotEqual.check(&ctx).len(), 1);
+    assert_eq!(
+        NotEqual.fix(&ctx).as_deref(),
+        Some("SELECT $$a != b$$ FROM t WHERE c <> d")
+    );
+}
