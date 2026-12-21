@@ -121,3 +121,21 @@ fn fix_handles_multiple_runs() {
     let fixed = MaxBlankLines::default().fix(&c).expect("fix should return Some");
     assert_eq!(fixed, "SELECT 1;\n\nSELECT 2;\n\nSELECT 3;\n");
 }
+
+#[test]
+fn blank_lines_inside_strings_and_comments_are_content() {
+    for sql in ["SELECT 'a\n\n\n\nb'\n", "/* a\n\n\n\nb */\nSELECT 1\n"] {
+        let c = ctx(sql);
+        assert!(MaxBlankLines::default().check(&c).is_empty(), "{sql:?}");
+        assert_eq!(MaxBlankLines::default().fix(&c), None, "{sql:?}");
+    }
+}
+
+#[test]
+fn fix_keeps_windows_line_endings() {
+    let c = ctx("SELECT 1;\r\n\r\n\r\n\r\nSELECT 2;\r\n");
+    assert_eq!(
+        MaxBlankLines::default().fix(&c).as_deref(),
+        Some("SELECT 1;\r\n\r\nSELECT 2;\r\n")
+    );
+}
