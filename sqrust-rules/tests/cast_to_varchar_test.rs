@@ -101,3 +101,31 @@ fn cast_to_char_no_length_violation() {
     let diags = check("SELECT CAST(x AS CHAR) FROM t");
     assert_eq!(diags.len(), 1);
 }
+
+#[test]
+fn views_new_tables_and_inserts_are_checked() {
+    let query = "SELECT CAST(a AS VARCHAR) AS x FROM t";
+    for start in [
+        "",
+        "CREATE VIEW v AS ",
+        "CREATE TABLE v AS ",
+        "INSERT INTO v ",
+    ] {
+        assert_eq!(check(&format!("{start}{query}")).len(), 1, "{start}");
+    }
+}
+
+#[test]
+fn position_is_that_of_the_offending_part() {
+    let diags = check(
+        "SELECT CAST(a AS INT) AS x, 'CAST' AS y FROM t;\nSELECT CAST(a AS VARCHAR) AS x FROM t",
+    );
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 8));
+}
+
+#[test]
+fn is_off_by_default() {
+    // CastWithoutLength reports the same casts.
+    assert!(!CastToVarchar.enabled_by_default());
+}
