@@ -14,6 +14,10 @@ impl Rule for NvlFunction {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
+        // NVL and NVL2 come as a pair.
+        if super::is_native(ctx, "NVL") {
+            return Vec::new();
+        }
         find_violations(&ctx.source, ctx.skip_map(), self.name())
     }
 }
