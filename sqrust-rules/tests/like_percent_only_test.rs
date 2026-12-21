@@ -104,7 +104,7 @@ fn not_like_single_percent_message_is_correct() {
     let diags = check("SELECT * FROM t WHERE col NOT LIKE '%'");
     assert_eq!(
         diags[0].message,
-        "NOT LIKE '%' matches nothing; use IS NULL instead"
+        "NOT LIKE '%' is never true, not even for NULL; check the intended condition"
     );
 }
 
@@ -115,4 +115,16 @@ fn not_like_col_points_to_like_keyword() {
     //  LIKE starts at col 31
     assert_eq!(diags[0].line, 1);
     assert_eq!(diags[0].col, 31);
+}
+
+#[test]
+fn not_like_across_lines_gets_its_own_message() {
+    let diags = check("SELECT * FROM t WHERE col NOT\n  LIKE '%'");
+    assert_eq!(diags.len(), 1);
+    assert!(diags[0].message.starts_with("NOT LIKE"));
+}
+
+#[test]
+fn a_pattern_that_goes_on_after_the_literal() {
+    assert!(check("SELECT * FROM t WHERE col LIKE '%' || q || '%'").is_empty());
 }

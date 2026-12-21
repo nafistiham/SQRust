@@ -72,11 +72,11 @@ fn two_like_tautologies_two_violations() {
 }
 
 #[test]
-fn message_mentions_matches_everything_or_no_op() {
+fn message_mentions_every_value() {
     let diags = check("SELECT * FROM t WHERE name LIKE '%'");
     let msg = &diags[0].message;
     assert!(
-        msg.contains("matches everything") || msg.contains("no-op"),
+        msg.contains("true for every value except NULL"),
         "message was: {msg}"
     );
 }
@@ -117,4 +117,22 @@ fn ilike_percent_only_points_to_ilike_keyword() {
     let diags = check("SELECT * FROM t WHERE name ILIKE '%'");
     assert_eq!(diags[0].line, 1);
     assert_eq!(diags[0].col, 28);
+}
+
+#[test]
+fn message_keeps_the_null_filter() {
+    let diags = check("SELECT id FROM users WHERE name LIKE '%';");
+    assert_eq!(diags.len(), 1);
+    assert!(diags[0].message.contains("use IS NOT NULL"));
+}
+
+#[test]
+fn not_ilike_is_no_tautology() {
+    assert!(check("SELECT * FROM t WHERE name NOT ILIKE '%'").is_empty());
+    assert!(check("SELECT * FROM t WHERE name NOT /* x */ LIKE '%'").is_empty());
+}
+
+#[test]
+fn a_pattern_that_goes_on_after_the_literal() {
+    assert!(check("SELECT * FROM t WHERE name LIKE '%' || q || '%'").is_empty());
 }

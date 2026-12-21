@@ -1,124 +1,6 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, Token};
 
 pub struct LikePercentOnly;
-
-/// Checks whether `bytes[offset..]` starts with `pattern` case-insensitively,
-/// with word boundary checks before (caller ensures) and after.
-fn keyword_at(bytes: &[u8], offset: usize, pattern: &[u8]) -> bool {
-    let end = offset + pattern.len();
-    if end > bytes.len() {
-        return false;
-    }
-    // Word boundary before
-    if offset > 0 && (bytes[offset - 1].is_ascii_alphanumeric() || bytes[offset - 1] == b'_') {
-        return false;
-    }
-    let matches = bytes[offset..end]
-        .iter()
-        .zip(pattern.iter())
-        .all(|(&a, &b)| a.eq_ignore_ascii_case(&b));
-    if !matches {
-        return false;
-    }
-    // Word boundary after
-    if end < bytes.len() && (bytes[end].is_ascii_alphanumeric() || bytes[end] == b'_') {
-        return false;
-    }
-    true
-}
-
-/// Describes one match found in the source.
-struct Match {
-    /// Byte offset of the `LIKE` keyword.
-    like_offset: usize,
-    /// Whether `NOT LIKE` was matched.
-    is_not_like: bool,
-}
-
-/// Scans `source` for `LIKE '%'` and `NOT LIKE '%'` outside strings/comments.
-/// The pattern `'%'` must be exactly one percent sign.
-fn find_matches(source: &str, skip: &[bool]) -> Vec<Match> {
-    let bytes = source.as_bytes();
-    let len = bytes.len();
-    let mut results = Vec::new();
-    let mut i = 0;
-
-    while i < len {
-        if skip[i] {
-            i += 1;
-            continue;
-        }
-
-        // Check for `NOT` keyword
-        if keyword_at(bytes, i, b"NOT") {
-            let mut j = i + 3; // past "NOT"
-            while j < len && (bytes[j] == b' ' || bytes[j] == b'\t') {
-                j += 1;
-            }
-            // LIKE keyword must not be inside a skipped region
-            if j < len && !skip[j] && keyword_at(bytes, j, b"LIKE") {
-                let like_offset = j;
-                let mut k = j + 4; // past "LIKE"
-                while k < len && (bytes[k] == b' ' || bytes[k] == b'\t') {
-                    k += 1;
-                }
-                // Do not guard with skip[k] here: the opening `'` of the LIKE
-                // argument is marked as skip=true by build_skip (it starts a
-                // string), but it is not inside a comment or prior string.
-                if k < len {
-                    if let Some(()) = check_single_percent_pattern(bytes, k) {
-                        results.push(Match { like_offset, is_not_like: true });
-                        i = k + 1;
-                        continue;
-                    }
-                }
-            }
-        }
-
-        // Check for plain `LIKE` keyword
-        if keyword_at(bytes, i, b"LIKE") {
-            let like_offset = i;
-            let mut j = i + 4; // past "LIKE"
-            while j < len && (bytes[j] == b' ' || bytes[j] == b'\t') {
-                j += 1;
-            }
-            // Same reasoning: don't guard with skip[j] for the opening quote.
-            if j < len {
-                if let Some(()) = check_single_percent_pattern(bytes, j) {
-                    results.push(Match { like_offset, is_not_like: false });
-                    i = j + 1;
-                    continue;
-                }
-            }
-        }
-
-        i += 1;
-    }
-
-    results
-}
-
-/// Given the position of `'`, checks whether the content is exactly `%`
-/// (a single percent sign, nothing else inside the quotes).
-/// Returns `Some(())` if matched, `None` otherwise.
-///
-/// Note: does not consult the skip table because the opening quote of a LIKE
-/// argument is legitimately marked as a string delimiter by build_skip.
-fn check_single_percent_pattern(bytes: &[u8], open_quote: usize) -> Option<()> {
-    if bytes[open_quote] != b'\'' {
-        return None;
-    }
-    // After opening quote there must be exactly one `%` then a closing `'`
-    let percent_pos = open_quote + 1;
-    let close_pos = open_quote + 2;
-    if close_pos >= bytes.len() {
-        return None;
-    }
-    if bytes[percent_pos] == b'%' && bytes[close_pos] == b'\'' {
-        return Some(());
-    }
-    None
-}
 
 impl Rule for LikePercentOnly {
     fn name(&self) -> &'static str {
@@ -130,26 +12,59 @@ impl Rule for LikePercentOnly {
             return Vec::new();
         }
 
-        let source = &ctx.source;
-        let skip = ctx.skip_map();
-        let matches = find_matches(source, skip);
-
-        matches
-            .into_iter()
-            .map(|m| {
-                let (line, col) = line_col(source, m.like_offset);
-                let message = if m.is_not_like {
-                    "NOT LIKE '%' matches nothing; use IS NULL instead".to_string()
+        likes(ctx)
+            .filter(|like| !like.ignores_case && like.pattern == "%")
+            .map(|like| {
+                let (line, col) = line_col(&ctx.source, like.keyword.start);
+                let message = if like.is_negated {
+                    "NOT LIKE '%' is never true, not even for NULL; check the intended condition"
                 } else {
-                    "LIKE '%' matches everything; use IS NOT NULL instead".to_string()
+                    "LIKE '%' matches everything; use IS NOT NULL instead"
                 };
                 Diagnostic {
                     rule: self.name(),
-                    message,
+                    message: message.to_string(),
                     line,
                     col,
                 }
             })
             .collect()
     }
+}
+
+/// A `[NOT] LIKE` or `[NOT] ILIKE` whose whole pattern is one string literal.
+pub(super) struct Like<'a> {
+    pub keyword: &'a Token,
+    /// The text between the quotes.
+    pub pattern: &'a str,
+    pub is_negated: bool,
+    /// It is an `ILIKE`.
+    pub ignores_case: bool,
+}
+
+pub(super) fn likes(ctx: &FileContext) -> impl Iterator<Item = Like<'_>> {
+    let source = &ctx.source;
+    let tokens = ctx.tokens();
+    tokens.windows(2).enumerate().filter_map(move |(i, pair)| {
+        let ignores_case = pair[0].is_word(source, "ILIKE");
+        if !ignores_case && !pair[0].is_word(source, "LIKE") {
+            return None;
+        }
+        // In `LIKE '%' || name || '%'` the literal is only the first part.
+        let goes_on = tokens
+            .get(i + 2)
+            .is_some_and(|next| next.is_symbol(source, '|') || next.is_symbol(source, '+'));
+        if goes_on {
+            return None;
+        }
+        Some(Like {
+            keyword: &pair[0],
+            pattern: pair[1]
+                .text(source)
+                .strip_prefix('\'')?
+                .strip_suffix('\'')?,
+            is_negated: i > 0 && tokens[i - 1].is_word(source, "NOT"),
+            ignores_case,
+        })
+    })
 }

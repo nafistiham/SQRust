@@ -52,10 +52,10 @@ fn not_like_without_wildcard_one_violation() {
 }
 
 #[test]
-fn ilike_without_wildcard_one_violation() {
-    // ILIKE is case-insensitive LIKE — still flag if no wildcard
+fn ilike_without_wildcard_no_violation() {
+    // ILIKE 'foo' also matches 'FOO', which = 'foo' doesn't.
     let diags = check("SELECT * FROM t WHERE name ILIKE 'foo'");
-    assert_eq!(diags.len(), 1);
+    assert!(diags.is_empty());
 }
 
 #[test]
@@ -112,4 +112,18 @@ fn like_points_to_like_keyword() {
     let diags = check("SELECT * FROM t WHERE name LIKE 'foo'");
     assert_eq!(diags[0].line, 1);
     assert_eq!(diags[0].col, 28);
+}
+
+#[test]
+fn not_like_is_replaced_by_not_equal() {
+    let diags = check("SELECT * FROM t WHERE name NOT LIKE 'foo'");
+    assert_eq!(
+        diags[0].message,
+        "NOT LIKE with no wildcard characters; use <> instead"
+    );
+}
+
+#[test]
+fn a_pattern_that_goes_on_after_the_literal() {
+    assert!(check("SELECT * FROM t WHERE name LIKE 'foo' || '%'").is_empty());
 }
