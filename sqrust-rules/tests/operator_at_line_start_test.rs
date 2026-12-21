@@ -149,3 +149,21 @@ fn col_points_to_start_of_trailing_keyword() {
     let diags = check(sql);
     assert_eq!(diags[0].col, 29);
 }
+
+#[test]
+fn words_in_comments_strings_and_jinja_no_violation() {
+    for sql in [
+        "/* users and\n orders or\n items */\nSELECT 1",
+        "SELECT 'this and\nthat'",
+        "{# users and\n orders #}\nSELECT {{ f(a or\n b) }}",
+    ] {
+        let ctx = FileContext::from_source(sql, "test.sql");
+        assert!(OperatorAtLineStart.check(&ctx).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn leading_operators_no_violation() {
+    let sql = "SELECT id\nFROM users\nWHERE a = 1\n  AND b = 2\n  OR c = 3;\n";
+    assert!(OperatorAtLineStart.check(&FileContext::from_source(sql, "test.sql")).is_empty());
+}
