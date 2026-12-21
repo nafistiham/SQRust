@@ -102,3 +102,16 @@ fn case_in_order_by_one_violation() {
     );
     assert_eq!(diags.len(), 1);
 }
+
+#[test]
+fn quoted_names_outside_ascii_are_checked() {
+    let diags = check("SELECT '1 Μαΐου' AS dates, CASE WHEN \"ενεργός\" THEN 1 END FROM users;");
+    assert_eq!(diags.len(), 1);
+}
+
+#[test]
+fn is_off_by_default_because_unnecessary_else_null_asks_for_the_opposite() {
+    use sqrust_rules::convention::unnecessary_else_null::UnnecessaryElseNull;
+    assert!(!CaseElse.enabled_by_default());
+    assert!(UnnecessaryElseNull.enabled_by_default());
+}
