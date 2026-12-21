@@ -1,5 +1,8 @@
-use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule};
-use sqlparser::ast::{Expr, Function, GroupByExpr, Query, Select, SelectItem, SetExpr, Statement, TableFactor};
+use super::{any_expr, start_of};
+use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqlparser::ast::{
+    Expr, GroupByExpr, Query, Select, SelectItem, SetExpr, Statement, TableFactor,
+};
 
 pub struct MixedAggregateAndColumns;
 
@@ -17,7 +20,7 @@ impl Rule for MixedAggregateAndColumns {
 
         for stmt in &ctx.statements {
             if let Statement::Query(query) = stmt {
-                check_query(query, ctx, &mut diags);
+                check_query(query, &mut diags);
             }
         }
 
@@ -27,34 +30,34 @@ impl Rule for MixedAggregateAndColumns {
 
 // ── AST walking ───────────────────────────────────────────────────────────────
 
-fn check_query(query: &Query, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
+fn check_query(query: &Query, diags: &mut Vec<Diagnostic>) {
     // Visit CTEs.
     if let Some(with) = &query.with {
         for cte in &with.cte_tables {
-            check_query(&cte.query, ctx, diags);
+            check_query(&cte.query, diags);
         }
     }
 
-    check_set_expr(&query.body, ctx, diags);
+    check_set_expr(&query.body, diags);
 }
 
-fn check_set_expr(expr: &SetExpr, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
+fn check_set_expr(expr: &SetExpr, diags: &mut Vec<Diagnostic>) {
     match expr {
         SetExpr::Select(sel) => {
-            check_select(sel, ctx, diags);
+            check_select(sel, diags);
         }
         SetExpr::Query(inner) => {
-            check_query(inner, ctx, diags);
+            check_query(inner, diags);
         }
         SetExpr::SetOperation { left, right, .. } => {
-            check_set_expr(left, ctx, diags);
-            check_set_expr(right, ctx, diags);
+            check_set_expr(left, diags);
+            check_set_expr(right, diags);
         }
         _ => {}
     }
 }
 
-fn check_select(sel: &Select, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
+fn check_select(sel: &Select, diags: &mut Vec<Diagnostic>) {
     // Determine if this SELECT has no GROUP BY clause.
     let has_group_by = match &sel.group_by {
         // GROUP BY ALL is an explicit group-by; skip.
@@ -79,7 +82,7 @@ fn check_select(sel: &Select, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
         }
 
         if has_aggregate && has_bare_column {
-            let (line, col) = find_select_pos(ctx.sql());
+            let (line, col) = start_of(sel.select_token.0.span).unwrap_or((1, 1));
             diags.push(Diagnostic {
                 rule: "Structure/MixedAggregateAndColumns",
                 message:
@@ -93,38 +96,38 @@ fn check_select(sel: &Select, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
 
     // Always recurse into subqueries in FROM/JOIN.
     for twj in &sel.from {
-        check_table_factor(&twj.relation, ctx, diags);
+        check_table_factor(&twj.relation, diags);
         for join in &twj.joins {
-            check_table_factor(&join.relation, ctx, diags);
+            check_table_factor(&join.relation, diags);
         }
     }
 
     // Recurse into subquery expressions in WHERE and SELECT projection.
     if let Some(selection) = &sel.selection {
-        recurse_expr(selection, ctx, diags);
+        recurse_expr(selection, diags);
     }
 
     for item in &sel.projection {
         if let SelectItem::UnnamedExpr(e) | SelectItem::ExprWithAlias { expr: e, .. } = item {
-            recurse_expr(e, ctx, diags);
+            recurse_expr(e, diags);
         }
     }
 }
 
-fn check_table_factor(tf: &TableFactor, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
+fn check_table_factor(tf: &TableFactor, diags: &mut Vec<Diagnostic>) {
     if let TableFactor::Derived { subquery, .. } = tf {
-        check_query(subquery, ctx, diags);
+        check_query(subquery, diags);
     }
 }
 
-fn recurse_expr(expr: &Expr, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
+fn recurse_expr(expr: &Expr, diags: &mut Vec<Diagnostic>) {
     match expr {
-        Expr::Subquery(q) => check_query(q, ctx, diags),
-        Expr::InSubquery { subquery, .. } => check_query(subquery, ctx, diags),
-        Expr::Exists { subquery, .. } => check_query(subquery, ctx, diags),
+        Expr::Subquery(q) => check_query(q, diags),
+        Expr::InSubquery { subquery, .. } => check_query(subquery, diags),
+        Expr::Exists { subquery, .. } => check_query(subquery, diags),
         Expr::BinaryOp { left, right, .. } => {
-            recurse_expr(left, ctx, diags);
-            recurse_expr(right, ctx, diags);
+            recurse_expr(left, diags);
+            recurse_expr(right, diags);
         }
         _ => {}
     }
@@ -147,26 +150,30 @@ const AGGREGATE_FUNCTIONS: &[&str] = &[
     "any_value",
 ];
 
-fn is_aggregate_function(func: &Function) -> bool {
+fn is_aggregate_call(expr: &Expr) -> bool {
+    let Expr::Function(func) = expr else {
+        return false;
+    };
     let name = func
         .name
         .0
         .last()
         .map(|i| i.value.to_ascii_lowercase())
         .unwrap_or_default();
-    AGGREGATE_FUNCTIONS.contains(&name.as_str())
+    // With OVER it is a window function, which keeps every row.
+    func.over.is_none() && AGGREGATE_FUNCTIONS.contains(&name.as_str())
 }
 
 /// Scan a top-level projection expression to classify it as an aggregate call
 /// and/or a bare column reference. Does NOT descend into subqueries.
 fn scan_projection_expr(expr: &Expr, has_aggregate: &mut bool, has_bare_column: &mut bool) {
     match expr {
-        Expr::Function(func) => {
-            if is_aggregate_function(func) {
+        Expr::Function(_) => {
+            // `SUM(SUM(x)) OVER ()` has an aggregate inside the window function.
+            if any_expr(expr, &is_aggregate_call) {
                 *has_aggregate = true;
             }
-            // Function arguments are not bare column refs in the projection sense.
-            // We do not recurse into function args for the purpose of this rule
+            // Function arguments are not bare column refs in the projection sense,
             // because a column inside COUNT(id) is an aggregated column.
         }
         Expr::Identifier(_) | Expr::CompoundIdentifier(_) => {
@@ -188,44 +195,4 @@ fn scan_projection_expr(expr: &Expr, has_aggregate: &mut bool, has_bare_column: 
         // Literals, typed strings, wildcards, etc. are neither aggregates nor bare columns.
         _ => {}
     }
-}
-
-// ── keyword position helper ───────────────────────────────────────────────────
-
-/// Find the first occurrence of `SELECT` (word-boundary, case-insensitive)
-/// in `source`. Returns a 1-indexed (line, col) pair; falls back to (1, 1).
-fn find_select_pos(source: &str) -> (usize, usize) {
-    let bytes = source.as_bytes();
-    let len = bytes.len();
-    let keyword = b"SELECT";
-    let kw_len = keyword.len();
-
-    let mut i = 0;
-    while i + kw_len <= len {
-        // Word boundary before.
-        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
-        if !before_ok {
-            i += 1;
-            continue;
-        }
-
-        // Case-insensitive match.
-        let matches = bytes[i..i + kw_len]
-            .iter()
-            .zip(keyword.iter())
-            .all(|(a, b)| a.eq_ignore_ascii_case(b));
-
-        if matches {
-            // Word boundary after.
-            let after = i + kw_len;
-            let after_ok = after >= len || !is_word_byte(bytes[after]);
-            if after_ok {
-                return line_col(source, i);
-            }
-        }
-
-        i += 1;
-    }
-
-    (1, 1)
 }
