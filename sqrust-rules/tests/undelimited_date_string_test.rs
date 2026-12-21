@@ -98,3 +98,29 @@ fn empty_file_no_violation() {
     let diags = check("");
     assert!(diags.is_empty());
 }
+
+#[test]
+fn a_table_suffix_or_a_given_format_is_fine() {
+    let queries = [
+        "SELECT id FROM `p.d.events_*` WHERE _TABLE_SUFFIX BETWEEN '20240101' AND '20240131'",
+        "SELECT id FROM t WHERE t._TABLE_SUFFIX IN ('20240101', '20240102') OR '20240101' <= _TABLE_SUFFIX",
+        "SELECT PARSE_DATE('%Y%m%d', '20240102') AS d FROM t",
+        "SELECT TO_DATE(COALESCE(a, '20240102'), 'YYYYMMDD') AS d FROM t",
+    ];
+    for sql in queries {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn any_other_use_is_reported() {
+    let queries = [
+        "SELECT TO_DATE('20240102') AS d",
+        "SELECT id FROM t WHERE _TABLE_SUFFIX = 'x' AND d = '20240102'",
+        "SELECT id FROM t WHERE _TABLE_SUFFIX = 'x' AND d IN (SELECT '20240102')",
+        "SELECT TO_DATE('01/02', 'MM/DD') AS a, '20240102' AS b",
+    ];
+    for sql in queries {
+        assert_eq!(check(sql).len(), 1, "{sql}");
+    }
+}

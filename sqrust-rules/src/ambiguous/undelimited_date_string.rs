@@ -1,6 +1,13 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use super::{calls, diagnostics};
+use crate::tree::closing_bracket;
+use sqrust_core::{Diagnostic, FileContext, Rule, Token, TokenKind};
+use std::ops::Range;
 
 pub struct UndelimitedDateString;
+
+/// The part of a BigQuery table name that a wildcard stands for. Those names have
+/// no dashes.
+const TABLE_SUFFIX: &str = "_TABLE_SUFFIX";
 
 impl Rule for UndelimitedDateString {
     fn name(&self) -> &'static str {
@@ -8,88 +15,86 @@ impl Rule for UndelimitedDateString {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        let source = &ctx.source;
-        let bytes = source.as_bytes();
-        let len = bytes.len();
-        let skip = ctx.skip_map();
-
-        let mut diags = Vec::new();
-        let mut i = 0;
-
-        while i < len {
-            // Find a single-quote that begins a string literal.
-            // A string start is detected when: bytes[i] == '\'' AND
-            //   (i == 0 OR skip.is_code(i - 1))
-            if bytes[i] == b'\'' && (i == 0 || skip.is_code(i - 1)) {
-                let str_start = i;
-                i += 1;
-                let content_start = i;
-                // Walk forward while inside the string (skip == true).
-                while i < len && !skip.is_code(i) {
-                    i += 1;
-                }
-                // The closing quote was at i - 1.
-                let content_end = if i > content_start { i - 1 } else { content_start };
-                let content = &bytes[content_start..content_end];
-
-                if let Some((year, month, day)) = detect_compact_date(content) {
-                    let val = std::str::from_utf8(content).unwrap_or("");
-                    let (line, col) = line_col(source, str_start);
-                    diags.push(Diagnostic {
-                        rule: self.name(),
-                        message: format!(
-                            "Date string '{val}' uses compact YYYYMMDD format without separators; \
-                             prefer ISO 8601 with dashes: '{year}-{month}-{day}'"
-                        ),
-                        line,
-                        col,
-                    });
-                }
+        let formatted = formatted_dates(ctx);
+        let mut found = Vec::new();
+        let mut is_table_suffix = false;
+        for (i, token) in ctx.tokens().iter().enumerate() {
+            if !is_in_comparison(ctx, token) {
+                is_table_suffix = token.is_word(&ctx.source, TABLE_SUFFIX);
+            }
+            let text = token.text(&ctx.source).trim_matches(['\'', '"']);
+            if token.kind != TokenKind::String || !is_compact_date(text) {
                 continue;
             }
-            i += 1;
+            let has_format = formatted.iter().any(|range| range.contains(&i));
+            if has_format || is_table_suffix || is_before_suffix(ctx, i) {
+                continue;
+            }
+            let (year, month, day) = (&text[..4], &text[4..6], &text[6..]);
+            let message = format!(
+                "Date string '{text}' uses compact YYYYMMDD format without separators; \
+                 prefer ISO 8601 with dashes: '{year}-{month}-{day}'"
+            );
+            found.push((token.start, message));
         }
-
-        diags
+        diagnostics(ctx, self.name(), found)
     }
 }
 
-/// Returns `Some((year, month, day))` as string slices if the content is
-/// exactly 8 ASCII digits forming a plausible YYYYMMDD date.
-/// Year: 1000–2999, Month: 01–12, Day: 01–31.
-fn detect_compact_date(content: &[u8]) -> Option<(&str, &str, &str)> {
-    if content.len() != 8 {
-        return None;
+/// True for eight digits that can be a year, a month and a day.
+fn is_compact_date(text: &str) -> bool {
+    if text.len() != 8 || !text.bytes().all(|b| b.is_ascii_digit()) {
+        return false;
     }
-    if !content.iter().all(|b| b.is_ascii_digit()) {
-        return None;
-    }
-
-    let year_bytes = &content[0..4];
-    let month_bytes = &content[4..6];
-    let day_bytes = &content[6..8];
-
-    let year: u32 = parse_u32(year_bytes)?;
-    let month: u32 = parse_u32(month_bytes)?;
-    let day: u32 = parse_u32(day_bytes)?;
-
-    if year < 1000 || year > 2999 {
-        return None;
-    }
-    if month < 1 || month > 12 {
-        return None;
-    }
-    if day < 1 || day > 31 {
-        return None;
-    }
-
-    Some((
-        std::str::from_utf8(year_bytes).ok()?,
-        std::str::from_utf8(month_bytes).ok()?,
-        std::str::from_utf8(day_bytes).ok()?,
-    ))
+    let is_in = |part: &str, range: Range<u32>| part.parse().is_ok_and(|n| range.contains(&n));
+    is_in(&text[..4], 1000..3000) && is_in(&text[4..6], 1..13) && is_in(&text[6..], 1..32)
 }
 
-fn parse_u32(bytes: &[u8]) -> Option<u32> {
-    std::str::from_utf8(bytes).ok()?.parse().ok()
+/// True for what can be between a column and a value it is compared with.
+fn is_in_comparison(ctx: &FileContext, token: &Token) -> bool {
+    match token.kind {
+        TokenKind::String => true,
+        TokenKind::Symbol => "=<>!(,".contains(token.text(&ctx.source)),
+        _ => ["BETWEEN", "AND", "IN", "NOT"]
+            .iter()
+            .any(|word| token.is_word(&ctx.source, word)),
+    }
+}
+
+/// True for `'20240101' <= _TABLE_SUFFIX`.
+fn is_before_suffix(ctx: &FileContext, string: usize) -> bool {
+    let mut after = ctx.tokens()[string + 1..].iter();
+    let next = after.find(|token| !"=<>!".contains(token.text(&ctx.source)));
+    next.is_some_and(|token| token.is_word(&ctx.source, TABLE_SUFFIX))
+}
+
+/// The tokens inside each call that parses a date by a format it is given, such
+/// as `TO_DATE('01/02/2024', 'MM/DD/YYYY')`.
+pub(super) fn formatted_dates(ctx: &FileContext) -> Vec<Range<usize>> {
+    const PARSERS: &[&str] = &[
+        "TO_DATE",
+        "TO_TIMESTAMP",
+        "TO_TIMESTAMP_LTZ",
+        "TO_TIMESTAMP_NTZ",
+        "TO_TIMESTAMP_TZ",
+        "TRY_TO_DATE",
+        "TRY_TO_TIMESTAMP",
+        "PARSE_DATE",
+        "PARSE_DATETIME",
+        "PARSE_TIMESTAMP",
+        "STR_TO_DATE",
+        "STRPTIME",
+        "TRY_STRPTIME",
+    ];
+    let tokens = ctx.tokens();
+    let arguments = |name: usize| {
+        let open = name + 1;
+        let inside = open + 1..closing_bracket(&ctx.source, tokens, open)?;
+        let has_format = tokens[inside.clone()]
+            .iter()
+            .any(|t| t.depth == tokens[open].depth + 1 && t.is_symbol(&ctx.source, ','));
+        has_format.then_some(inside)
+    };
+    let names = PARSERS.iter().flat_map(|name| calls(ctx, name));
+    names.filter_map(arguments).collect()
 }

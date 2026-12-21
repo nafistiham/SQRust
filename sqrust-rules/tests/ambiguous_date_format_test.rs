@@ -87,3 +87,25 @@ fn url_like_string_no_violation() {
     // Not a date pattern (three slashes, not two)
     assert!(check("SELECT id FROM t WHERE url = 'http://example.com/path'").is_empty());
 }
+
+#[test]
+fn a_given_format_is_fine() {
+    let queries = [
+        "SELECT TO_DATE('01/02/2024', 'MM/DD/YYYY') AS d FROM t",
+        "SELECT STR_TO_DATE('01/02/2024', '%m/%d/%Y') AS d FROM t",
+    ];
+    for sql in queries {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn no_format_is_reported() {
+    let queries = [
+        "SELECT TO_DATE('01/02/2024') AS d FROM t",
+        "SELECT a FROM t WHERE d = '1/2/24 10:00'",
+    ];
+    for sql in queries {
+        assert_eq!(check(sql).len(), 1, "{sql}");
+    }
+}
