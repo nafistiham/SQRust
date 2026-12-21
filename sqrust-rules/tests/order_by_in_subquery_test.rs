@@ -159,3 +159,28 @@ fn top_level_order_by_nested_no_order_by_no_violation() {
     );
     assert!(diags.is_empty());
 }
+
+// ── by dialect ───────────────────────────────────────────────────────────────
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    assert!(ctx.parse_errors.is_empty(), "{:?}", ctx.parse_errors);
+    OrderByInSubquery.check(&ctx)
+}
+
+#[test]
+fn order_by_that_picks_rows_no_violation() {
+    let sql = "SELECT id FROM (SELECT id FROM orders ORDER BY amount DESC FETCH FIRST 1 ROW ONLY) AS top_order;";
+    assert!(check_in("ansi", sql).is_empty());
+    let sql = "SELECT id FROM (SELECT DISTINCT ON (id) id, day FROM t ORDER BY id, day DESC) AS latest";
+    assert!(check_in("postgres", sql).is_empty());
+}
+
+#[test]
+fn position_is_the_order_by_of_the_subquery() {
+    let sql = "SELECT id FROM (SELECT id FROM a ORDER BY id LIMIT 1) x\n\
+               JOIN (SELECT id FROM b ORDER /* sorting */\nBY id) y ON x.id = y.id ORDER BY 1;";
+    let diags = check(sql);
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 24));
+}

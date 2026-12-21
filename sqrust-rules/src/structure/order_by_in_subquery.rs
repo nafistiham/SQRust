@@ -1,4 +1,6 @@
-use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
+use super::clause_position;
+use super::order_by_in_cte::order_decides_rows;
+use sqrust_core::{Diagnostic, FileContext, Rule};
 use sqlparser::ast::{Expr, Query, Select, SelectItem, SetExpr, Statement, TableFactor};
 
 pub struct OrderByInSubquery;
@@ -46,13 +48,12 @@ fn check_top_level_query(query: &Query, ctx: &FileContext, diags: &mut Vec<Diagn
     check_set_expr_for_subqueries(&query.body, ctx, diags);
 }
 
-/// Check an inner (subquery) Query: flag if it has ORDER BY without LIMIT/OFFSET,
+/// Check an inner (subquery) Query: flag if it has an ORDER BY that only sorts,
 /// then recurse into its own subqueries.
 fn check_inner_query(query: &Query, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
-    // Flag if ORDER BY present and no LIMIT and no OFFSET.
     if let Some(order_by) = &query.order_by {
-        if !order_by.exprs.is_empty() && query.limit.is_none() && query.offset.is_none() {
-            let (line, col) = find_keyword_pos(ctx.sql(), ctx.skip_map(), "ORDER BY");
+        if !order_by.exprs.is_empty() && !order_decides_rows(query) {
+            let (line, col) = clause_position(ctx, query, "ORDER BY").unwrap_or((1, 1));
             diags.push(Diagnostic {
                 rule: "Structure/OrderByInSubquery",
                 message: "ORDER BY in subquery without LIMIT has no effect on the final result"
@@ -127,61 +128,4 @@ fn check_expr(expr: &Expr, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
         }
         _ => {}
     }
-}
-
-// ── keyword position helper ───────────────────────────────────────────────────
-
-/// Find the first occurrence of a two-word keyword like "ORDER BY"
-/// (case-insensitive, word-boundary on the first word) in `source`, outside
-/// strings and comments.
-///
-/// Returns a 1-indexed (line, col) pair. Falls back to (1, 1) if not found.
-fn find_keyword_pos(source: &str, skip_map: &SkipMap, keyword: &str) -> (usize, usize) {
-    let bytes = source.as_bytes();
-    let len = bytes.len();
-    let kw_upper: Vec<u8> = keyword.bytes().map(|b| b.to_ascii_uppercase()).collect();
-    let kw_len = kw_upper.len();
-
-    let mut i = 0;
-    while i + kw_len <= len {
-        if !skip_map.is_code(i) {
-            i += 1;
-            continue;
-        }
-
-        // Word boundary before first character.
-        let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
-        if !before_ok {
-            i += 1;
-            continue;
-        }
-
-        // Case-insensitive multi-character match (including internal space).
-        let matches = bytes[i..i + kw_len]
-            .iter()
-            .zip(kw_upper.iter())
-            .all(|(a, b)| {
-                // The space character in "ORDER BY" is not a word char, just match exactly.
-                if *b == b' ' {
-                    *a == b' ' || *a == b'\t'
-                } else {
-                    a.eq_ignore_ascii_case(b)
-                }
-            });
-
-        if matches {
-            let after = i + kw_len;
-            let after_ok = after >= len || !is_word_byte(bytes[after]);
-            // All non-space bytes must be real code.
-            let all_code = (i..i + kw_len).all(|k| kw_upper[k - i] == b' ' || skip_map.is_code(k));
-
-            if after_ok && all_code {
-                return line_col(source, i);
-            }
-        }
-
-        i += 1;
-    }
-
-    (1, 1)
 }
