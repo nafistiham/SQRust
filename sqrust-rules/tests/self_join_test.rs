@@ -48,10 +48,10 @@ fn self_join_distinct_aliases_no_violation() {
 }
 
 #[test]
-fn self_join_one_alias_one_without_flagged() {
-    // One occurrence has no alias, one has an alias — still ambiguous
+fn self_join_one_alias_one_without_no_violation() {
+    // The table itself is `t` and the other one is `a`.
     let diags = check("SELECT * FROM t JOIN t a ON t.id = a.id");
-    assert_eq!(diags.len(), 1);
+    assert!(diags.is_empty());
 }
 
 #[test]
@@ -104,4 +104,48 @@ fn two_different_self_joins_two_violations() {
     let sql = "SELECT * FROM t JOIN t ON t.id = t.id; SELECT * FROM u JOIN u ON u.id = u.id";
     let diags = check(sql);
     assert_eq!(diags.len(), 2);
+}
+
+#[test]
+fn views_new_tables_and_inserts_are_checked() {
+    let query = "SELECT 1 AS x FROM t JOIN t ON t.id = t.id";
+    for start in [
+        "",
+        "CREATE VIEW v AS ",
+        "CREATE TABLE v AS ",
+        "INSERT INTO v ",
+    ] {
+        assert_eq!(check(&format!("{start}{query}")).len(), 1, "{start}");
+    }
+}
+
+#[test]
+fn position_is_that_of_the_offending_part() {
+    let diags = check("SELECT t.a, t.b FROM t;\nSELECT 1 AS x FROM t JOIN t ON t.id = t.id");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 27));
+}
+
+#[test]
+fn tables_that_can_be_told_apart_are_fine() {
+    let queries = [
+        "SELECT e.name, m.name AS boss FROM employees JOIN employees AS m ON employees.boss_id = m.id",
+        "SELECT a.id FROM crm.users JOIN billing.users ON crm.users.id = billing.users.id",
+        "SELECT a.id FROM users AS a, users AS b",
+    ];
+    for sql in queries {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn the_same_table_twice_is_reported_once() {
+    let queries = [
+        "SELECT 1 AS x FROM s.t JOIN S.T ON TRUE",
+        "SELECT 1 AS x FROM t JOIN t ON TRUE JOIN t ON TRUE",
+        "SELECT 1 AS x FROM t, t",
+    ];
+    for sql in queries {
+        assert_eq!(check(sql).len(), 1, "{sql}");
+    }
 }
