@@ -6,8 +6,12 @@ pub use scan::{
 };
 
 use sqlparser::ast::Statement;
-use sqlparser::dialect::{BigQueryDialect, GenericDialect, SnowflakeDialect, DuckDbDialect, PostgreSqlDialect, MySqlDialect, AnsiDialect};
+use sqlparser::dialect::{
+    AnsiDialect, BigQueryDialect, Dialect, DuckDbDialect, GenericDialect, MySqlDialect,
+    PostgreSqlDialect, SnowflakeDialect,
+};
 use sqlparser::parser::Parser;
+use sqlparser::tokenizer::{Token as ParserToken, Tokenizer};
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
@@ -41,14 +45,10 @@ impl FileContext {
     }
 
     pub fn from_source_with_dialect(source: &str, path: &str, dialect: Option<&str>) -> Self {
-        let (statements, parse_errors) = match dialect {
-            Some("bigquery") => parse_with(&BigQueryDialect {}, source),
-            Some("snowflake") => parse_with(&SnowflakeDialect {}, source),
-            Some("duckdb") => parse_with(&DuckDbDialect {}, source),
-            Some("postgres") | Some("postgresql") => parse_with(&PostgreSqlDialect {}, source),
-            Some("mysql") => parse_with(&MySqlDialect {}, source),
-            Some("ansi") => parse_with(&AnsiDialect {}, source),
-            _ => parse_with(&GenericDialect {}, source),
+        let parsed = Parser::parse_sql(parser_dialect(dialect).as_ref(), source);
+        let (statements, parse_errors) = match parsed {
+            Ok(statements) => (statements, Vec::new()),
+            Err(e) => (Vec::new(), vec![e.to_string()]),
         };
         FileContext {
             path: PathBuf::from(path),
@@ -75,16 +75,65 @@ impl FileContext {
             .get_or_init(|| scan::tokenize(&self.source, self.skip_map()))
     }
 
+    /// True if `after` has the same strings, quoted names and Jinja tags as this
+    /// file, in the same order. Formatting may move them but never edit them.
+    ///
+    /// The check runs on the parser's tokens as well as our own. A gap in our
+    /// scan would otherwise hide the very mistake it led a fix to make.
+    pub fn has_same_quoted_text(&self, after: &FileContext) -> bool {
+        self.quoted_text() == after.quoted_text() && self.parser_strings() == after.parser_strings()
+    }
+
+    fn quoted_text(&self) -> Vec<String> {
+        self.tokens()
+            .iter()
+            .filter_map(|token| match token.kind {
+                TokenKind::String | TokenKind::QuotedIdentifier => {
+                    Some(token.text(&self.source).to_string())
+                }
+                // A tag can span lines, whose trailing spaces may go.
+                TokenKind::Jinja => Some(token.text(&self.source).split_whitespace().collect()),
+                TokenKind::Word | TokenKind::Symbol => None,
+            })
+            .collect()
+    }
+
+    /// The string tokens the parser sees, or `None` if it can't split the file.
+    /// It doesn't know Jinja, where `{# don't #}` opens no string, so files with
+    /// tags have to do without this check.
+    fn parser_strings(&self) -> Option<Vec<String>> {
+        if self.skip_map().contains_region(Region::Jinja) {
+            return None;
+        }
+        let dialect = parser_dialect(self.dialect.as_deref());
+        let tokens = Tokenizer::new(dialect.as_ref(), &self.source)
+            .with_unescape(false)
+            .tokenize()
+            .ok()?;
+        let strings = tokens.into_iter().filter_map(|token| match token {
+            ParserToken::Word(word) if word.quote_style.is_none() => None,
+            ParserToken::Word(_) => Some(token.to_string()),
+            ParserToken::Whitespace(_) | ParserToken::Number(..) | ParserToken::Char(_) => None,
+            _ => format!("{token:?}").contains("String").then(|| token.to_string()),
+        });
+        Some(strings.collect())
+    }
+
     /// Returns (1-indexed line number, line content) for each line.
     pub fn lines(&self) -> impl Iterator<Item = (usize, &str)> {
         self.source.lines().enumerate().map(|(i, line)| (i + 1, line))
     }
 }
 
-fn parse_with<D: sqlparser::dialect::Dialect>(dialect: &D, source: &str) -> (Vec<Statement>, Vec<String>) {
-    match Parser::parse_sql(dialect, source) {
-        Ok(stmts) => (stmts, Vec::new()),
-        Err(e) => (Vec::new(), vec![e.to_string()]),
+fn parser_dialect(name: Option<&str>) -> Box<dyn Dialect> {
+    match name {
+        Some("bigquery") => Box::new(BigQueryDialect {}),
+        Some("snowflake") => Box::new(SnowflakeDialect {}),
+        Some("duckdb") => Box::new(DuckDbDialect {}),
+        Some("postgres") | Some("postgresql") => Box::new(PostgreSqlDialect {}),
+        Some("mysql") => Box::new(MySqlDialect {}),
+        Some("ansi") => Box::new(AnsiDialect {}),
+        _ => Box::new(GenericDialect {}),
     }
 }
 
@@ -121,6 +170,21 @@ mod tests {
         let ctx = FileContext::from_source("", "t.sql");
         assert!(ctx.statements.is_empty());
         assert!(ctx.parse_errors.is_empty());
+    }
+
+    #[test]
+    fn quoted_text_may_move_but_not_change() {
+        let same = |dialect, a: &str, b: &str| {
+            let context = |sql| FileContext::from_source_with_dialect(sql, "t.sql", dialect);
+            context(a).has_same_quoted_text(&context(b))
+        };
+        assert!(same(None, "SELECT 'a  b' ,x", "SELECT 'a  b', x"));
+        assert!(same(None, "{{ f(  \n a) }}", "{{ f(\n a) }}"));
+        assert!(!same(None, "SELECT 'a  b'", "SELECT 'a b'"));
+        assert!(!same(None, "SELECT \"a  b\"", "SELECT \"a b\""));
+        assert!(!same(Some("postgres"), "SELECT $$a  b$$", "SELECT $$a b$$"));
+        assert!(!same(None, "{{ ref('a') }}", "{{ ref('b') }}"));
+        assert!(same(None, "{# don't #}\nSELECT 'a' ,'b'", "{# don't #}\nSELECT 'a','b'"));
     }
 
     #[test]

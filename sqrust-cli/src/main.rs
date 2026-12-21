@@ -507,6 +507,11 @@ fn main() {
                             &name,
                             effective_dialect,
                         );
+                        let original_ctx = FileContext::from_source_with_dialect(
+                            &original,
+                            &name,
+                            effective_dialect,
+                        );
                         let parsed_before = ctx.parse_errors.is_empty();
 
                         for rule in &active_rules {
@@ -532,6 +537,19 @@ fn main() {
                         if parsed_before && !ctx.parse_errors.is_empty() {
                             eprintln!(
                                 "Skipped {}: formatting would produce SQL that no longer parses",
+                                path.display()
+                            );
+                            failed.fetch_add(1, Ordering::Relaxed);
+                            return;
+                        }
+
+                        // Nor SQL whose values changed. This still parses, so
+                        // the check above can't see it, and nothing else would
+                        // tell the user.
+                        if !original_ctx.has_same_quoted_text(&ctx) {
+                            eprintln!(
+                                "Skipped {}: formatting would change the text inside a string. \
+                                 This is a bug in SQRust; please report it",
                                 path.display()
                             );
                             failed.fetch_add(1, Ordering::Relaxed);

@@ -125,6 +125,10 @@ impl SkipMap {
         self.regions.get(offset).copied()
     }
 
+    pub fn contains_region(&self, region: Region) -> bool {
+        self.regions.contains(&region)
+    }
+
     /// The offset after the string, comment or tag that `offset` is in, or
     /// `offset + 1` for code.
     pub fn region_end(&self, offset: usize) -> usize {
