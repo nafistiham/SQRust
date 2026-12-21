@@ -97,3 +97,18 @@ fn violation_reports_first_trailing_blank_line_number() {
     let diags = check("SELECT 1\n\n\n");
     assert_eq!(diags[0].line, 2);
 }
+
+#[test]
+fn fix_keeps_windows_line_endings() {
+    let ctx = FileContext::from_source("SELECT 1\r\nFROM t\r\n\r\n\r\n", "test.sql");
+    assert_eq!(
+        TrailingBlankLines.fix(&ctx).as_deref(),
+        Some("SELECT 1\r\nFROM t\r\n")
+    );
+}
+
+#[test]
+fn fix_does_not_touch_an_unterminated_string() {
+    let ctx = FileContext::from_source("SELECT 'a\n\n\n", "test.sql");
+    assert!(TrailingBlankLines.fix(&ctx).is_none());
+}
