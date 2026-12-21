@@ -349,7 +349,7 @@ Rules that flag complex or potentially inefficient query structures.
 | `Structure/CrossApply` | `CROSS APPLY` is SQL Server–specific |
 | `Structure/DeepCteChain` | CTE chain exceeds configured nesting depth |
 | `Structure/DeeplyNestedCase` | `CASE` expressions nested beyond the configured depth |
-| `Structure/DistinctGroupBy` | `DISTINCT` combined with `GROUP BY` |
+| `Structure/DistinctGroupBy` | `SELECT DISTINCT` is redundant if every `GROUP BY` column is selected |
 | `Structure/DuplicateGroupByColumn` | Same column listed more than once in `GROUP BY` |
 | `Structure/DuplicateOrderByColumn` | Same column listed more than once in `ORDER BY` |
 | `Structure/ExceptAll` | `EXCEPT ALL` is not supported in all dialects |
@@ -359,14 +359,14 @@ Rules that flag complex or potentially inefficient query structures.
 | `Structure/FunctionCallDepth` | Deeply nested function calls |
 | `Structure/HavingConditionsCount` | `HAVING` clause with many conditions |
 | `Structure/HavingWithoutAggregate` | `HAVING` clause without any aggregate function |
-| `Structure/HavingWithoutSelectAgg` | `HAVING` aggregates not reflected in SELECT list |
+| `Structure/HavingWithoutSelectAgg` | `HAVING` uses an aggregate that is not in the `SELECT` list *(off by default)* |
 | `Structure/InsertSelectStar` | `INSERT INTO ... SELECT *` |
 | `Structure/InsertValuesLimit` | `INSERT ... VALUES` with many rows (consider bulk load) |
 | `Structure/LargeInList` | `IN (...)` list exceeds the configured length; use a temp table or subquery |
 | `Structure/LargeOffset` | `OFFSET` value is very large (full-scan performance risk) |
-| `Structure/LateralColumnAlias` | Referencing a SELECT alias in the same SELECT list |
+| `Structure/LateralColumnAlias` | Column alias used in `WHERE`, `GROUP BY` or `HAVING` |
 | `Structure/LateralJoin` | `LATERAL JOIN` is not supported in all dialects |
-| `Structure/LimitWithoutOrderBy` | `LIMIT`/`TOP` without `ORDER BY` returns arbitrary rows |
+| `Structure/LimitWithoutOrderBy` | `LIMIT` without `ORDER BY` returns arbitrary rows |
 | `Structure/MaxJoinOnConditions` | `JOIN ON` clause with many conditions |
 | `Structure/MaxSelectColumns` | SELECT list exceeds configured max column count |
 | `Structure/MixedAggregateAndColumns` | Non-aggregated columns mixed with aggregate functions without `GROUP BY` |
@@ -376,7 +376,7 @@ Rules that flag complex or potentially inefficient query structures.
 | `Structure/NestedCaseInElse` | `CASE` nested in the `ELSE` branch of another `CASE` |
 | `Structure/NestedSubquery` | Subquery nested inside another subquery |
 | `Structure/OrderByInCte` | `ORDER BY` inside a CTE has no effect unless paired with `LIMIT` |
-| `Structure/OrderByInSubquery` | `ORDER BY` in a subquery (not in the outermost query) |
+| `Structure/OrderByInSubquery` | `ORDER BY` in a subquery without `LIMIT`, `OFFSET`, `FETCH` or `TOP` has no effect |
 | `Structure/ScalarSubqueryInSelect` | Scalar subquery in SELECT list |
 | `Structure/SelectOnlyLiterals` | `SELECT` only literal values (no columns) |
 | `Structure/SelectStarInCTE` | `SELECT *` inside a CTE definition |
@@ -394,13 +394,13 @@ Rules that flag complex or potentially inefficient query structures.
 | `Structure/UnionBranchLimit` | `UNION` has more branches than the configured maximum |
 | `Structure/UnionColumnAlias` | Column alias in a non-first UNION branch is ignored |
 | `Structure/UnqualifiedColumnInJoin` | Column reference not qualified with a table name in a multi-table query |
-| `Structure/UnusedJoin` | Joined table not referenced in SELECT, WHERE, or HAVING |
+| `Structure/UnusedJoin` | Joined table that no clause and no other join uses |
 | `Structure/UpdateWithJoin` | `UPDATE ... JOIN` syntax is MySQL-specific |
 | `Structure/WildcardInUnion` | `SELECT *` in a `UNION` branch |
 | `Structure/WindowFrameAllRows` | `ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING` — scans all rows |
 | `Structure/WindowFrameFullPartition` | Window frame covers the full partition |
 | `Structure/WindowFunctionInWhere` | Window function in `WHERE` clause (not allowed without subquery) |
-| `Structure/WindowWithoutOrderBy` | Window function without `ORDER BY` in the frame |
+| `Structure/WindowWithoutOrderBy` | Window with a frame but no `ORDER BY` |
 | `Structure/ZeroLimitClause` | `LIMIT 0` returns no rows |
 
 ---
