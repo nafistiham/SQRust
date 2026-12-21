@@ -39,9 +39,9 @@ fn distinct_with_parens_col_points_to_open_paren() {
 }
 
 #[test]
-fn distinct_with_multiple_cols_in_parens_is_flagged() {
+fn distinct_with_multiple_cols_in_parens_is_a_row() {
     let diags = check("SELECT DISTINCT(col1, col2) FROM t");
-    assert_eq!(diags.len(), 1);
+    assert!(diags.is_empty());
 }
 
 #[test]
@@ -115,4 +115,29 @@ fn distinct_followed_by_non_paren_no_violation() {
     // DISTINCT 1 — not a paren
     let diags = check("SELECT DISTINCT 1 FROM t");
     assert!(diags.is_empty());
+}
+
+#[test]
+fn parentheses_that_matter() {
+    for sql in [
+        "SELECT DISTINCT (a, b) FROM t;",
+        "SELECT DISTINCT (a + b) * 2 FROM t",
+        "SELECT DISTINCT (a OR b) AND c FROM t",
+        "SELECT DISTINCT (SELECT MAX(a) FROM t)",
+        "SELECT 1 UNION DISTINCT (SELECT 2)",
+    ] {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn parentheses_around_one_whole_column() {
+    for sql in [
+        "SELECT DISTINCT (COALESCE(a, b)) FROM t",
+        "SELECT DISTINCT (a + b) AS c FROM t",
+        "SELECT DISTINCT /* only once */ (a) c, b FROM t",
+        "SELECT DISTINCT (a)",
+    ] {
+        assert_eq!(check(sql).len(), 1, "{sql}");
+    }
 }
