@@ -125,3 +125,35 @@ fn create_temp_table_second_line_line_is_two() {
     assert_eq!(diags.len(), 1);
     assert_eq!(diags[0].line, 2);
 }
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    CreateTempTable.check(&FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect)))
+}
+
+/// The line and column of each violation.
+fn places(diags: &[sqrust_core::Diagnostic]) -> Vec<(usize, usize)> {
+    diags.iter().map(|d| (d.line, d.col)).collect()
+}
+
+#[test]
+fn the_words_can_be_anywhere_before_the_name() {
+    for sql in [
+        "CREATE TEMP\nTABLE session_users (id INT PRIMARY KEY);",
+        "CREATE  TEMPORARY /* gone later */ TABLE t (id INT);",
+        "CREATE OR REPLACE TEMP TABLE t AS SELECT 1;",
+        "CREATE LOCAL TEMPORARY TABLE t (id INT);",
+    ] {
+        assert_eq!(places(&check_in("postgres", sql)), [(1, 1)], "{sql}");
+    }
+}
+
+#[test]
+fn other_objects_and_names_are_not_reported() {
+    for sql in [
+        "CREATE TEMP VIEW v AS SELECT 1;",
+        "CREATE TABLE temp (id INT);",
+        "CREATE OR REPLACE TABLE t (temp INT);",
+    ] {
+        assert!(check_in("postgres", sql).is_empty(), "{sql}");
+    }
+}
