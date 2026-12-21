@@ -121,3 +121,17 @@ fn convert_line_reported() {
     assert_eq!(diags.len(), 1);
     assert_eq!(diags[0].line, 3);
 }
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    ConvertFunction.check(&ctx)
+}
+
+#[test]
+fn a_function_the_dialect_has_is_fine() {
+    assert!(check_in("mysql", "SELECT CONVERT(a, CHAR) AS b FROM t").is_empty());
+    assert_eq!(
+        check_in("postgres", "SELECT CONVERT(a, CHAR) AS b FROM t").len(),
+        1
+    );
+}
