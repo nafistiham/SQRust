@@ -119,3 +119,17 @@ fn nvl2_whitespace_before_paren_violation() {
     let diags = check("SELECT NVL2  (col, 1, 0) FROM t");
     assert_eq!(diags.len(), 1);
 }
+
+/// Check the way a user of this dialect would.
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    assert_eq!(ctx.parse_errors, Vec::<String>::new(), "{sql}");
+    NoNvl2.check(&ctx)
+}
+
+#[test]
+fn native_to_snowflake() {
+    let sql = "SELECT NVL2(a, 1, 0) FROM t";
+    assert!(check_in("snowflake", sql).is_empty());
+    assert_eq!(check_in("postgres", sql).len(), 1);
+}

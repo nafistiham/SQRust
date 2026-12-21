@@ -11,6 +11,9 @@ impl Rule for NoNvl2 {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
+        if super::is_native(ctx, "NVL2") {
+            return Vec::new();
+        }
         find_violations(&ctx.source, ctx.skip_map(), self.name())
     }
 }
