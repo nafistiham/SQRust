@@ -102,3 +102,31 @@ fn three_branches_all_same_violation() {
     assert_eq!(diags.len(), 1);
     assert_eq!(diags[0].rule, "Ambiguous/CaseWhenSameResult");
 }
+
+#[test]
+fn different_results_are_fine() {
+    let queries = [
+        "SELECT CASE WHEN tier = 'a' THEN 0 WHEN tier = 'b' THEN 0.5 ELSE 0.25 END AS rate FROM t",
+        "SELECT CASE WHEN is_vip THEN 1 ELSE 1 + bonus END AS mult FROM t",
+        "SELECT CASE WHEN a THEN 'x' ELSE 'x' || b END AS y FROM t",
+        "SELECT CASE WHEN a THEN 1 ELSE 1 - 2 END AS y FROM t",
+        "SELECT CASE WHEN a THEN 1 WHEN b THEN 1 WHEN e.end THEN 2 END AS y FROM t AS e",
+        "SELECT CASE WHEN a THEN 1 WHEN b THEN CASE WHEN c THEN 1 ELSE 2 END ELSE 1 END AS y FROM t",
+    ];
+    for sql in queries {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn the_same_literal_is_reported() {
+    let queries = [
+        "SELECT CASE WHEN a THEN 0.5 /* x */ ELSE 0.5 END AS y FROM t",
+        "SELECT CASE a WHEN 1 THEN -1 ELSE -1 END AS y FROM t",
+        "SELECT CASE WHEN a THEN CASE WHEN b THEN 'x' ELSE 'x' END ELSE 'y' END AS y FROM t",
+        "UPDATE t SET a = CASE WHEN b THEN 1 ELSE 1 END",
+    ];
+    for sql in queries {
+        assert_eq!(check(sql).len(), 1, "{sql}");
+    }
+}
