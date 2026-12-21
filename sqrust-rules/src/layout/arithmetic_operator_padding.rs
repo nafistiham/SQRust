@@ -132,6 +132,6 @@ fn is_padded(ctx: &FileContext, i: usize) -> bool {
 
 /// True if there is whitespace, or the end of the file, on both sides.
 pub(super) fn has_spaces_around(source: &str, start: usize, end: usize) -> bool {
-    let is_space = |c: Option<char>| c.map_or(true, char::is_whitespace);
+    let is_space = |c: Option<char>| c.is_none_or(char::is_whitespace);
     is_space(source[..start].chars().next_back()) && is_space(source[end..].chars().next())
 }

@@ -23,7 +23,7 @@ impl Rule for OrderByInView {
                 let has_order_by = query
                     .order_by
                     .as_ref()
-                    .map_or(false, |ob| !ob.exprs.is_empty());
+                    .is_some_and(|ob| !ob.exprs.is_empty());
                 let has_limit = query.limit.is_some();
                 let has_fetch = query.fetch.is_some();
 

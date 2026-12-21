@@ -122,9 +122,7 @@ fn find_select_list_end(bytes: &[u8], len: usize, skip: &[bool], start: usize) -
         }
 
         if ch == b')' {
-            if depth > 0 {
-                depth -= 1;
-            }
+            depth = depth.saturating_sub(1);
             i += 1;
             continue;
         }

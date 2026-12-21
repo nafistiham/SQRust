@@ -310,7 +310,7 @@ fn main() {
 
             // --dialect flag overrides sqrust.toml dialect.
             let effective_dialect: Option<&str> =
-                cli_dialect.or_else(|| config.sqrust.dialect.as_deref());
+                cli_dialect.or(config.sqrust.dialect.as_deref());
 
             let all_rules = rules();
             for warning in config.warnings(&all_rules) {

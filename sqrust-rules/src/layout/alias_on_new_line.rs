@@ -17,7 +17,7 @@ impl Rule for AliasOnNewLine {
         // Between CREATE and its query, AS introduces the body.
         let mut is_before_body = false;
 
-        for i in 0..tokens.len() {
+        for (i, token) in tokens.iter().enumerate() {
             if starts_statement(ctx, i) {
                 is_before_body = is(i, &["CREATE", "ALTER"]);
             } else if is(i, &["SELECT"]) {
@@ -26,7 +26,7 @@ impl Rule for AliasOnNewLine {
             if is_before_body || !is(i, &["AS"]) || !starts_line(ctx, i) || !is_alias(ctx, i) {
                 continue;
             }
-            let (line, col) = ctx.line_col(tokens[i].start);
+            let (line, col) = ctx.line_col(token.start);
             diags.push(Diagnostic {
                 rule: self.name(),
                 message: "Table alias AS keyword is on a new line — place the alias on the same line as the table name".to_string(),

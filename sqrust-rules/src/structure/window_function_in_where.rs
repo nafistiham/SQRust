@@ -197,15 +197,14 @@ fn find_function_pos(source: &str, func_name: &str) -> (usize, usize) {
     let mut i = 0usize;
     while i + name_len <= len {
         let before_ok = i == 0 || !is_word_byte(bytes[i - 1]);
-        if before_ok {
-            if upper.as_bytes()[i..].starts_with(name_upper.as_bytes()) {
+        if before_ok
+            && upper.as_bytes()[i..].starts_with(name_upper.as_bytes()) {
                 let after = i + name_len;
                 let after_ok = after >= len || !is_word_byte(bytes[after]);
                 if after_ok {
                     return line_col(source, i);
                 }
             }
-        }
         i += 1;
     }
 

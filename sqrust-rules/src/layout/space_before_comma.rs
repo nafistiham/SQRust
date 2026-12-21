@@ -146,10 +146,8 @@ impl Rule for SpaceBeforeComma {
             {
                 space_start -= 1;
             }
-            for k in space_start..i {
-                remove[k] = true;
-                changed = true;
-            }
+            remove[space_start..i].fill(true);
+            changed = true;
         }
 
         if !changed {

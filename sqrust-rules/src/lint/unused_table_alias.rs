@@ -71,11 +71,10 @@ fn check_table_factor(
     diags: &mut Vec<Diagnostic>,
 ) {
     match tf {
-        TableFactor::Table { alias, .. } => {
-            if let Some(table_alias) = alias {
-                check_alias_used(&table_alias.name, ctx, bare, diags);
-            }
-        }
+        TableFactor::Table {
+            alias: Some(table_alias),
+            ..
+        } => check_alias_used(&table_alias.name, ctx, bare, diags),
         TableFactor::Derived {
             subquery, alias, ..
         } => {

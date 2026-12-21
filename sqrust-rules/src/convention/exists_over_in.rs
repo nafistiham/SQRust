@@ -46,11 +46,10 @@ fn check_statement(
                 check_query(src, source, offsets, idx, diags);
             }
         }
-        Statement::Update { selection, .. } => {
-            if let Some(expr) = selection {
-                check_expr(expr, source, offsets, idx, diags);
-            }
-        }
+        Statement::Update {
+            selection: Some(expr),
+            ..
+        } => check_expr(expr, source, offsets, idx, diags),
         Statement::Delete(delete) => {
             if let Some(expr) = &delete.selection {
                 check_expr(expr, source, offsets, idx, diags);

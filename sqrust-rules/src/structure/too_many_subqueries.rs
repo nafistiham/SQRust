@@ -163,8 +163,8 @@ fn count_subqueries_in_expr(expr: &Expr) -> usize {
             else_result,
         } => {
             operand.as_ref().map_or(0, |e| count_subqueries_in_expr(e))
-                + conditions.iter().map(|e| count_subqueries_in_expr(e)).sum::<usize>()
-                + results.iter().map(|e| count_subqueries_in_expr(e)).sum::<usize>()
+                + conditions.iter().map(count_subqueries_in_expr).sum::<usize>()
+                + results.iter().map(count_subqueries_in_expr).sum::<usize>()
                 + else_result
                     .as_ref()
                     .map_or(0, |e| count_subqueries_in_expr(e))

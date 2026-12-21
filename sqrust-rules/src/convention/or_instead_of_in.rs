@@ -22,10 +22,7 @@ impl Rule for OrInsteadOfIn {
 }
 
 fn check_stmt(stmt: &Statement, src: &str, rule: &'static str, diags: &mut Vec<Diagnostic>) {
-    match stmt {
-        Statement::Query(q) => check_query(q, src, rule, diags),
-        _ => {}
-    }
+    if let Statement::Query(q) = stmt { check_query(q, src, rule, diags) }
 }
 
 fn check_query(q: &Query, src: &str, rule: &'static str, diags: &mut Vec<Diagnostic>) {

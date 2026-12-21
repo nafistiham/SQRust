@@ -131,10 +131,8 @@ fn check_paren_null(bytes: &[u8], skip: &[bool], open_paren: usize) -> Option<bo
 
     // Any of the NULL bytes in a skipped region means it's inside a string —
     // bail out.
-    for k in null_start..null_start + 4 {
-        if skip[k] {
-            return Some(false);
-        }
+    if skip[null_start..null_start + 4].contains(&true) {
+        return Some(false);
     }
 
     i = null_start + 4;

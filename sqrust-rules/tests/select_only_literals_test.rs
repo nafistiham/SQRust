@@ -8,7 +8,7 @@ fn ctx(src: &str) -> FileContext {
 
 fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
     let c = ctx(sql);
-    SelectOnlyLiterals::default().check(&c)
+    SelectOnlyLiterals.check(&c)
 }
 
 // ── rule name ─────────────────────────────────────────────────────────────────
@@ -16,7 +16,7 @@ fn check(sql: &str) -> Vec<sqrust_core::Diagnostic> {
 #[test]
 fn rule_name_is_correct() {
     assert_eq!(
-        SelectOnlyLiterals::default().name(),
+        SelectOnlyLiterals.name(),
         "Structure/SelectOnlyLiterals"
     );
 }

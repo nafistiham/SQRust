@@ -71,9 +71,7 @@ fn find_violations(source: &str, rule_name: &'static str, max_depth: usize) -> V
                 });
             }
         } else if byte == b')' {
-            if depth > 0 {
-                depth -= 1;
-            }
+            depth = depth.saturating_sub(1);
             // Once we drop back to max_depth or below, reset the flag so the
             // next time we go over we flag again.
             if depth <= max_depth {

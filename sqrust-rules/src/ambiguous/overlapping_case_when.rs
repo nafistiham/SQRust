@@ -62,14 +62,9 @@ fn match_keyword_ci(bytes: &[u8], len: usize, skip: &SkipMap, pos: usize, keywor
     if pos + kw_len > len {
         return None;
     }
-    for k in 0..kw_len {
-        let b = pos + k;
-        if !skip.is_code(b) {
-            return None;
-        }
-        if bytes[b].to_ascii_uppercase() != keyword[k] {
-            return None;
-        }
+    let is_code = (pos..pos + kw_len).all(|i| skip.is_code(i));
+    if !is_code || !bytes[pos..pos + kw_len].eq_ignore_ascii_case(keyword) {
+        return None;
     }
     // Word boundary: next byte must be non-alphanumeric or end of input.
     let end = pos + kw_len;

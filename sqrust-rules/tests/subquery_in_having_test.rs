@@ -100,7 +100,7 @@ fn multiple_subqueries_in_having_multiple_violations() {
     let sql = "SELECT dept FROM t GROUP BY dept \
                HAVING dept IN (SELECT dept FROM a) AND dept IN (SELECT dept FROM b)";
     let diags = check(sql);
-    assert!(diags.len() >= 1, "at least one violation expected for multiple subqueries in HAVING");
+    assert!(!diags.is_empty(), "at least one violation expected for multiple subqueries in HAVING");
 }
 
 #[test]

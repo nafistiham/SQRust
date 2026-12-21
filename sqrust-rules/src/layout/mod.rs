@@ -126,8 +126,8 @@ pub(crate) fn spans_lines(ctx: &FileContext, i: usize) -> bool {
         }
         first -= 1;
     }
-    for j in i + 1..tokens.len() {
-        if tokens[j].is_symbol(&ctx.source, ';') {
+    for (j, token) in tokens.iter().enumerate().skip(i + 1) {
+        if token.is_symbol(&ctx.source, ';') {
             return false;
         }
         if starts_line(ctx, j) {

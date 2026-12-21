@@ -53,9 +53,7 @@ impl Rule for NoDoubleSpaces {
                 }
 
                 // Emit as-is.
-                for p in run_start..run_end {
-                    result.push(bytes[p]);
-                }
+                result.extend_from_slice(&bytes[run_start..run_end]);
                 i = run_end;
             } else {
                 result.push(b);

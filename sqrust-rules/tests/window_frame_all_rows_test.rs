@@ -132,7 +132,7 @@ fn partition_by_of_a_named_window_no_violation() {
 
 #[test]
 fn named_window_without_partition_by_one_violation() {
-    let sql = format!("SELECT a FROM t ORDER BY SUM(a) OVER w");
+    let sql = "SELECT a FROM t ORDER BY SUM(a) OVER w".to_string();
     assert!(check(&sql).is_empty());
     let sql = format!("SELECT a FROM t WINDOW w AS ({ALL_ROWS}) ORDER BY SUM(a) OVER w");
     assert_eq!(check(&sql).len(), 1);

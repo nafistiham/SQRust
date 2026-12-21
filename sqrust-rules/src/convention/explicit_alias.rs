@@ -62,8 +62,7 @@ impl Rule for ExplicitAlias {
                 }
 
                 // Read table reference: either a word (table name) or a '(' (subquery)
-                let table_end;
-                if bytes[j] == b'(' {
+                let table_end = if bytes[j] == b'(' {
                     // Skip over the parenthesized subquery
                     let mut depth = 0usize;
                     let mut k = j;
@@ -77,15 +76,15 @@ impl Rule for ExplicitAlias {
                         }
                         k += 1;
                     }
-                    table_end = k;
+                    k
                 } else {
                     // Read table name (possibly schema.name)
                     let mut k = j;
                     while k < len && (is_word_byte(bytes[k]) || bytes[k] == b'.') {
                         k += 1;
                     }
-                    table_end = k;
-                }
+                    k
+                };
 
                 if table_end == 0 || table_end >= len {
                     i = we;

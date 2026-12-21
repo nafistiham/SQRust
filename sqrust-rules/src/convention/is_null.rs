@@ -105,10 +105,8 @@ fn try_match_null(
     }
 
     // Make sure the 4 NULL bytes are all outside strings/comments
-    for k in j..j + 4 {
-        if skip[k] {
-            return None;
-        }
+    if skip[j..j + 4].contains(&true) {
+        return None;
     }
 
     // Word boundary after NULL: must not be followed by `[a-zA-Z0-9_]`

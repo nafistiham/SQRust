@@ -39,7 +39,7 @@ fn case_nested_in_else_flagged() {
 #[test]
 fn double_nested_else_case_flagged_at_least_once() {
     let d = check("SELECT CASE WHEN a = 1 THEN 'x' ELSE CASE WHEN b = 2 THEN 'y' ELSE CASE WHEN c = 3 THEN 'z' ELSE 'w' END END END FROM t");
-    assert!(d.len() >= 1);
+    assert!(!d.is_empty());
 }
 
 #[test]

@@ -18,11 +18,8 @@ impl Rule for SelectIntoTable {
         let source = ctx.sql();
 
         for stmt in &ctx.statements {
-            match stmt {
-                Statement::Query(query) => {
-                    check_query(query, self.name(), source, &mut diags);
-                }
-                _ => {}
+            if let Statement::Query(query) = stmt {
+                check_query(query, self.name(), source, &mut diags);
             }
         }
 

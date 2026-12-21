@@ -5,14 +5,7 @@ pub struct LeadingZeroNumeric;
 
 /// Characters that can immediately precede a bare `.N` numeric literal.
 /// A dot preceded by anything else (letter, digit, `_`) is not a numeric literal.
-const TRIGGER_CHARS: &[u8] = &[
-    b' ', b'\t', b'\n', b'\r', // whitespace
-    b'(', b')', b'[', b']',    // brackets
-    b'=', b'<', b'>',          // comparison operators
-    b'+', b'-', b'*', b'/',    // arithmetic operators
-    b',', b';',                // punctuation
-    b'!',                      // negation (for !=)
-];
+const TRIGGER_CHARS: &[u8] = b" \t\n\r()[]=<>+-*/,;!";
 
 impl Rule for LeadingZeroNumeric {
     fn name(&self) -> &'static str {

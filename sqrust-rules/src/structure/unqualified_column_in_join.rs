@@ -136,10 +136,8 @@ fn find_unqualified(expr: &Expr, rule: &'static str, diags: &mut Vec<Diagnostic>
         Expr::Function(f) => {
             if let sqlparser::ast::FunctionArguments::List(arg_list) = &f.args {
                 for arg in &arg_list.args {
-                    if let sqlparser::ast::FunctionArg::Unnamed(arg_expr) = arg {
-                        if let FunctionArgExpr::Expr(e) = arg_expr {
-                            find_unqualified(e, rule, diags);
-                        }
+                    if let sqlparser::ast::FunctionArg::Unnamed(FunctionArgExpr::Expr(e)) = arg {
+                        find_unqualified(e, rule, diags);
                     }
                 }
             }

@@ -98,7 +98,7 @@ fn find_nth_keyword(source: &str, skip: &SkipMap, keyword: &[u8], nth: usize) ->
         let matches = bytes[i..i + kw_len]
             .iter()
             .zip(keyword.iter())
-            .all(|(&a, &b)| a.to_ascii_uppercase() == b.to_ascii_uppercase());
+            .all(|(&a, &b)| a.eq_ignore_ascii_case(&b));
         if matches {
             let end = i + kw_len;
             let after_ok = end >= len || !is_word_byte(bytes[end]);

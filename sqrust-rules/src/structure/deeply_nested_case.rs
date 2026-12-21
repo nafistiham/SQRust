@@ -45,10 +45,10 @@ impl Rule for DeeplyNestedCase {
             // Try to match "CASE" keyword (case-insensitive, word boundary).
             if i + 4 <= len {
                 let slice = &bytes[i..i + 4];
-                let matches_case = slice[0].to_ascii_uppercase() == b'C'
-                    && slice[1].to_ascii_uppercase() == b'A'
-                    && slice[2].to_ascii_uppercase() == b'S'
-                    && slice[3].to_ascii_uppercase() == b'E';
+                let matches_case = slice[0].eq_ignore_ascii_case(&b'C')
+                    && slice[1].eq_ignore_ascii_case(&b'A')
+                    && slice[2].eq_ignore_ascii_case(&b'S')
+                    && slice[3].eq_ignore_ascii_case(&b'E');
 
                 if matches_case {
                     let before_ok =
@@ -73,9 +73,9 @@ impl Rule for DeeplyNestedCase {
             // Try to match "END" keyword (case-insensitive, word boundary).
             if i + 3 <= len {
                 let slice = &bytes[i..i + 3];
-                let matches_end = slice[0].to_ascii_uppercase() == b'E'
-                    && slice[1].to_ascii_uppercase() == b'N'
-                    && slice[2].to_ascii_uppercase() == b'D';
+                let matches_end = slice[0].eq_ignore_ascii_case(&b'E')
+                    && slice[1].eq_ignore_ascii_case(&b'N')
+                    && slice[2].eq_ignore_ascii_case(&b'D');
 
                 if matches_end {
                     let before_ok =
