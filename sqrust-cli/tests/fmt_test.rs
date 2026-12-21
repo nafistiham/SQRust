@@ -235,3 +235,26 @@ fn fmt_output_still_parses() {
         fs::read_to_string(&sql).unwrap()
     );
 }
+
+/// An unclosed quote makes the rest of the file a string or a name. Fixes must
+/// leave it alone by themselves, without the check before writing.
+#[test]
+fn fmt_leaves_text_after_an_unclosed_quote_alone() {
+    for source in [
+        "SELECT 'a  \n\n\n\n",
+        "SELECT \"a  \n\n\n\n",
+        "SELECT `a  \r\nb\n ",
+    ] {
+        let dir = TempDir::new().unwrap();
+        let sql = dir.path().join("q.sql");
+        fs::write(&sql, source).unwrap();
+        let output = Command::cargo_bin("sqrust")
+            .unwrap()
+            .args(["fmt", sql.to_str().unwrap()])
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(!stderr.contains("inside a string"), "{source:?}: {stderr}");
+        assert_eq!(fs::read_to_string(&sql).unwrap(), source);
+    }
+}

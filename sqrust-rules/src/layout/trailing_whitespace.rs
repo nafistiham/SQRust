@@ -34,8 +34,11 @@ fn find_trailing(ctx: &FileContext) -> impl Iterator<Item = Range<usize>> + '_ {
     line_spans(&ctx.source).filter_map(|line| {
         let text = &ctx.source[line.start..line.end];
         let trimmed = line.start + text.trim_end().len();
-        let in_string =
-            line.end > line.start && ctx.skip_map().region(line.end - 1) == Some(Region::String);
+        let in_string = line.end > line.start
+            && ctx
+                .skip_map()
+                .region(line.end - 1)
+                .is_some_and(Region::is_quoted);
         (trimmed < line.end && !in_string).then_some(trimmed..line.end)
     })
 }

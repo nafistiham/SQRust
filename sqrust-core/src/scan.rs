@@ -25,6 +25,14 @@ pub enum Region {
     Jinja,
 }
 
+impl Region {
+    /// True for a string or a quoted name, where every space is part of the
+    /// value.
+    pub fn is_quoted(self) -> bool {
+        matches!(self, Region::String | Region::QuotedIdentifier)
+    }
+}
+
 /// The parts of a dialect that change where strings and comments end.
 #[derive(Clone, Copy, Debug, Default)]
 struct Lexis {
