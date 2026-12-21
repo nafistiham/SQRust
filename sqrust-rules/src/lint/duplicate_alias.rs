@@ -1,6 +1,7 @@
-use sqrust_core::{line_col, next_char, Diagnostic, FileContext, Rule};
+use super::{display_name, name_position, repeated_names};
 use sqlparser::ast::{Query, SelectItem, SetExpr, Statement, TableFactor};
-use std::collections::HashMap;
+use sqrust_core::{Diagnostic, FileContext, Rule};
+use std::slice;
 
 pub struct DuplicateAlias;
 
@@ -17,51 +18,37 @@ impl Rule for DuplicateAlias {
         let mut diags = Vec::new();
         for stmt in &ctx.statements {
             if let Statement::Query(query) = stmt {
-                check_query(query, ctx.sql(), &mut diags);
+                check_query(query, ctx, &mut diags);
             }
         }
         diags
     }
 }
 
-fn check_query(query: &Query, source: &str, diags: &mut Vec<Diagnostic>) {
+fn check_query(query: &Query, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     // Check the optional WITH clause (CTEs)
     if let Some(with) = &query.with {
         for cte in &with.cte_tables {
-            check_query(&cte.query, source, diags);
+            check_query(&cte.query, ctx, diags);
         }
     }
-    check_set_expr(&query.body, source, diags);
+    check_set_expr(&query.body, ctx, diags);
 }
 
-fn check_set_expr(expr: &SetExpr, source: &str, diags: &mut Vec<Diagnostic>) {
+fn check_set_expr(expr: &SetExpr, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     match expr {
         SetExpr::Select(sel) => {
-            // Collect aliases and find duplicates — report each duplicate alias once.
-            let mut seen: HashMap<String, usize> = HashMap::new();
-            // Preserve insertion order for deterministic output — collect dupes in order.
-            let mut dupes: Vec<String> = Vec::new();
-
-            for item in &sel.projection {
-                if let SelectItem::ExprWithAlias { alias, .. } = item {
-                    let name = alias.value.to_ascii_lowercase();
-                    let count = seen.entry(name.clone()).or_insert(0);
-                    *count += 1;
-                    if *count == 2 {
-                        // Record duplicate the first time the count hits 2.
-                        dupes.push(name);
-                    }
-                }
-            }
-
-            for dupe in &dupes {
-                // Try to locate `AS <alias>` in source for a useful position.
-                let (line, col) = find_alias_position(source, dupe);
+            let aliases = sel.projection.iter().filter_map(|item| match item {
+                SelectItem::ExprWithAlias { alias, .. } => Some(slice::from_ref(alias)),
+                _ => None,
+            });
+            for alias in repeated_names(aliases, ctx.dialect.as_deref()) {
+                let (line, col) = name_position(ctx, alias);
                 diags.push(Diagnostic {
                     rule: "Lint/DuplicateAlias",
                     message: format!(
                         "Column alias '{}' is used more than once in this SELECT",
-                        dupe
+                        display_name(alias)
                     ),
                     line,
                     col,
@@ -70,64 +57,26 @@ fn check_set_expr(expr: &SetExpr, source: &str, diags: &mut Vec<Diagnostic>) {
 
             // Recurse into subqueries in the FROM clause.
             for table in &sel.from {
-                check_table_factor(&table.relation, source, diags);
+                check_table_factor(&table.relation, ctx, diags);
                 for join in &table.joins {
-                    check_table_factor(&join.relation, source, diags);
+                    check_table_factor(&join.relation, ctx, diags);
                 }
             }
         }
         SetExpr::SetOperation { left, right, .. } => {
-            check_set_expr(left, source, diags);
-            check_set_expr(right, source, diags);
+            check_set_expr(left, ctx, diags);
+            check_set_expr(right, ctx, diags);
         }
         // Query expressions (subqueries as SetExpr::Query) — recurse.
         SetExpr::Query(inner) => {
-            check_query(inner, source, diags);
+            check_query(inner, ctx, diags);
         }
         _ => {}
     }
 }
 
-fn check_table_factor(tf: &TableFactor, source: &str, diags: &mut Vec<Diagnostic>) {
+fn check_table_factor(tf: &TableFactor, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     if let TableFactor::Derived { subquery, .. } = tf {
-        check_query(subquery, source, diags);
+        check_query(subquery, ctx, diags);
     }
-}
-
-/// Finds the first occurrence of `AS <alias>` (case-insensitive) in `source`
-/// and returns its 1-indexed (line, col). Falls back to (1, 1) if not found.
-fn find_alias_position(source: &str, alias: &str) -> (usize, usize) {
-    let source_lower = source.to_ascii_lowercase();
-    let pattern = format!("as {}", alias);
-
-    let mut search_from = 0usize;
-    while search_from < source_lower.len() {
-        let Some(rel) = source_lower[search_from..].find(&pattern) else {
-            break;
-        };
-        let abs = search_from + rel;
-        let bytes = source_lower.as_bytes();
-
-        // Check word boundary before 'as'.
-        let before_ok = abs == 0
-            || {
-                let b = bytes[abs - 1];
-                !b.is_ascii_alphanumeric() && b != b'_'
-            };
-
-        let after_pos = abs + pattern.len();
-        // Check word boundary after alias.
-        let after_ok = after_pos >= source_lower.len()
-            || {
-                let b = bytes[after_pos];
-                !b.is_ascii_alphanumeric() && b != b'_'
-            };
-
-        if before_ok && after_ok {
-            return line_col(source, abs);
-        }
-        search_from = next_char(&source_lower, abs);
-    }
-
-    (1, 1)
 }

@@ -133,3 +133,39 @@ fn message_format_is_correct() {
         "Column alias 'dup' is used more than once in this SELECT"
     );
 }
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    DuplicateAlias.check(&FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect)))
+}
+
+/// The line and column of each violation.
+fn places(diags: &[sqrust_core::Diagnostic]) -> Vec<(usize, usize)> {
+    diags.iter().map(|d| (d.line, d.col)).collect()
+}
+
+#[test]
+fn quoted_aliases_keep_their_case() {
+    let sql = "SELECT revenue AS \"Sales\", cost AS \"sales\" FROM metrics;";
+    assert!(check_in("postgres", sql).is_empty());
+    assert!(check_in("snowflake", sql).is_empty());
+    assert_eq!(check_in("duckdb", sql).len(), 1);
+}
+
+#[test]
+fn an_unquoted_alias_equals_the_name_it_folds_to() {
+    let lower = "SELECT a AS Sales, b AS \"sales\" FROM t";
+    assert_eq!(check_in("postgres", lower).len(), 1);
+    assert!(check_in("snowflake", lower).is_empty());
+    let upper = "SELECT a AS Sales, b AS \"SALES\" FROM t";
+    assert!(check_in("postgres", upper).is_empty());
+    assert_eq!(check_in("snowflake", upper).len(), 1);
+    assert_eq!(check_in("mysql", "SELECT a AS `Sales`, b AS `sales` FROM t").len(), 1);
+}
+
+#[test]
+fn the_second_alias_is_reported() {
+    let sql = "SELECT a AS x FROM t;\nSELECT b AS \"X y\",\n  c AS \"X y\" FROM t;";
+    let diags = check(sql);
+    assert_eq!(places(&diags), [(3, 8)]);
+    assert!(diags[0].message.contains("'X y'"));
+}

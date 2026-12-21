@@ -137,3 +137,35 @@ fn create_sequence_with_if_not_exists_flagged() {
     let diags = check(sql);
     assert_eq!(diags.len(), 1);
 }
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    CreateSequenceStatement.check(&FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect)))
+}
+
+/// The line and column of each violation.
+fn places(diags: &[sqrust_core::Diagnostic]) -> Vec<(usize, usize)> {
+    diags.iter().map(|d| (d.line, d.col)).collect()
+}
+
+#[test]
+fn a_column_or_table_named_sequence_is_not_created_as_one() {
+    for sql in [
+        "CREATE TABLE events (id INT PRIMARY KEY, sequence INT);",
+        "CREATE TABLE sequence (id INT);",
+        "CREATE VIEW v AS SELECT sequence FROM events;",
+        "GRANT CREATE TABLE, CREATE SEQUENCE ON SCHEMA s TO ROLE r;",
+    ] {
+        assert!(check_in("postgres", sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn words_before_sequence_are_allowed() {
+    for sql in [
+        "CREATE TEMPORARY SEQUENCE s;",
+        "CREATE OR REPLACE SEQUENCE s;",
+        "CREATE /* ids */\nSEQUENCE s;",
+    ] {
+        assert_eq!(places(&check_in("snowflake", sql)), [(1, 1)], "{sql}");
+    }
+}

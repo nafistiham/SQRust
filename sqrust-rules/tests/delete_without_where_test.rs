@@ -115,3 +115,29 @@ fn correct_col_number_for_delete_keyword() {
     assert_eq!(diags.len(), 1);
     assert_eq!(diags[0].col, 1);
 }
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    DeleteWithoutWhere.check(&FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect)))
+}
+
+/// The line and column of each violation.
+fn places(diags: &[sqrust_core::Diagnostic]) -> Vec<(usize, usize)> {
+    diags.iter().map(|d| (d.line, d.col)).collect()
+}
+
+#[test]
+fn the_delete_without_where_is_reported() {
+    let sql = "DELETE FROM staging WHERE id = 1;\nDELETE FROM archive;";
+    assert_eq!(places(&check_in("ansi", sql)), [(2, 1)]);
+}
+
+#[test]
+fn other_uses_of_the_word_are_not_counted() {
+    let sql = concat!(
+        "-- delete everything\n",
+        "ALTER TABLE a ADD CONSTRAINT c FOREIGN KEY (x) REFERENCES b (x) ON DELETE CASCADE;\n",
+        "MERGE INTO a USING b ON a.id = b.id WHEN MATCHED THEN DELETE;\n",
+        "  DELETE FROM archive;",
+    );
+    assert_eq!(places(&check(sql)), [(4, 3)]);
+}

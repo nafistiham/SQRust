@@ -118,3 +118,37 @@ fn lowercase_rand_violation() {
     let diags = check(sql);
     assert_eq!(diags.len(), 1);
 }
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    NonDeterministicFunction.check(&FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect)))
+}
+
+/// The line and column of each violation.
+fn places(diags: &[sqrust_core::Diagnostic]) -> Vec<(usize, usize)> {
+    diags.iter().map(|d| (d.line, d.col)).collect()
+}
+
+#[test]
+fn order_by_is_checked() {
+    let sql = "SELECT id\nFROM users\nORDER BY RANDOM() NULLS LAST;";
+    assert_eq!(places(&check_in("postgres", sql)), [(3, 10)]);
+    for sql in [
+        "SELECT ROW_NUMBER() OVER (PARTITION BY a ORDER BY RANDOM()) FROM t",
+        "SELECT ARRAY_AGG(id ORDER BY RANDOM()) FROM t",
+        "SELECT id FROM (SELECT id FROM t ORDER BY RANDOM()) AS s",
+    ] {
+        assert_eq!(check_in("postgres", sql).len(), 1, "{sql}");
+    }
+}
+
+#[test]
+fn the_call_is_reported_and_not_the_word() {
+    let sql = "-- a random sample\nSELECT id AS random\nFROM t\nORDER BY RANDOM(), dbo.RANDOM()";
+    assert_eq!(places(&check(sql)), [(4, 10), (4, 20)]);
+}
+
+#[test]
+fn a_default_or_an_inserted_key_is_not_reported() {
+    assert!(check("CREATE TABLE t (id UUID DEFAULT GEN_RANDOM_UUID())").is_empty());
+    assert!(check("INSERT INTO t (id) VALUES (GEN_RANDOM_UUID())").is_empty());
+}
