@@ -95,7 +95,7 @@ fn check_select(
     for order_expr in &ob.exprs {
         if let Some(col_name) = extract_identifier_name(&order_expr.expr) {
             if !select_names.contains(col_name.as_str()) {
-                let (line, col) = find_nth_keyword_position(&ctx.source, "ORDER BY", 0);
+                let (line, col) = find_nth_keyword_position(ctx.sql(), "ORDER BY", 0);
                 diags.push(Diagnostic {
                     rule: "Ambiguous/SelectDistinctOrderBy",
                     message: format!(

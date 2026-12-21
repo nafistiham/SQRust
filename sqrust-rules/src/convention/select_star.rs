@@ -18,7 +18,7 @@ impl Rule for SelectStar {
 
         for stmt in &ctx.statements {
             if let Statement::Query(q) = stmt {
-                check_query(q, &ctx.source, self.name(), &mut diags, &mut search_from);
+                check_query(q, ctx.sql(), self.name(), &mut diags, &mut search_from);
             }
         }
 

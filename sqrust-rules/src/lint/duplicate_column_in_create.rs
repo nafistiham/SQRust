@@ -35,7 +35,7 @@ impl Rule for DuplicateColumnInCreate {
 
                         // Find the position of the second occurrence of this column name in source.
                         let (line, col) =
-                            find_second_occurrence(&ctx.source, &col_def.name.value);
+                            find_second_occurrence(ctx.sql(), &col_def.name.value);
                         diags.push(Diagnostic {
                             rule: "Lint/DuplicateColumnInCreate",
                             message: format!(

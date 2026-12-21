@@ -15,7 +15,7 @@ impl Rule for OrderByInView {
         }
 
         let mut diags = Vec::new();
-        let source = &ctx.source;
+        let source = ctx.sql();
 
         for stmt in &ctx.statements {
             if let Statement::CreateView { query, .. } = stmt {

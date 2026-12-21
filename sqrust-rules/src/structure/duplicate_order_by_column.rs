@@ -39,7 +39,7 @@ fn check_query(query: &Query, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
         for order_expr in &order_by.exprs {
             let normalized = format!("{}", order_expr.expr).to_ascii_lowercase();
             if seen.contains(&normalized) {
-                let (line, col) = find_order_by_pos(&ctx.source);
+                let (line, col) = find_order_by_pos(ctx.sql());
                 diags.push(Diagnostic {
                     rule: "Structure/DuplicateOrderByColumn",
                     message: format!(

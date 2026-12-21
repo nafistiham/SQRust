@@ -179,7 +179,7 @@ impl Rule for NoUsingClause {
             return Vec::new();
         }
 
-        let source = &ctx.source;
+        let source = ctx.sql();
         let skip = ctx.skip_map();
         let mut diags = Vec::new();
         let mut using_count = 0usize;

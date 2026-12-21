@@ -129,7 +129,7 @@ fn check_expr(expr: &Expr, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
             // Note: NOT (expr) produces Nested as the inner node — we do NOT unwrap
             // Nested here, so `NOT (col LIKE x)` is not flagged (parens change form).
             if let Some(msg) = negated_predicate_message(inner) {
-                let (line, col) = find_not_keyword_position(&ctx.source, diags.len());
+                let (line, col) = find_not_keyword_position(ctx.sql(), diags.len());
                 diags.push(Diagnostic {
                     rule: "Convention/NegatedNotLike",
                     message: msg.to_string(),

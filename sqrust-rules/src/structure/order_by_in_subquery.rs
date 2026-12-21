@@ -52,7 +52,7 @@ fn check_inner_query(query: &Query, ctx: &FileContext, diags: &mut Vec<Diagnosti
     // Flag if ORDER BY present and no LIMIT and no OFFSET.
     if let Some(order_by) = &query.order_by {
         if !order_by.exprs.is_empty() && query.limit.is_none() && query.offset.is_none() {
-            let (line, col) = find_keyword_pos(&ctx.source, ctx.skip_map(), "ORDER BY");
+            let (line, col) = find_keyword_pos(ctx.sql(), ctx.skip_map(), "ORDER BY");
             diags.push(Diagnostic {
                 rule: "Structure/OrderByInSubquery",
                 message: "ORDER BY in subquery without LIMIT has no effect on the final result"

@@ -84,7 +84,7 @@ fn check_select(
     let n: usize = sel.from.iter().map(|twj| twj.joins.len()).sum();
 
     if n > max_joins {
-        let (line, col) = find_keyword_pos(&ctx.source, "JOIN");
+        let (line, col) = find_keyword_pos(ctx.sql(), "JOIN");
         diags.push(Diagnostic {
             rule: "Structure/TooManyJoins",
             message: format!(

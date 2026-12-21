@@ -53,7 +53,7 @@ fn check_query(
     let n = count_set_ops(&query.body);
     if n > max {
         // Find the first set operation keyword in source.
-        let (line, col) = find_first_set_op_pos(&ctx.source, ctx.skip_map());
+        let (line, col) = find_first_set_op_pos(ctx.sql(), ctx.skip_map());
         diags.push(Diagnostic {
             rule: "Structure/TooManyUnions",
             message: format!(

@@ -85,7 +85,7 @@ fn check_select(
             if let Some(col) = count_distinct_col(expr) {
                 let col_upper = col.to_ascii_uppercase();
                 if group_by_cols.iter().any(|g| g.to_ascii_uppercase() == col_upper) {
-                    let (line, col_pos) = find_keyword_pos(&ctx.source, "COUNT");
+                    let (line, col_pos) = find_keyword_pos(ctx.sql(), "COUNT");
                     diags.push(Diagnostic {
                         rule,
                         message: format!(

@@ -18,12 +18,12 @@ impl Rule for ExistsOverIn {
 
         // Pre-collect all `IN (SELECT ...)` byte offsets in source order so we
         // can assign accurate line/col to each AST-detected violation.
-        let offsets = collect_in_subquery_offsets(&ctx.source, ctx.skip_map());
+        let offsets = collect_in_subquery_offsets(ctx.sql(), ctx.skip_map());
         let mut offset_idx: usize = 0;
         let mut diags = Vec::new();
 
         for stmt in &ctx.statements {
-            check_statement(stmt, &ctx.source, &offsets, &mut offset_idx, &mut diags);
+            check_statement(stmt, ctx.sql(), &offsets, &mut offset_idx, &mut diags);
         }
 
         diags

@@ -75,8 +75,8 @@ fn collect_cross_table_eq(expr: &Expr, ctx: &FileContext, count: &mut usize, dia
                         if l_table != r_table {
                             let occ = *count;
                             *count += 1;
-                            if let Some(offset) = find_nth_word(&ctx.source, ctx.skip_map(), &l_parts[0].value, occ) {
-                                let (line, col) = line_col(&ctx.source, offset);
+                            if let Some(offset) = find_nth_word(ctx.sql(), ctx.skip_map(), &l_parts[0].value, occ) {
+                                let (line, col) = line_col(ctx.sql(), offset);
                                 diags.push(Diagnostic {
                                     rule: "Convention/JoinConditionStyle",
                                     message: "Join condition found in WHERE clause; move it to the ON clause".to_string(),

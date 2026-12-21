@@ -222,7 +222,7 @@ impl Rule for NoIFFunction {
 
         for stmt in &ctx.statements {
             if let Statement::Query(query) = stmt {
-                check_query(query, &ctx.source, &mut counter, self.name(), &mut diags);
+                check_query(query, ctx.sql(), &mut counter, self.name(), &mut diags);
             }
         }
 

@@ -134,7 +134,7 @@ fn is_concat_with_null(expr: &Expr) -> bool {
 /// NULL literal argument and recursing into nested expressions.
 fn check_expr(expr: &Expr, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     if is_concat_with_null(expr) {
-        let (line, col) = find_keyword_pos(&ctx.source, "CONCAT");
+        let (line, col) = find_keyword_pos(ctx.sql(), "CONCAT");
         diags.push(Diagnostic {
             rule: "Ambiguous/ConcatFunctionNullArg",
             message: "CONCAT() with a NULL argument always returns NULL — use COALESCE to provide a fallback value".to_string(),

@@ -17,7 +17,7 @@ impl Rule for DuplicateAlias {
         let mut diags = Vec::new();
         for stmt in &ctx.statements {
             if let Statement::Query(query) = stmt {
-                check_query(query, &ctx.source, &mut diags);
+                check_query(query, ctx.sql(), &mut diags);
             }
         }
         diags

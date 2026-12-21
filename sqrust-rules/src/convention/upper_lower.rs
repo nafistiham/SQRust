@@ -246,7 +246,7 @@ impl Rule for UpperLower {
             if let Statement::Query(query) = stmt {
                 check_query(
                     query,
-                    &ctx.source,
+                    ctx.sql(),
                     &mut ucase_counter,
                     &mut lcase_counter,
                     self.name(),

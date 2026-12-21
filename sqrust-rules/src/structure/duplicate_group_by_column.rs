@@ -58,7 +58,7 @@ fn check_select(sel: &Select, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
         for expr in exprs {
             let normalized = format!("{}", expr).to_ascii_lowercase();
             if seen.contains(&normalized) {
-                let (line, col) = find_group_by_pos(&ctx.source);
+                let (line, col) = find_group_by_pos(ctx.sql());
                 diags.push(Diagnostic {
                     rule: "Structure/DuplicateGroupByColumn",
                     message: format!(

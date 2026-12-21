@@ -133,8 +133,8 @@ fn check_expr_for_non_deterministic(
                 let occurrence = *occ;
                 *occ += 1;
 
-                let offset = find_occurrence(&ctx.source, &name_upper, occurrence);
-                let (line, col) = line_col(&ctx.source, offset);
+                let offset = find_occurrence(ctx.sql(), &name_upper, occurrence);
+                let (line, col) = line_col(ctx.sql(), offset);
 
                 diags.push(Diagnostic {
                     rule: "Ambiguous/NonDeterministicGroupBy",

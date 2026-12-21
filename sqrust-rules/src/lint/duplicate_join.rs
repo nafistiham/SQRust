@@ -15,7 +15,7 @@ impl Rule for DuplicateJoin {
         }
         let mut diags = Vec::new();
         for stmt in &ctx.statements {
-            check_stmt(stmt, &ctx.source, "Lint/DuplicateJoin", &mut diags);
+            check_stmt(stmt, ctx.sql(), "Lint/DuplicateJoin", &mut diags);
         }
         diags
     }

@@ -235,8 +235,8 @@ fn check_ident(
         return;
     }
 
-    let offset = find_identifier_offset(&ctx.source, ctx.skip_map(), &ident.value);
-    let (line, col) = line_col(&ctx.source, offset);
+    let offset = find_identifier_offset(ctx.sql(), ctx.skip_map(), &ident.value);
+    let (line, col) = line_col(ctx.sql(), offset);
 
     diags.push(Diagnostic {
         rule,

@@ -199,7 +199,7 @@ impl Rule for ExplicitColumnAlias {
             if let Statement::Query(query) = stmt {
                 check_query(
                     query,
-                    &ctx.source,
+                    ctx.sql(),
                     self.name(),
                     &mut diags,
                     &mut alias_counts,

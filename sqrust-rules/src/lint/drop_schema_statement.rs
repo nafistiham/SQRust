@@ -15,7 +15,7 @@ impl Rule for DropSchemaStatement {
         }
 
         let mut diags = Vec::new();
-        let source = &ctx.source;
+        let source = ctx.sql();
         let source_upper = source.to_ascii_uppercase();
 
         // Track occurrence indices separately for SCHEMA and DATABASE drops so

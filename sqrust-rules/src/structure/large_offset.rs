@@ -49,7 +49,7 @@ fn check_query(
         if let Some(n) = extract_large_offset(offset) {
             let occurrence = *offset_counter;
             *offset_counter += 1;
-            let (line, col) = find_nth_keyword_pos(&ctx.source, ctx.skip_map(), "OFFSET", occurrence);
+            let (line, col) = find_nth_keyword_pos(ctx.sql(), ctx.skip_map(), "OFFSET", occurrence);
             diags.push(Diagnostic {
                 rule: "Structure/LargeOffset",
                 message: format!(

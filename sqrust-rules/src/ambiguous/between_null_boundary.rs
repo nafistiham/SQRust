@@ -112,7 +112,7 @@ fn check_expr(expr: &Expr, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
             // Flag when either bound is NULL (regardless of negation).
             if is_null(low) || is_null(high) {
                 let keyword = if *negated { "NOT BETWEEN" } else { "BETWEEN" };
-                let (line, col) = find_keyword_position(&ctx.source, keyword);
+                let (line, col) = find_keyword_position(ctx.sql(), keyword);
                 diags.push(Diagnostic {
                     rule: "Ambiguous/BetweenNullBoundary",
                     message: "BETWEEN with a NULL boundary always evaluates to NULL — the condition is never TRUE".to_string(),

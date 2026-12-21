@@ -134,8 +134,8 @@ fn walk_expr(
                     let occ = counters.entry(name_upper.clone()).or_insert(0);
                     let occurrence = *occ;
                     *occ += 1;
-                    let offset = find_nth_occurrence(&ctx.source, ctx.skip_map(), &name_upper, occurrence);
-                    let (line, col) = line_col(&ctx.source, offset);
+                    let offset = find_nth_occurrence(ctx.sql(), ctx.skip_map(), &name_upper, occurrence);
+                    let (line, col) = line_col(ctx.sql(), offset);
                     diags.push(Diagnostic {
                         rule: "Structure/NestedAggregate",
                         message: "Aggregate function nested inside another aggregate — consider restructuring with a subquery or CTE".to_string(),

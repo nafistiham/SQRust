@@ -19,7 +19,7 @@ impl Rule for NullInNotIn {
         let mut occurrence: usize = 0;
 
         for stmt in &ctx.statements {
-            check_statement(stmt, &mut diags, &ctx.source, &mut occurrence);
+            check_statement(stmt, &mut diags, ctx.sql(), &mut occurrence);
         }
 
         diags

@@ -16,7 +16,7 @@ impl Rule for LeftJoin {
         let mut count = 0usize;
         for stmt in &ctx.statements {
             if let Statement::Query(q) = stmt {
-                check_query(q, ctx.skip_map(), &ctx.source, &mut count, &mut diags);
+                check_query(q, ctx.skip_map(), ctx.sql(), &mut count, &mut diags);
             }
         }
         diags

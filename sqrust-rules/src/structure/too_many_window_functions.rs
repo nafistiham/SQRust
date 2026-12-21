@@ -93,7 +93,7 @@ fn check_select(
         .sum();
 
     if count > max {
-        let (line, col) = find_keyword_pos(&ctx.source, "SELECT");
+        let (line, col) = find_keyword_pos(ctx.sql(), "SELECT");
         diags.push(Diagnostic {
             rule: "Structure/TooManyWindowFunctions",
             message: format!(

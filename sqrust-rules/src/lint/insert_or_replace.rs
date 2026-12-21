@@ -15,7 +15,7 @@ impl Rule for InsertOrReplace {
         }
 
         let mut diags = Vec::new();
-        let source = &ctx.source;
+        let source = ctx.sql();
         let source_upper = source.to_ascii_uppercase();
 
         // Advance search_from past each REPLACE keyword we flag or skip.

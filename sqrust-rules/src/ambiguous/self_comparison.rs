@@ -158,7 +158,7 @@ fn check_expr(expr: &Expr, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
             // Then check whether this node is a self-comparison.
             if is_comparison_op(op) {
                 if let Some(name) = self_comparison_name(left, right) {
-                    let (line, col) = find_identifier_position(&ctx.source, &name);
+                    let (line, col) = find_identifier_position(ctx.sql(), &name);
                     diags.push(Diagnostic {
                         rule: "Ambiguous/SelfComparison",
                         message: format!(

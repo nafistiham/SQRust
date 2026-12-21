@@ -71,7 +71,7 @@ fn collect_from_select(select: &Select, ctx: &FileContext, diags: &mut Vec<Diagn
     }
 
     if count_distinct_n > 1 {
-        let (line, col) = find_keyword_pos(&ctx.source, "SELECT");
+        let (line, col) = find_keyword_pos(ctx.sql(), "SELECT");
         diags.push(Diagnostic {
             rule: "Ambiguous/MultipleCountDistinct",
             message: "Multiple COUNT(DISTINCT ...) in a single SELECT may produce approximate or incorrect results in some databases — consider restructuring with subqueries".to_string(),

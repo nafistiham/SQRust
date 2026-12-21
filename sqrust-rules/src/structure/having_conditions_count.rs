@@ -86,7 +86,7 @@ fn check_select(
         let ops = count_and_or_ops(having);
         let conditions = ops + 1;
         if conditions > max {
-            let (line, col) = find_keyword_pos(&ctx.source, ctx.skip_map(), "HAVING");
+            let (line, col) = find_keyword_pos(ctx.sql(), ctx.skip_map(), "HAVING");
             diags.push(Diagnostic {
                 rule: "Structure/HavingConditionsCount",
                 message: format!(

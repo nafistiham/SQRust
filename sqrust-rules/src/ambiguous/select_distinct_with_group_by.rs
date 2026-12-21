@@ -17,7 +17,7 @@ impl Rule for SelectDistinctWithGroupBy {
         let mut occurrence = 0usize;
         for stmt in &ctx.statements {
             if let Statement::Query(query) = stmt {
-                check_query(query, &ctx.source, &mut occurrence, &mut diags);
+                check_query(query, ctx.sql(), &mut occurrence, &mut diags);
             }
         }
         diags

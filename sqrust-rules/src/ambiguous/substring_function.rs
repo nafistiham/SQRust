@@ -242,7 +242,7 @@ impl Rule for SubstringFunction {
 
         for stmt in &ctx.statements {
             if let Statement::Query(query) = stmt {
-                check_query(query, &ctx.source, &mut counters, self.name(), &mut diags);
+                check_query(query, ctx.sql(), &mut counters, self.name(), &mut diags);
             }
         }
 

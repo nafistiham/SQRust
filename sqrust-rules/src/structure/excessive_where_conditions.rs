@@ -84,7 +84,7 @@ fn check_select(
     if let Some(selection) = &sel.selection {
         let n = count_conditions(selection);
         if n > max {
-            let (line, col) = find_keyword_pos(&ctx.source, ctx.skip_map(), "WHERE");
+            let (line, col) = find_keyword_pos(ctx.sql(), ctx.skip_map(), "WHERE");
             diags.push(Diagnostic {
                 rule: "Structure/ExcessiveWhereConditions",
                 message: format!(
@@ -102,7 +102,7 @@ fn check_select(
     if let Some(having) = &sel.having {
         let n = count_conditions(having);
         if n > max {
-            let (line, col) = find_keyword_pos(&ctx.source, ctx.skip_map(), "HAVING");
+            let (line, col) = find_keyword_pos(ctx.sql(), ctx.skip_map(), "HAVING");
             diags.push(Diagnostic {
                 rule: "Structure/ExcessiveWhereConditions",
                 message: format!(

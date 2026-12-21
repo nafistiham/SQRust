@@ -79,7 +79,7 @@ fn check_select(sel: &Select, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
         }
 
         if has_aggregate && has_bare_column {
-            let (line, col) = find_select_pos(&ctx.source);
+            let (line, col) = find_select_pos(ctx.sql());
             diags.push(Diagnostic {
                 rule: "Structure/MixedAggregateAndColumns",
                 message:

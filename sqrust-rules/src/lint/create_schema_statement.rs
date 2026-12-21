@@ -14,7 +14,7 @@ impl Rule for CreateSchemaStatement {
             return Vec::new();
         }
 
-        let source = &ctx.source;
+        let source = ctx.sql();
         let source_upper = source.to_ascii_uppercase();
         let mut diags = Vec::new();
         let mut occurrence: usize = 0;

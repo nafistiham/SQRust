@@ -15,7 +15,7 @@ impl Rule for OrInsteadOfIn {
         }
         let mut diags = Vec::new();
         for stmt in &ctx.statements {
-            check_stmt(stmt, &ctx.source, self.name(), &mut diags);
+            check_stmt(stmt, ctx.sql(), self.name(), &mut diags);
         }
         diags
     }

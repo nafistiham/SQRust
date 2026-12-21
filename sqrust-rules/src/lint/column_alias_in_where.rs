@@ -15,7 +15,7 @@ impl Rule for ColumnAliasInWhere {
         }
         let mut diags = Vec::new();
         for stmt in &ctx.statements {
-            check_stmt(stmt, &ctx.source, "Lint/ColumnAliasInWhere", &mut diags);
+            check_stmt(stmt, ctx.sql(), "Lint/ColumnAliasInWhere", &mut diags);
         }
         diags
     }

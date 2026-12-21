@@ -198,9 +198,9 @@ fn check_expr(
                         || (is_false_literal(then_e) && is_true_literal(else_e));
 
                     if simplifiable {
-                        let offset = find_nth_case_offset(&ctx.source, this_occurrence)
+                        let offset = find_nth_case_offset(ctx.sql(), this_occurrence)
                             .unwrap_or(0);
-                        let (line, col) = line_col(&ctx.source, offset);
+                        let (line, col) = line_col(ctx.sql(), offset);
                         diags.push(Diagnostic {
                             rule: self::rule_name(),
                             message: "CASE expression returns boolean literals and can be simplified"

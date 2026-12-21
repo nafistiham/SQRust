@@ -47,7 +47,7 @@ fn collect_from_query(query: &Query, ctx: &FileContext, diags: &mut Vec<Diagnost
 fn check_order_by(order_by: &OrderBy, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     for order_expr in &order_by.exprs {
         if contains_subquery(&order_expr.expr) {
-            let (line, col) = find_order_by_position(&ctx.source).unwrap_or((1, 1));
+            let (line, col) = find_order_by_position(ctx.sql()).unwrap_or((1, 1));
             diags.push(Diagnostic {
                 rule: "Ambiguous/SubqueryInOrderBy",
                 message: "Subquery in ORDER BY is ambiguous and potentially expensive".to_string(),

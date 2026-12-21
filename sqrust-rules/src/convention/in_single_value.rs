@@ -15,7 +15,7 @@ impl Rule for InSingleValue {
 
         // Collect all byte offsets of `IN` keywords (word-boundary, outside
         // strings/comments, case-insensitive) in source order.
-        let in_offsets = collect_in_offsets(&ctx.source, ctx.skip_map());
+        let in_offsets = collect_in_offsets(ctx.sql(), ctx.skip_map());
         let mut in_index: usize = 0;
         let mut diags = Vec::new();
 
@@ -24,7 +24,7 @@ impl Rule for InSingleValue {
                 check_query(
                     query,
                     self.name(),
-                    &ctx.source,
+                    ctx.sql(),
                     &in_offsets,
                     &mut in_index,
                     &mut diags,

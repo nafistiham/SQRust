@@ -23,7 +23,7 @@ impl Rule for AmbiguousBoolOp {
             if let Statement::Query(query) = stmt {
                 check_query(
                     query,
-                    &ctx.source,
+                    ctx.sql(),
                     &mut or_occurrence,
                     &mut and_occurrence,
                     &mut diags,

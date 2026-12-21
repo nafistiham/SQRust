@@ -115,7 +115,7 @@ fn is_coalesce_single_arg(expr: &Expr) -> bool {
 /// Recursively checks expressions for COALESCE with a single argument.
 fn check_expr(expr: &Expr, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     if is_coalesce_single_arg(expr) {
-        let (line, col) = find_coalesce_pos(&ctx.source);
+        let (line, col) = find_coalesce_pos(ctx.sql());
         diags.push(Diagnostic {
             rule: "Ambiguous/CoalesceWithSingleArg",
             message: "COALESCE with a single argument is equivalent to the argument itself — add a fallback value or remove COALESCE".to_string(),

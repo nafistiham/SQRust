@@ -40,7 +40,7 @@ impl Rule for UpdateSetDuplicate {
                 for col_lower in &order {
                     if counts[col_lower] > 1 {
                         // Find the position of the second occurrence of `col = ` in source.
-                        let (line, col) = find_second_occurrence(&ctx.source, col_lower);
+                        let (line, col) = find_second_occurrence(ctx.sql(), col_lower);
                         diags.push(Diagnostic {
                             rule: self.name(),
                             message: format!(

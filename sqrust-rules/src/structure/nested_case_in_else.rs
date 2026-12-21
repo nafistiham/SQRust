@@ -151,8 +151,8 @@ fn walk_expr(
                     // nested CASE) and emit a diagnostic at it.
                     let nth = *else_count;
                     let offset =
-                        find_nth_keyword(&ctx.source, ctx.skip_map(), "ELSE", nth).unwrap_or(0);
-                    let (line, col) = line_col(&ctx.source, offset);
+                        find_nth_keyword(ctx.sql(), ctx.skip_map(), "ELSE", nth).unwrap_or(0);
+                    let (line, col) = line_col(ctx.sql(), offset);
                     diags.push(Diagnostic {
                         rule: "Structure/NestedCaseInElse",
                         message:

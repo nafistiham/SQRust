@@ -117,7 +117,7 @@ fn check_expr(expr: &Expr, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
             check_expr(right, ctx, diags);
 
             if matches!(op, BinaryOperator::Divide) && is_zero_literal(right) {
-                let (line, col) = find_division_position(&ctx.source);
+                let (line, col) = find_division_position(ctx.sql());
                 diags.push(Diagnostic {
                     rule: "Ambiguous/DivisionByZero",
                     message: "Division by zero literal; this will cause an error or return NULL"

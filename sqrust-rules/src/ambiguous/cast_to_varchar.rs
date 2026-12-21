@@ -123,7 +123,7 @@ fn check_expr(
             check_expr(inner, ctx, cast_counter, diags);
 
             if is_varchar_without_length(data_type) {
-                let (line, col) = find_nth_occurrence(&ctx.source, "CAST", *cast_counter);
+                let (line, col) = find_nth_occurrence(ctx.sql(), "CAST", *cast_counter);
                 *cast_counter += 1;
                 diags.push(Diagnostic {
                     rule: "Ambiguous/CastToVarchar",

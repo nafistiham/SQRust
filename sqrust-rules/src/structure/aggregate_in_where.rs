@@ -137,8 +137,8 @@ fn collect_aggregates_in_expr(
                 let occurrence = *occ;
                 *occ += 1;
 
-                let offset = find_nth_occurrence(&ctx.source, ctx.skip_map(), &name_upper, occurrence);
-                let (line, col) = line_col(&ctx.source, offset);
+                let offset = find_nth_occurrence(ctx.sql(), ctx.skip_map(), &name_upper, occurrence);
+                let (line, col) = line_col(ctx.sql(), offset);
 
                 diags.push(Diagnostic {
                     rule: "Structure/AggregateInWhere",

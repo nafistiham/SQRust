@@ -143,8 +143,8 @@ fn check_expr(expr: &Expr, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
             if is_comparison_op(op) {
                 if let Expr::BinaryOp { op: inner_op, .. } = left.as_ref() {
                     if is_comparison_op(inner_op) {
-                        let (line, col) = find_keyword_position(&ctx.source, "where")
-                            .or_else(|| find_keyword_position(&ctx.source, "select"))
+                        let (line, col) = find_keyword_position(ctx.sql(), "where")
+                            .or_else(|| find_keyword_position(ctx.sql(), "select"))
                             .unwrap_or((1, 1));
                         diags.push(Diagnostic {
                             rule: "Ambiguous/ChainedComparisons",

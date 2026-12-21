@@ -54,7 +54,7 @@ fn check_query(
     if let Some(order_by) = &query.order_by {
         let n = order_by.exprs.len();
         if n > max_columns {
-            let (line, col) = find_order_by_pos(&ctx.source);
+            let (line, col) = find_order_by_pos(ctx.sql());
             diags.push(Diagnostic {
                 rule: "Structure/TooManyOrderByColumns",
                 message: format!(

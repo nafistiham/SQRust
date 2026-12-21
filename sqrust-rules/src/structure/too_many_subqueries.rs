@@ -32,7 +32,7 @@ impl Rule for TooManySubqueries {
             if let Statement::Query(query) = stmt {
                 let n = count_subqueries_in_query(query);
                 if n > self.max_subqueries {
-                    let (line, col) = find_nth_select_pos(&ctx.source, ctx.skip_map(), 1);
+                    let (line, col) = find_nth_select_pos(ctx.sql(), ctx.skip_map(), 1);
                     diags.push(Diagnostic {
                         rule: "Structure/TooManySubqueries",
                         message: format!(

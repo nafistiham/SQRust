@@ -13,7 +13,7 @@ impl Rule for DistinctGroupBy {
             return Vec::new();
         }
 
-        let distinct_offsets = collect_distinct_offsets(&ctx.source, ctx.skip_map());
+        let distinct_offsets = collect_distinct_offsets(ctx.sql(), ctx.skip_map());
         let mut diags = Vec::new();
         let mut distinct_index: usize = 0;
 
@@ -22,7 +22,7 @@ impl Rule for DistinctGroupBy {
                 check_query(
                     query,
                     self.name(),
-                    &ctx.source,
+                    ctx.sql(),
                     &distinct_offsets,
                     &mut distinct_index,
                     &mut diags,

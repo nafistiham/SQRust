@@ -34,7 +34,7 @@ impl Rule for NonDeterministicFunction {
             std::collections::HashMap::new();
 
         for stmt in &ctx.statements {
-            walk_statement(stmt, &ctx.source, &mut occurrence_counters, &mut diags);
+            walk_statement(stmt, ctx.sql(), &mut occurrence_counters, &mut diags);
         }
 
         diags

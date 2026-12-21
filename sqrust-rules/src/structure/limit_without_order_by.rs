@@ -49,7 +49,7 @@ fn collect_from_query(query: &Query, ctx: &FileContext, diags: &mut Vec<Diagnost
 
     if has_limit && !has_order_by {
         // Locate the LIMIT keyword in the source text for an accurate position.
-        let (line, col) = find_keyword_pos(&ctx.source, "LIMIT");
+        let (line, col) = find_keyword_pos(ctx.sql(), "LIMIT");
         diags.push(Diagnostic {
             rule: "Structure/LimitWithoutOrderBy",
             message: "LIMIT without ORDER BY produces non-deterministic results".to_string(),

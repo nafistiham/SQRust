@@ -117,7 +117,7 @@ fn check_expr(expr: &Expr, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
             if operand.is_some() {
                 for cond in conditions {
                     if is_null_literal(cond) {
-                        let (line, col) = find_keyword_pos(&ctx.source, "WHEN");
+                        let (line, col) = find_keyword_pos(ctx.sql(), "WHEN");
                         diags.push(Diagnostic {
                             rule: "Ambiguous/CaseNullCheck",
                             message: "CASE WHEN col = NULL will never match — use IS NULL or IS NOT NULL instead".to_string(),
@@ -136,7 +136,7 @@ fn check_expr(expr: &Expr, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
                         if is_eq_or_neq(op)
                             && (is_null_literal(left) || is_null_literal(right))
                         {
-                            let (line, col) = find_keyword_pos(&ctx.source, "WHEN");
+                            let (line, col) = find_keyword_pos(ctx.sql(), "WHEN");
                             diags.push(Diagnostic {
                                 rule: "Ambiguous/CaseNullCheck",
                                 message: "CASE WHEN col = NULL will never match — use IS NULL or IS NOT NULL instead".to_string(),

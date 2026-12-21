@@ -15,7 +15,7 @@ impl Rule for WildcardInUnion {
         let mut diags = Vec::new();
         for stmt in &ctx.statements {
             if let Statement::Query(q) = stmt {
-                check_query(q, ctx.skip_map(), &ctx.source, self.name(), &mut diags, false, 0);
+                check_query(q, ctx.skip_map(), ctx.sql(), self.name(), &mut diags, false, 0);
             }
         }
         diags

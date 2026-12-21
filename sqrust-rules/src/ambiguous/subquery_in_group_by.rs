@@ -43,7 +43,7 @@ fn collect_from_set_expr(expr: &SetExpr, ctx: &FileContext, diags: &mut Vec<Diag
             if let GroupByExpr::Expressions(exprs, _) = &select.group_by {
                 for group_expr in exprs {
                     if contains_subquery(group_expr) {
-                        let (line, col) = find_keyword_position(&ctx.source, "GROUP BY")
+                        let (line, col) = find_keyword_position(ctx.sql(), "GROUP BY")
                             .unwrap_or((1, 1));
                         diags.push(Diagnostic {
                             rule: "Ambiguous/SubqueryInGroupBy",

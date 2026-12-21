@@ -30,7 +30,7 @@ impl Rule for TooManyCtes {
                 if let Some(with) = &query.with {
                     let n = with.cte_tables.len();
                     if n > self.max_ctes {
-                        let (line, col) = find_keyword_pos(&ctx.source, ctx.skip_map(), "WITH");
+                        let (line, col) = find_keyword_pos(ctx.sql(), ctx.skip_map(), "WITH");
                         diags.push(Diagnostic {
                             rule: self.name(),
                             message: format!(

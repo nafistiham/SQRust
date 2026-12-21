@@ -192,7 +192,7 @@ fn check_function(
         if spec.partition_by.is_empty() {
             if let Some(frame) = &spec.window_frame {
                 if is_rows_unbounded_all(frame) {
-                    let (line, col) = find_over_pos(&ctx.source);
+                    let (line, col) = find_over_pos(ctx.sql());
                     diags.push(Diagnostic {
                         rule,
                         message: "Window function with ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING and no PARTITION BY processes the entire table — verify this is intentional".to_string(),

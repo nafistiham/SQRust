@@ -68,7 +68,7 @@ fn collect_from_select(select: &Select, ctx: &FileContext, diags: &mut Vec<Diagn
         });
 
         if has_window_fn {
-            let (line, col) = find_keyword_pos(&ctx.source, "SELECT");
+            let (line, col) = find_keyword_pos(ctx.sql(), "SELECT");
             diags.push(Diagnostic {
                 rule: "Ambiguous/DistinctWithWindowFunction",
                 message: "DISTINCT with window functions may produce unexpected results — window functions run before DISTINCT is applied".to_string(),

@@ -14,7 +14,7 @@ impl Rule for SelectDistinctStar {
         }
 
         // Collect all byte offsets of `DISTINCT` keywords in source order.
-        let distinct_offsets = collect_distinct_offsets(&ctx.source, ctx.skip_map());
+        let distinct_offsets = collect_distinct_offsets(ctx.sql(), ctx.skip_map());
         let mut distinct_index: usize = 0;
         let mut diags = Vec::new();
 
@@ -23,7 +23,7 @@ impl Rule for SelectDistinctStar {
                 check_query(
                     query,
                     self.name(),
-                    &ctx.source,
+                    ctx.sql(),
                     &distinct_offsets,
                     &mut distinct_index,
                     &mut diags,

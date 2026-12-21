@@ -34,7 +34,7 @@ impl Rule for CrossDatabaseReference {
                             .collect::<Vec<_>>()
                             .join(".");
                         let (line, col) =
-                            find_name_position(ctx.source.as_str(), &name_str);
+                            find_name_position(ctx.sql(), &name_str);
                         diags.push(make_diagnostic(ctx, name_str, line, col));
                     }
                 }
@@ -110,7 +110,7 @@ fn check_table_factor(tf: &TableFactor, ctx: &FileContext, diags: &mut Vec<Diagn
                 .map(|i| i.value.as_str())
                 .collect::<Vec<_>>()
                 .join(".");
-            let (line, col) = find_name_position(ctx.source.as_str(), &name_str);
+            let (line, col) = find_name_position(ctx.sql(), &name_str);
             diags.push(make_diagnostic(ctx, name_str, line, col));
         }
     }

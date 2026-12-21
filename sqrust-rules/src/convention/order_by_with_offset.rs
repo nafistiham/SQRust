@@ -46,7 +46,7 @@ fn collect_from_query(query: &Query, ctx: &FileContext, diags: &mut Vec<Diagnost
         .unwrap_or(false);
 
     if has_offset && !has_order_by {
-        let (line, col) = find_keyword_pos(&ctx.source, "OFFSET");
+        let (line, col) = find_keyword_pos(ctx.sql(), "OFFSET");
         diags.push(Diagnostic {
             rule: "Convention/OrderByWithOffset",
             message: "OFFSET without ORDER BY produces non-deterministic results".to_string(),

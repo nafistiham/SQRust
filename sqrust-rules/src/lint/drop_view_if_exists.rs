@@ -15,7 +15,7 @@ impl Rule for DropViewIfExists {
         }
 
         let mut diags = Vec::new();
-        let source = &ctx.source;
+        let source = ctx.sql();
         let source_upper = source.to_ascii_uppercase();
 
         // Track how many DROP VIEW violations we have found so we can locate each

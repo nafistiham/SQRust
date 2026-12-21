@@ -15,7 +15,7 @@ impl Rule for InsertWithoutColumnList {
         }
 
         let mut diags = Vec::new();
-        let source = &ctx.source;
+        let source = ctx.sql();
         let source_upper = source.to_ascii_uppercase();
 
         // Track byte offset so we can report the position of each INSERT.

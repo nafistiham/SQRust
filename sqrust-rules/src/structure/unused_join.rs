@@ -107,7 +107,7 @@ fn check_select(
                 let ref_upper = ref_name.to_ascii_uppercase();
                 if !used.contains(&ref_upper) {
                     // Not used in SELECT/WHERE/HAVING/GROUP BY/ORDER BY.
-                    let source = &ctx.source;
+                    let source = ctx.sql();
                     let def_pos = find_word_position(source, ctx.skip_map(), &ref_name).unwrap_or(0);
                     let (line, col) = line_col(source, def_pos);
                     diags.push(Diagnostic {

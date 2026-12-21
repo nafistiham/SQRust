@@ -70,7 +70,7 @@ fn check_set_expr(
 
                 if all_literals {
                     let (line, col) =
-                        find_keyword_pos(&ctx.source, ctx.skip_map(), "SELECT", *select_occurrence);
+                        find_keyword_pos(ctx.sql(), ctx.skip_map(), "SELECT", *select_occurrence);
                     diags.push(Diagnostic {
                         rule: "Structure/SelectOnlyLiterals",
                         message:

@@ -17,7 +17,7 @@ impl Rule for SelectStarInCTE {
 
         for stmt in &ctx.statements {
             if let Statement::Query(query) = stmt {
-                check_query_for_cte_stars(query, self.name(), &ctx.source, &mut diags);
+                check_query_for_cte_stars(query, self.name(), ctx.sql(), &mut diags);
             }
         }
 

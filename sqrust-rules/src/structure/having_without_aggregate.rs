@@ -71,7 +71,7 @@ fn check_select(
 ) {
     if let Some(having) = &sel.having {
         if !has_aggregate(having) {
-            let (line, col) = find_keyword_pos(&ctx.source, ctx.skip_map(), "HAVING");
+            let (line, col) = find_keyword_pos(ctx.sql(), ctx.skip_map(), "HAVING");
             diags.push(Diagnostic {
                 rule,
                 message: "HAVING clause contains no aggregate function; use WHERE instead"

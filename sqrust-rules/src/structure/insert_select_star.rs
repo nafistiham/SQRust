@@ -15,7 +15,7 @@ impl Rule for InsertSelectStar {
         }
 
         let mut diags = Vec::new();
-        let source = &ctx.source;
+        let source = ctx.sql();
         let source_upper = source.to_ascii_uppercase();
         let mut search_from = 0usize;
 

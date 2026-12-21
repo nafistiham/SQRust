@@ -60,7 +60,7 @@ impl Rule for DeepCteChain {
                     let max_chain = depths.iter().copied().max().unwrap_or(0);
 
                     if max_chain > self.max_depth {
-                        let (line, col) = find_with_pos(&ctx.source);
+                        let (line, col) = find_with_pos(ctx.sql());
                         diags.push(Diagnostic {
                             rule: self.name(),
                             message: format!(

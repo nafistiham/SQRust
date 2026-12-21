@@ -131,7 +131,7 @@ fn check_expr(expr: &Expr, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
 fn check_function(func: &Function, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
     if let Some(WindowType::WindowSpec(spec)) = &func.over {
         if spec.partition_by.is_empty() && !spec.order_by.is_empty() {
-            let (line, col) = find_func_name_pos(&ctx.source, &func.name.to_string());
+            let (line, col) = find_func_name_pos(ctx.sql(), &func.name.to_string());
             diags.push(Diagnostic {
                 rule: "Ambiguous/WindowFunctionWithoutPartition",
                 message:

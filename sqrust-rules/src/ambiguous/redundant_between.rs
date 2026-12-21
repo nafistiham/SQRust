@@ -118,7 +118,7 @@ fn check_expr(expr: &Expr, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
             // and they are equal.
             if is_safe_bound(low) && is_safe_bound(high) && low == high {
                 let keyword = if *negated { "NOT BETWEEN" } else { "BETWEEN" };
-                let (line, col) = find_keyword_position(&ctx.source, keyword);
+                let (line, col) = find_keyword_position(ctx.sql(), keyword);
                 let message = if *negated {
                     "NOT BETWEEN with identical bounds; use != instead".to_string()
                 } else {

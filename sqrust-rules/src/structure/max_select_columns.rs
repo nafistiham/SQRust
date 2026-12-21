@@ -22,7 +22,7 @@ impl Rule for MaxSelectColumns {
             return Vec::new();
         }
 
-        let select_offsets = collect_select_offsets(&ctx.source, ctx.skip_map());
+        let select_offsets = collect_select_offsets(ctx.sql(), ctx.skip_map());
 
         let mut diags = Vec::new();
         let mut select_index: usize = 0;
@@ -33,7 +33,7 @@ impl Rule for MaxSelectColumns {
                     query,
                     self.max_columns,
                     self.name(),
-                    &ctx.source,
+                    ctx.sql(),
                     &select_offsets,
                     &mut select_index,
                     &mut diags,

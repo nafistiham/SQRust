@@ -129,7 +129,7 @@ fn check_expr(
 
             let n = list.len();
             if n > max {
-                let (line, col) = find_nth_keyword_pos(&ctx.source, ctx.skip_map(), "IN", occ);
+                let (line, col) = find_nth_keyword_pos(ctx.sql(), ctx.skip_map(), "IN", occ);
                 diags.push(Diagnostic {
                     rule: "Structure/LargeInList",
                     message: format!(

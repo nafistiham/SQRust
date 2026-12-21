@@ -69,7 +69,7 @@ fn check_select(
     if let Some(having) = &sel.having {
         // Only flag if HAVING contains aggregate(s) but SELECT has none.
         if has_aggregate(having) && !select_has_aggregate(sel) {
-            let (line, col) = find_keyword_pos(&ctx.source, "HAVING");
+            let (line, col) = find_keyword_pos(ctx.sql(), "HAVING");
             diags.push(Diagnostic {
                 rule,
                 message: "HAVING uses aggregate function(s) but SELECT list has no aggregates \

@@ -109,7 +109,7 @@ fn check_select(
                 let ops = count_and_or_ops(on_expr);
                 let total = ops + 1;
                 if total > max {
-                    let (line, col) = find_keyword_pos(&ctx.source, ctx.skip_map(), "ON", on_occurrence);
+                    let (line, col) = find_keyword_pos(ctx.sql(), ctx.skip_map(), "ON", on_occurrence);
                     diags.push(Diagnostic {
                         rule: "Structure/MaxJoinOnConditions",
                         message: format!(

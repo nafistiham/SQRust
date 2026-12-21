@@ -112,7 +112,7 @@ fn check_expr(expr: &Expr, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
         } => {
             // Flag if no ELSE clause.
             if else_result.is_none() {
-                let (line, col) = find_keyword_pos(&ctx.source, "CASE");
+                let (line, col) = find_keyword_pos(ctx.sql(), "CASE");
                 diags.push(Diagnostic {
                     rule: "Convention/CaseElse",
                     message: "CASE expression has no ELSE clause; unmatched conditions will return NULL"

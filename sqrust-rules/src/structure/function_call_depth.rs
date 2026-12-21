@@ -24,7 +24,7 @@ impl Rule for FunctionCallDepth {
         let mut diags = Vec::new();
         for stmt in &ctx.statements {
             if let Statement::Query(query) = stmt {
-                check_query(query, self.max_depth, &ctx.source, &mut diags);
+                check_query(query, self.max_depth, ctx.sql(), &mut diags);
             }
         }
         diags

@@ -49,7 +49,7 @@ fn check_query(
         if is_zero_literal(limit_expr) {
             let occurrence = *limit_counter;
             *limit_counter += 1;
-            let (line, col) = find_nth_keyword_pos(&ctx.source, ctx.skip_map(), "LIMIT", occurrence);
+            let (line, col) = find_nth_keyword_pos(ctx.sql(), ctx.skip_map(), "LIMIT", occurrence);
             diags.push(Diagnostic {
                 rule: "Structure/ZeroLimitClause",
                 message: "LIMIT 0 always returns an empty result set".to_string(),

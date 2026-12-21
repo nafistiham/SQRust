@@ -17,7 +17,7 @@ impl Rule for SubqueryInSelect {
 
         for stmt in &ctx.statements {
             if let Statement::Query(query) = stmt {
-                check_query(query, self.name(), &ctx.source, &mut diags);
+                check_query(query, self.name(), ctx.sql(), &mut diags);
             }
         }
 

@@ -130,7 +130,7 @@ fn check_expr(expr: &Expr, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
                 // Check how many columns the subquery selects.
                 if let Some(col_count) = count_non_wildcard_columns(&subquery.body) {
                     if col_count > 1 {
-                        let (line, col) = find_in_subquery_pos(&ctx.source);
+                        let (line, col) = find_in_subquery_pos(ctx.sql());
                         diags.push(Diagnostic {
                             rule: "Ambiguous/InSubqueryMultiColumn",
                             message: format!(

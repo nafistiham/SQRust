@@ -83,7 +83,7 @@ fn check_select(
     if let GroupByExpr::Expressions(exprs, _) = &sel.group_by {
         let n = exprs.len();
         if n > max_columns {
-            let (line, col) = find_keyword_pos(&ctx.source, "GROUP");
+            let (line, col) = find_keyword_pos(ctx.sql(), "GROUP");
             diags.push(Diagnostic {
                 rule: "Structure/ExcessiveGroupByColumns",
                 message: format!(

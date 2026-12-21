@@ -17,7 +17,7 @@ impl Rule for UnionBranchLimit {
 
         for stmt in &ctx.statements {
             if let Statement::Query(query) = stmt {
-                collect_from_query(query, self.name(), &ctx.source, &mut diags);
+                collect_from_query(query, self.name(), ctx.sql(), &mut diags);
             }
         }
 

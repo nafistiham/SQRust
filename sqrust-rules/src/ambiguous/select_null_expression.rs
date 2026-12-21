@@ -42,7 +42,7 @@ fn check_set_expr(expr: &SetExpr, ctx: &FileContext, diags: &mut Vec<Diagnostic>
             // Check projection items for bare NULL (no alias).
             for item in &sel.projection {
                 if let SelectItem::UnnamedExpr(sqlparser::ast::Expr::Value(Value::Null)) = item {
-                    let (line, col) = find_null_pos(&ctx.source);
+                    let (line, col) = find_null_pos(ctx.sql());
                     diags.push(Diagnostic {
                         rule: "Ambiguous/SelectNullExpression",
                         message: "Selecting a literal NULL without an alias; add an alias to clarify intent".to_string(),

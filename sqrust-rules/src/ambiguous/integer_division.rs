@@ -119,7 +119,7 @@ fn check_expr(expr: &Expr, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
                 if let (Some(lval), Some(rval)) =
                     (is_integer_literal(left), is_integer_literal(right))
                 {
-                    let (line, col) = find_integer_division_position(&ctx.source, &lval, &rval);
+                    let (line, col) = find_integer_division_position(ctx.sql(), &lval, &rval);
                     diags.push(Diagnostic {
                         rule: "Ambiguous/IntegerDivision",
                         message: format!(

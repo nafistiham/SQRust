@@ -23,7 +23,7 @@ impl Rule for FunctionOnFilteredColumn {
 
         for stmt in &ctx.statements {
             if let Statement::Query(query) = stmt {
-                check_query(query, &ctx.source, &mut counters, &mut diags);
+                check_query(query, ctx.sql(), &mut counters, &mut diags);
             }
         }
         diags

@@ -121,7 +121,7 @@ fn check_expr(expr: &Expr, ctx: &FileContext, diags: &mut Vec<Diagnostic>) {
             // Inspect the EXISTS subquery body.
             if let SetExpr::Select(sel) = subquery.body.as_ref() {
                 if has_column_reference_projection(sel) {
-                    let (line, col) = find_keyword_position(&ctx.source, "EXISTS");
+                    let (line, col) = find_keyword_position(ctx.sql(), "EXISTS");
                     diags.push(Diagnostic {
                         rule: "Ambiguous/ExistsSelectList",
                         message: "SELECT list inside EXISTS is ignored — use EXISTS (SELECT 1 ...) or EXISTS (SELECT * ...) for clarity".to_string(),

@@ -16,7 +16,7 @@ impl Rule for HavingWithoutGroupBy {
         let mut diags = Vec::new();
         for stmt in &ctx.statements {
             if let Statement::Query(query) = stmt {
-                check_query(query, &ctx.source, self.name(), &mut diags);
+                check_query(query, ctx.sql(), self.name(), &mut diags);
             }
         }
         diags

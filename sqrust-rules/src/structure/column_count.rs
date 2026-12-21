@@ -24,7 +24,7 @@ impl Rule for ColumnCount {
 
         // Collect all SELECT keyword offsets in source order so we can assign
         // accurate line/col to each violating SELECT.
-        let select_offsets = collect_select_offsets(&ctx.source, ctx.skip_map());
+        let select_offsets = collect_select_offsets(ctx.sql(), ctx.skip_map());
 
         let mut diags = Vec::new();
         // `select_index` tracks how many SELECT keywords we have consumed so
@@ -37,7 +37,7 @@ impl Rule for ColumnCount {
                     query,
                     self.max_columns,
                     self.name(),
-                    &ctx.source,
+                    ctx.sql(),
                     &select_offsets,
                     &mut select_index,
                     &mut diags,

@@ -50,7 +50,7 @@ impl Rule for KeywordIdentifier {
 
         for stmt in &ctx.statements {
             if let Statement::Query(query) = stmt {
-                check_query(query, &ctx.source, &blocked, &mut diags);
+                check_query(query, ctx.sql(), &blocked, &mut diags);
             }
         }
         diags

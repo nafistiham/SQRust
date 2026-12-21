@@ -136,7 +136,7 @@ fn check_expr(
             *occurrence += 1;
 
             if n > max {
-                let (line, col) = find_nth_keyword_pos(&ctx.source, ctx.skip_map(), "CASE", occ);
+                let (line, col) = find_nth_keyword_pos(ctx.sql(), ctx.skip_map(), "CASE", occ);
                 diags.push(Diagnostic {
                     rule: "Structure/CaseWhenCount",
                     message: format!(
