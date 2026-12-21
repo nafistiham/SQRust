@@ -1,95 +1,6 @@
-use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
 
 pub struct NoNullDefault;
-
-#[inline]
-fn is_whitespace(ch: u8) -> bool {
-    ch == b' ' || ch == b'\t' || ch == b'\n' || ch == b'\r'
-}
-
-/// Returns `true` if `bytes[pos..]` starts with `keyword` (case-insensitive)
-/// and all matched bytes are code (not inside string/comment).
-fn matches_keyword_at(bytes: &[u8], len: usize, skip: &[bool], pos: usize, keyword: &[u8]) -> bool {
-    let kw_len = keyword.len();
-    if pos + kw_len > len {
-        return false;
-    }
-    (0..kw_len).all(|k| !skip[pos + k] && bytes[pos + k].eq_ignore_ascii_case(&keyword[k]))
-}
-
-/// Scans `source` for `DEFAULT NULL` patterns outside strings/comments.
-/// Returns byte offsets of each `DEFAULT` keyword that is followed by `NULL`.
-fn find_default_null_offsets(source: &str, skip: &[bool]) -> Vec<usize> {
-    let bytes = source.as_bytes();
-    let len = bytes.len();
-    let mut results = Vec::new();
-    let mut i = 0;
-
-    while i < len {
-        if skip[i] {
-            i += 1;
-            continue;
-        }
-
-        // Try to match DEFAULT at position i.
-        if !matches_keyword_at(bytes, len, skip, i, b"DEFAULT") {
-            i += 1;
-            continue;
-        }
-
-        // Word boundary before DEFAULT.
-        if i > 0 && is_word_byte(bytes[i - 1]) {
-            i += 1;
-            continue;
-        }
-
-        let default_start = i;
-        let default_end = i + 7; // len("DEFAULT") == 7
-
-        // Word boundary after DEFAULT.
-        if default_end < len && is_word_byte(bytes[default_end]) {
-            i += 1;
-            continue;
-        }
-
-        // Skip whitespace between DEFAULT and what follows.
-        let mut j = default_end;
-        while j < len && !skip[j] && is_whitespace(bytes[j]) {
-            j += 1;
-        }
-
-        // There must be at least one whitespace between DEFAULT and NULL.
-        if j == default_end {
-            i += 1;
-            continue;
-        }
-
-        // Try to match NULL at position j.
-        if !matches_keyword_at(bytes, len, skip, j, b"NULL") {
-            i += 1;
-            continue;
-        }
-
-        // Word boundary before NULL.
-        if j > 0 && is_word_byte(bytes[j - 1]) {
-            i += 1;
-            continue;
-        }
-
-        let null_end = j + 4; // len("NULL") == 4
-
-        // Word boundary after NULL.
-        if null_end < len && is_word_byte(bytes[null_end]) {
-            i += 1;
-            continue;
-        }
-
-        results.push(default_start);
-        i = null_end;
-    }
-
-    results
-}
 
 impl Rule for NoNullDefault {
     fn name(&self) -> &'static str {
@@ -97,14 +8,17 @@ impl Rule for NoNullDefault {
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        let source = &ctx.source;
-        let skip = ctx.skip_map();
-        let offsets = find_default_null_offsets(source, skip);
-
-        offsets
-            .into_iter()
-            .map(|offset| {
-                let (line, col) = line_col(source, offset);
+        let clauses = super::clauses(ctx, &["TABLE", "DECLARE", "FUNCTION", "PROCEDURE"]);
+        ctx.tokens()
+            .windows(2)
+            .enumerate()
+            .filter(|(i, pair)| {
+                pair[0].is_word(&ctx.source, "DEFAULT")
+                    && pair[1].is_word(&ctx.source, "NULL")
+                    && !is_needed(ctx, *i, clauses[*i])
+            })
+            .map(|(_, pair)| {
+                let (line, col) = line_col(&ctx.source, pair[0].start);
                 Diagnostic {
                     rule: self.name(),
                     message: "DEFAULT NULL is redundant; omit it to use the implicit default"
@@ -115,4 +29,12 @@ impl Rule for NoNullDefault {
             })
             .collect()
     }
+}
+
+/// `ALTER COLUMN a SET DEFAULT NULL` replaces an earlier default, and a
+/// function's `a INT DEFAULT NULL` makes the parameter optional.
+fn is_needed(ctx: &FileContext, default: usize, clause: Option<&str>) -> bool {
+    let is_parameter = matches!(clause, Some("FUNCTION" | "PROCEDURE"));
+    let is_change = default > 0 && ctx.tokens()[default - 1].is_word(&ctx.source, "SET");
+    is_parameter || is_change
 }

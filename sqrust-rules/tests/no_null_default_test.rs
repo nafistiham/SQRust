@@ -103,7 +103,21 @@ fn col_points_to_default_keyword() {
 }
 
 #[test]
-fn alter_table_default_null_flagged() {
+fn alter_table_set_default_null_no_violation() {
+    // It replaces the default that the column had.
     let diags = check("ALTER TABLE t ALTER COLUMN c SET DEFAULT NULL");
+    assert!(diags.is_empty());
+}
+
+#[test]
+fn default_null_of_a_parameter_is_needed() {
+    let sql = "CREATE FUNCTION f(a INT DEFAULT NULL) RETURNS INT AS 'SELECT 1' LANGUAGE SQL";
+    assert!(check(sql).is_empty());
+}
+
+#[test]
+fn default_null_of_an_added_column_is_redundant() {
+    let diags = check("ALTER TABLE t ADD COLUMN c INT DEFAULT /* none */ NULL");
     assert_eq!(diags.len(), 1);
+    assert_eq!(diags[0].col, 32);
 }
