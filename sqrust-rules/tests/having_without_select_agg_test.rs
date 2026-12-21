@@ -129,3 +129,26 @@ fn subquery_having_without_select_agg_violation() {
     );
     assert_eq!(diags.len(), 1);
 }
+
+// ── by dialect ───────────────────────────────────────────────────────────────
+
+fn check_in(dialect: &str, sql: &str) -> Vec<sqrust_core::Diagnostic> {
+    let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some(dialect));
+    assert!(ctx.parse_errors.is_empty(), "{:?}", ctx.parse_errors);
+    HavingWithoutSelectAgg.check(&ctx)
+}
+
+#[test]
+fn off_by_default_and_gives_no_wrong_advice() {
+    assert!(!HavingWithoutSelectAgg.enabled_by_default());
+    let sql = "SELECT customer_id FROM orders GROUP BY customer_id HAVING COUNT(*) > 1;";
+    let diags = check_in("ansi", sql);
+    assert_eq!(diags.len(), 1);
+    assert!(!diags[0].message.contains("WHERE"), "{}", diags[0].message);
+}
+
+#[test]
+fn aggregate_inside_scalar_function_in_select_no_violation() {
+    let sql = "SELECT a, COALESCE(SUM(b), 0) FROM t GROUP BY a HAVING SUM(b) > 1";
+    assert!(check(sql).is_empty());
+}

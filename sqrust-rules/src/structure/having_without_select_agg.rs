@@ -1,11 +1,18 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
-use sqlparser::ast::{Expr, Query, Select, SelectItem, SetExpr, Statement, TableFactor};
+use super::having_without_aggregate::has_aggregate;
+use super::keywords_after;
+use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqlparser::ast::{Query, Select, SelectItem, SetExpr, Statement, TableFactor};
 
 pub struct HavingWithoutSelectAgg;
 
 impl Rule for HavingWithoutSelectAgg {
     fn name(&self) -> &'static str {
         "Structure/HavingWithoutSelectAgg"
+    }
+
+    /// Filtering groups by a value that isn't selected is ordinary SQL.
+    fn enabled_by_default(&self) -> bool {
+        false
     }
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
@@ -69,11 +76,12 @@ fn check_select(
     if let Some(having) = &sel.having {
         // Only flag if HAVING contains aggregate(s) but SELECT has none.
         if has_aggregate(having) && !select_has_aggregate(sel) {
-            let (line, col) = find_keyword_pos(ctx.sql(), "HAVING");
+            let select = sel.select_token.0.span.start;
+            let (line, col) = keywords_after(ctx, select, 0, "HAVING").unwrap_or((1, 1));
             diags.push(Diagnostic {
                 rule,
                 message: "HAVING uses aggregate function(s) but SELECT list has no aggregates \
-                          — consider moving the filter to WHERE or adding the aggregate to SELECT"
+                          — consider selecting the value that the groups are filtered by"
                     .to_string(),
                 line,
                 col,
@@ -103,42 +111,6 @@ fn recurse_table_factor(
 
 // ── aggregate detection ───────────────────────────────────────────────────────
 
-/// Returns `true` if `expr` contains a call to a known aggregate function.
-fn has_aggregate(expr: &Expr) -> bool {
-    match expr {
-        Expr::Function(func) => {
-            let name = func
-                .name
-                .0
-                .last()
-                .map(|i| i.value.to_ascii_uppercase())
-                .unwrap_or_default();
-            matches!(
-                name.as_str(),
-                "COUNT" | "SUM" | "AVG" | "MIN" | "MAX" | "STDDEV" | "VARIANCE"
-            )
-        }
-        Expr::BinaryOp { left, right, .. } => has_aggregate(left) || has_aggregate(right),
-        Expr::UnaryOp { expr, .. } => has_aggregate(expr),
-        Expr::Nested(e) => has_aggregate(e),
-        Expr::Between {
-            expr, low, high, ..
-        } => has_aggregate(expr) || has_aggregate(low) || has_aggregate(high),
-        Expr::Case {
-            operand,
-            conditions,
-            results,
-            else_result,
-        } => {
-            operand.as_ref().map_or(false, |e| has_aggregate(e))
-                || conditions.iter().any(|e| has_aggregate(e))
-                || results.iter().any(|e| has_aggregate(e))
-                || else_result.as_ref().map_or(false, |e| has_aggregate(e))
-        }
-        _ => false,
-    }
-}
-
 /// Returns `true` if any item in the SELECT projection contains an aggregate call.
 fn select_has_aggregate(sel: &Select) -> bool {
     for item in &sel.projection {
@@ -152,32 +124,4 @@ fn select_has_aggregate(sel: &Select) -> bool {
         }
     }
     false
-}
-
-// ── position helpers ──────────────────────────────────────────────────────────
-
-/// Find the first occurrence of a keyword (case-insensitive, word-boundary) in
-/// `source`. Returns a 1-indexed (line, col) pair. Falls back to (1, 1).
-fn find_keyword_pos(source: &str, keyword: &str) -> (usize, usize) {
-    let upper = source.to_ascii_uppercase();
-    let kw_upper = keyword.to_ascii_uppercase();
-    let bytes = upper.as_bytes();
-    let kw_bytes = kw_upper.as_bytes();
-    let kw_len = kw_bytes.len();
-
-    let mut i = 0;
-    while i + kw_len <= bytes.len() {
-        if bytes[i..i + kw_len] == *kw_bytes {
-            let before_ok =
-                i == 0 || (!bytes[i - 1].is_ascii_alphanumeric() && bytes[i - 1] != b'_');
-            let after = i + kw_len;
-            let after_ok = after >= bytes.len()
-                || (!bytes[after].is_ascii_alphanumeric() && bytes[after] != b'_');
-            if before_ok && after_ok {
-                return line_col(source, i);
-            }
-        }
-        i += 1;
-    }
-    (1, 1)
 }
