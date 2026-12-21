@@ -105,3 +105,48 @@ fn two_selects_both_distinct_group_by_two_violations() {
     let diags = check(sql);
     assert_eq!(diags.len(), 2);
 }
+
+#[test]
+fn views_new_tables_and_inserts_are_checked() {
+    let query = "SELECT DISTINCT a FROM t GROUP BY a";
+    for start in [
+        "",
+        "CREATE VIEW v AS ",
+        "CREATE TABLE v AS ",
+        "INSERT INTO v ",
+    ] {
+        assert_eq!(check(&format!("{start}{query}")).len(), 1, "{start}");
+    }
+}
+
+#[test]
+fn position_is_that_of_the_offending_part() {
+    let diags = check("SELECT DISTINCT a FROM t;\nSELECT DISTINCT a FROM t GROUP BY a");
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (2, 1));
+}
+
+#[test]
+fn a_group_that_is_not_selected_needs_distinct() {
+    let queries = [
+        "SELECT DISTINCT customer_id FROM orders GROUP BY customer_id, product_id HAVING COUNT(*) > 1",
+        "SELECT DISTINCT COUNT(*) AS n FROM orders GROUP BY customer_id",
+        "SELECT DISTINCT a FROM t GROUP BY ROLLUP (a)",
+    ];
+    for sql in queries {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn a_group_that_is_selected_makes_distinct_redundant() {
+    let queries = [
+        "SELECT DISTINCT o.a, COUNT(*) AS n FROM t AS o GROUP BY a",
+        "SELECT DISTINCT a AS x, UPPER(b) FROM t GROUP BY x, UPPER(b)",
+        "SELECT DISTINCT a, b FROM t GROUP BY 1, 2",
+        "SELECT DISTINCT a FROM t GROUP BY ALL",
+    ];
+    for sql in queries {
+        assert_eq!(check(sql).len(), 1, "{sql}");
+    }
+}
