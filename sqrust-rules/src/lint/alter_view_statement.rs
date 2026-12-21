@@ -1,5 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
-use std::collections::HashSet;
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct AlterViewStatement;
 
@@ -10,7 +9,7 @@ impl Rule for AlterViewStatement {
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
         let source = &ctx.source;
-        let skip = build_skip_set(source);
+        let skip = ctx.skip_map();
         let lower = source.to_lowercase();
         let bytes = lower.as_bytes();
         let len = bytes.len();
@@ -18,7 +17,7 @@ impl Rule for AlterViewStatement {
         let mut i = 0;
 
         while i < len {
-            if skip.contains(&i) {
+            if skip.is_skipped(i) {
                 i += 1;
                 continue;
             }
@@ -55,7 +54,7 @@ impl Rule for AlterViewStatement {
                     || bytes[j] == b'\t'
                     || bytes[j] == b'\r'
                     || bytes[j] == b'\n')
-                && !skip.contains(&j)
+                && !skip.is_skipped(j)
             {
                 j += 1;
             }
@@ -76,7 +75,7 @@ impl Rule for AlterViewStatement {
             };
 
             if next_word_ok && view_after_ok {
-                let stmt_end = find_stmt_end(&lower, &skip, next_word_end);
+                let stmt_end = find_stmt_end(&lower, skip, next_word_end);
                 let (line, col) = offset_to_line_col(source, alter_start);
                 diags.push(Diagnostic {
                     rule: self.name(),
@@ -96,12 +95,12 @@ impl Rule for AlterViewStatement {
     }
 }
 
-fn find_stmt_end(lower: &str, skip: &HashSet<usize>, from: usize) -> usize {
+fn find_stmt_end(lower: &str, skip: &SkipMap, from: usize) -> usize {
     let bytes = lower.as_bytes();
     let len = bytes.len();
     let mut k = from;
     while k < len {
-        if !skip.contains(&k) && bytes[k] == b';' {
+        if !skip.is_skipped(k) && bytes[k] == b';' {
             return k;
         }
         k += 1;
@@ -114,98 +113,4 @@ fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
     let line = before.chars().filter(|&c| c == '\n').count() + 1;
     let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
     (line, col)
-}
-
-fn build_skip_set(source: &str) -> HashSet<usize> {
-    let mut skip = HashSet::new();
-    let bytes = source.as_bytes();
-    let len = bytes.len();
-    let mut i = 0;
-
-    while i < len {
-        // Line comment: -- ... end-of-line
-        if i + 1 < len && bytes[i] == b'-' && bytes[i + 1] == b'-' {
-            skip.insert(i);
-            skip.insert(i + 1);
-            i += 2;
-            while i < len && bytes[i] != b'\n' {
-                skip.insert(i);
-                i += 1;
-            }
-            continue;
-        }
-
-        // Block comment: /* ... */
-        if i + 1 < len && bytes[i] == b'/' && bytes[i + 1] == b'*' {
-            skip.insert(i);
-            skip.insert(i + 1);
-            i += 2;
-            while i < len {
-                if i + 1 < len && bytes[i] == b'*' && bytes[i + 1] == b'/' {
-                    skip.insert(i);
-                    skip.insert(i + 1);
-                    i += 2;
-                    break;
-                }
-                skip.insert(i);
-                i += 1;
-            }
-            continue;
-        }
-
-        // Single-quoted string: '...' with '' as escaped quote
-        if bytes[i] == b'\'' {
-            skip.insert(i);
-            i += 1;
-            while i < len {
-                if bytes[i] == b'\'' {
-                    skip.insert(i);
-                    i += 1;
-                    if i < len && bytes[i] == b'\'' {
-                        skip.insert(i);
-                        i += 1;
-                        continue;
-                    }
-                    break;
-                }
-                skip.insert(i);
-                i += 1;
-            }
-            continue;
-        }
-
-        // Double-quoted identifier: "..."
-        if bytes[i] == b'"' {
-            skip.insert(i);
-            i += 1;
-            while i < len && bytes[i] != b'"' {
-                skip.insert(i);
-                i += 1;
-            }
-            if i < len {
-                skip.insert(i);
-                i += 1;
-            }
-            continue;
-        }
-
-        // Backtick identifier: `...`
-        if bytes[i] == b'`' {
-            skip.insert(i);
-            i += 1;
-            while i < len && bytes[i] != b'`' {
-                skip.insert(i);
-                i += 1;
-            }
-            if i < len {
-                skip.insert(i);
-                i += 1;
-            }
-            continue;
-        }
-
-        i += 1;
-    }
-
-    skip
 }

@@ -1,6 +1,6 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 use sqlparser::ast::{Query, Select, SetExpr, Statement, TableFactor};
-use crate::capitalisation::{is_word_char, SkipMap};
+use crate::capitalisation::is_word_char;
 
 pub struct UnusedTableAlias;
 
@@ -76,10 +76,10 @@ fn check_alias_used(alias: &str, ctx: &FileContext, diags: &mut Vec<Diagnostic>)
     let alias_upper = alias.to_uppercase();
 
     // Find position of alias definition: look for `AS <alias>` in the source.
-    let def_pos = match find_alias_definition(source, alias) {
+    let def_pos = match find_alias_definition(source, ctx.skip_map(), alias) {
         Some(p) => p,
         // Fallback: find any whole-word occurrence.
-        None => match find_word_position(source, alias) {
+        None => match find_word_position(source, ctx.skip_map(), alias) {
             Some(p) => p,
             None => return,
         },
@@ -103,12 +103,11 @@ fn check_alias_used(alias: &str, ctx: &FileContext, diags: &mut Vec<Diagnostic>)
 
 /// Finds the byte position of the alias name in an `AS <alias>` clause,
 /// searching case-insensitively. Returns the position of the alias name itself.
-fn find_alias_definition(source: &str, alias: &str) -> Option<usize> {
+fn find_alias_definition(source: &str, skip: &SkipMap, alias: &str) -> Option<usize> {
     let bytes = source.as_bytes();
     let len = bytes.len();
     let alias_upper: Vec<u8> = alias.bytes().map(|b| b.to_ascii_uppercase()).collect();
     let alias_len = alias_upper.len();
-    let skip = SkipMap::build(source);
 
     // Pattern: `AS` (word-bounded, in code) followed by whitespace then `alias` (word-bounded).
     let mut i = 0;
@@ -153,12 +152,11 @@ fn find_alias_definition(source: &str, alias: &str) -> Option<usize> {
 
 /// Finds the byte offset of the first whole-word occurrence of `word` in `source`
 /// that is in a code region (not inside strings/comments).
-fn find_word_position(source: &str, word: &str) -> Option<usize> {
+fn find_word_position(source: &str, skip: &SkipMap, word: &str) -> Option<usize> {
     let bytes = source.as_bytes();
     let word_upper: Vec<u8> = word.bytes().map(|b| b.to_ascii_uppercase()).collect();
     let wlen = word_upper.len();
     let len = bytes.len();
-    let skip = SkipMap::build(source);
     let mut i = 0;
     while i + wlen <= len {
         if !skip.is_code(i) {

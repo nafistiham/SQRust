@@ -1,5 +1,4 @@
 use sqrust_core::{Diagnostic, FileContext, Rule};
-use std::collections::HashSet;
 
 pub struct CreateViewWithSelectStar;
 
@@ -10,7 +9,7 @@ impl Rule for CreateViewWithSelectStar {
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
         let source = &ctx.source;
-        let skip = build_skip_set(source);
+        let skip = ctx.skip_map();
         let lower = source.to_lowercase();
         let bytes = lower.as_bytes();
         let len = bytes.len();
@@ -23,7 +22,7 @@ impl Rule for CreateViewWithSelectStar {
         let mut i = 0;
 
         while i + create_len <= len {
-            if !skip.contains(&i) && lower[i..].starts_with(create_kw) {
+            if !skip.is_skipped(i) && lower[i..].starts_with(create_kw) {
                 let before_ok = i == 0 || {
                     let b = bytes[i - 1];
                     !b.is_ascii_alphanumeric() && b != b'_'
@@ -155,44 +154,6 @@ fn find_stmt_end(lower: &str, from: usize) -> usize {
         .find(';')
         .map(|rel| from + rel)
         .unwrap_or(lower.len())
-}
-
-fn build_skip_set(source: &str) -> HashSet<usize> {
-    let mut skip = HashSet::new();
-    let bytes = source.as_bytes();
-    let len = bytes.len();
-    let mut i = 0;
-    while i < len {
-        if bytes[i] == b'\'' {
-            // Single-quoted string — mark every byte inside as skip
-            i += 1;
-            while i < len {
-                if bytes[i] == b'\'' {
-                    if i + 1 < len && bytes[i + 1] == b'\'' {
-                        // Escaped quote inside string
-                        skip.insert(i);
-                        i += 2;
-                    } else {
-                        // End of string
-                        i += 1;
-                        break;
-                    }
-                } else {
-                    skip.insert(i);
-                    i += 1;
-                }
-            }
-        } else if i + 1 < len && bytes[i] == b'-' && bytes[i + 1] == b'-' {
-            // Line comment — mark until end of line
-            while i < len && bytes[i] != b'\n' {
-                skip.insert(i);
-                i += 1;
-            }
-        } else {
-            i += 1;
-        }
-    }
-    skip
 }
 
 fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {

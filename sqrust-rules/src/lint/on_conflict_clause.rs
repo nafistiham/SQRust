@@ -1,5 +1,4 @@
-use sqrust_core::{Diagnostic, FileContext, Rule};
-use std::collections::HashSet;
+use sqrust_core::{Diagnostic, FileContext, Rule, SkipMap};
 
 pub struct OnConflictClause;
 
@@ -10,10 +9,10 @@ impl Rule for OnConflictClause {
 
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
         let source = &ctx.source;
-        let skip = build_skip_set(source);
+        let skip = ctx.skip_map();
         let mut diags = Vec::new();
 
-        for (line, col) in find_two_word_keyword(source, "on", "conflict", &skip) {
+        for (line, col) in find_two_word_keyword(source, "on", "conflict", skip) {
             diags.push(Diagnostic {
                 rule: self.name(),
                 message: "ON CONFLICT is PostgreSQL/SQLite-specific upsert syntax; use MERGE for standard SQL or check dialect-specific INSERT ... ON DUPLICATE KEY UPDATE (MySQL)"
@@ -28,41 +27,6 @@ impl Rule for OnConflictClause {
     }
 }
 
-/// Builds a set of byte offsets that are inside string literals or line comments.
-fn build_skip_set(source: &str) -> HashSet<usize> {
-    let mut skip = HashSet::new();
-    let bytes = source.as_bytes();
-    let len = bytes.len();
-    let mut i = 0;
-    while i < len {
-        if bytes[i] == b'\'' {
-            i += 1;
-            while i < len {
-                if bytes[i] == b'\'' {
-                    if i + 1 < len && bytes[i + 1] == b'\'' {
-                        skip.insert(i);
-                        i += 2;
-                    } else {
-                        i += 1;
-                        break;
-                    }
-                } else {
-                    skip.insert(i);
-                    i += 1;
-                }
-            }
-        } else if i + 1 < len && bytes[i] == b'-' && bytes[i + 1] == b'-' {
-            while i < len && bytes[i] != b'\n' {
-                skip.insert(i);
-                i += 1;
-            }
-        } else {
-            i += 1;
-        }
-    }
-    skip
-}
-
 /// Finds occurrences of `word1` followed by whitespace and `word2` (case-insensitive),
 /// both at word boundaries, skipping positions in the skip set.
 /// Returns 1-indexed (line, col) of `word1` for each match.
@@ -70,7 +34,7 @@ fn find_two_word_keyword(
     source: &str,
     word1: &str,
     word2: &str,
-    skip: &HashSet<usize>,
+    skip: &SkipMap,
 ) -> Vec<(usize, usize)> {
     let lower = source.to_lowercase();
     let w1_len = word1.len();
@@ -81,7 +45,7 @@ fn find_two_word_keyword(
     let mut i = 0;
 
     while i + w1_len <= len {
-        if skip.contains(&i) {
+        if skip.is_skipped(i) {
             i += 1;
             continue;
         }
@@ -117,7 +81,7 @@ fn find_two_word_keyword(
                 j += 1;
             }
 
-            if j + w2_len <= len && !skip.contains(&j) && lower[j..].starts_with(word2) {
+            if j + w2_len <= len && !skip.is_skipped(j) && lower[j..].starts_with(word2) {
                 // Word boundary after word2
                 let after_w2 = j + w2_len;
                 let after_w2_ok = after_w2 >= len

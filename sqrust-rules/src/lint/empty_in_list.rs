@@ -11,7 +11,7 @@ impl Rule for EmptyInList {
         let source = &ctx.source;
         let bytes = source.as_bytes();
         let len = bytes.len();
-        let skip = build_skip(bytes);
+        let skip = ctx.skip_map();
 
         // Uppercase copy for case-insensitive scanning.
         let upper: Vec<u8> = bytes.iter().map(|b| b.to_ascii_uppercase()).collect();
@@ -28,7 +28,7 @@ impl Rule for EmptyInList {
 
             // Try to match the keyword `IN` at position i.
             // We need a word boundary before and after.
-            if let Some(after_in) = match_keyword_at(&upper, &skip, i, len, b"IN") {
+            if let Some(after_in) = match_keyword_at(&upper, skip, i, len, b"IN") {
                 // After `IN`, skip optional whitespace outside skip regions.
                 let mut j = after_in;
                 while j < len && bytes[j].is_ascii_whitespace() && !skip[j] {
@@ -121,98 +121,4 @@ fn offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
     let line = before.chars().filter(|&c| c == '\n').count() + 1;
     let col = before.rfind('\n').map(|p| offset - p - 1).unwrap_or(offset) + 1;
     (line, col)
-}
-
-/// Builds a skip table: `true` for every byte offset that is inside a
-/// string literal, line comment, block comment, or quoted identifier.
-fn build_skip(bytes: &[u8]) -> Vec<bool> {
-    let len = bytes.len();
-    let mut skip = vec![false; len];
-    let mut i = 0usize;
-
-    while i < len {
-        // Line comment: -- ... end-of-line
-        if i + 1 < len && bytes[i] == b'-' && bytes[i + 1] == b'-' {
-            let start = i;
-            while i < len && bytes[i] != b'\n' {
-                i += 1;
-            }
-            for s in &mut skip[start..i] {
-                *s = true;
-            }
-            // Don't advance — newline itself is not skipped.
-            continue;
-        }
-
-        // Block comment: /* ... */
-        if i + 1 < len && bytes[i] == b'/' && bytes[i + 1] == b'*' {
-            let start = i;
-            i += 2;
-            while i + 1 < len && !(bytes[i] == b'*' && bytes[i + 1] == b'/') {
-                i += 1;
-            }
-            let end = if i + 1 < len { i + 2 } else { i + 1 };
-            for s in &mut skip[start..end.min(len)] {
-                *s = true;
-            }
-            i = end;
-            continue;
-        }
-
-        // Single-quoted string: '...' with '' as escaped quote
-        if bytes[i] == b'\'' {
-            let start = i;
-            i += 1;
-            while i < len {
-                if bytes[i] == b'\'' {
-                    if i + 1 < len && bytes[i + 1] == b'\'' {
-                        i += 2; // escaped quote
-                    } else {
-                        i += 1; // closing quote
-                        break;
-                    }
-                } else {
-                    i += 1;
-                }
-            }
-            for s in &mut skip[start..i.min(len)] {
-                *s = true;
-            }
-            continue;
-        }
-
-        // Double-quoted identifier: "..."
-        if bytes[i] == b'"' {
-            let start = i;
-            i += 1;
-            while i < len && bytes[i] != b'"' {
-                i += 1;
-            }
-            let end = if i < len { i + 1 } else { i };
-            for s in &mut skip[start..end.min(len)] {
-                *s = true;
-            }
-            i = end;
-            continue;
-        }
-
-        // Backtick identifier: `...`
-        if bytes[i] == b'`' {
-            let start = i;
-            i += 1;
-            while i < len && bytes[i] != b'`' {
-                i += 1;
-            }
-            let end = if i < len { i + 1 } else { i };
-            for s in &mut skip[start..end.min(len)] {
-                *s = true;
-            }
-            i = end;
-            continue;
-        }
-
-        i += 1;
-    }
-
-    skip
 }
