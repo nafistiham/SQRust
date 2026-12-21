@@ -129,3 +129,45 @@ fn alias_over_limit_flagged() {
     let aliased = diags.iter().any(|d| d.message.contains("this_is_a_very_long_alias_name_here"));
     assert!(aliased, "violation message should mention the long alias");
 }
+
+#[test]
+fn each_part_of_a_quoted_path_is_measured() {
+    let check = |sql| {
+        let ctx = FileContext::from_source_with_dialect(sql, "test.sql", Some("bigquery"));
+        MaxIdentifierLength::default().check(&ctx)
+    };
+    assert!(check("SELECT id\nFROM `acme-prod.analytics.fct_orders_daily`;\n").is_empty());
+    let diags = check("SELECT id\nFROM `acme-prod.a.this_is_a_very_long_table_name_x`;\n");
+    assert_eq!(diags.len(), 1);
+    assert!(diags[0].message.contains("'this_is_a_very_long_table_name_x' is 32"));
+}
+
+#[test]
+fn text_in_comments_and_jinja_tags_not_flagged() {
+    let long = "a".repeat(31);
+    for sql in [
+        format!("SELECT 1 /* {long} */"),
+        format!("SELECT 1 /*\n{long}\n*/ -- {long}\n"),
+        format!("SELECT * FROM {{{{ ref('{long}') }}}}"),
+        format!("SELECT * FROM {{{{ {long}() }}}}"),
+        format!("{{% if {long} %}}\nSELECT 1\n{{% endif %}}"),
+    ] {
+        assert!(check(&sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn length_is_in_characters() {
+    assert!(check(&format!("SELECT {} FROM t", "é".repeat(20))).is_empty());
+    assert_eq!(check(&format!("SELECT {} FROM t", "é".repeat(31))).len(), 1);
+}
+
+#[test]
+fn quoted_name_with_a_jinja_tag_not_flagged() {
+    for sql in [
+        "SELECT * FROM \"{{ var('the_name_of_the_raw_database') }}\".a.b",
+        "SELECT * FROM `{{ target.project_with_a_very_long_name_x }}.a.b`",
+    ] {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+}

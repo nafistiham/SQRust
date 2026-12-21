@@ -1,4 +1,4 @@
-use sqrust_core::{line_col, Diagnostic, FileContext, Rule};
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, Token, TokenKind};
 
 pub struct MaxIdentifierLength {
     pub max_length: usize,
@@ -22,95 +22,43 @@ impl Rule for MaxIdentifierLength {
 
         let max = self.max_length;
         let mut diags = Vec::new();
-
-        // Scan the source text for identifiers using a simple tokenizer.
-        // We skip string literals and only look at unquoted and quoted identifiers.
-        let src = &ctx.source;
-        let bytes = src.as_bytes();
-        let len = bytes.len();
-        let mut i = 0;
-
-        while i < len {
-            let ch = bytes[i];
-
-            // Skip string literals (single-quoted).
-            if ch == b'\'' {
-                i += 1;
-                while i < len && bytes[i] != b'\'' {
-                    if bytes[i] == b'\\' {
-                        i += 1;
-                    }
-                    i += 1;
+        for token in ctx.tokens() {
+            for name in names_in(token, &ctx.source) {
+                let length = name.chars().count();
+                if length <= max {
+                    continue;
                 }
-                i += 1; // closing quote
-                continue;
+                let (line, col) = line_col(&ctx.source, token.start);
+                diags.push(Diagnostic {
+                    rule: self.name(),
+                    message: format!(
+                        "Identifier '{name}' is {length} characters long; maximum is {max}"
+                    ),
+                    line,
+                    col,
+                });
             }
-
-            // Skip line comments.
-            if i + 1 < len && ch == b'-' && bytes[i + 1] == b'-' {
-                while i < len && bytes[i] != b'\n' {
-                    i += 1;
-                }
-                continue;
-            }
-
-            // Quoted identifiers ("..." or `...`).
-            if ch == b'"' || ch == b'`' {
-                let close = ch;
-                let start = i;
-                i += 1;
-                let content_start = i;
-                while i < len && bytes[i] != close {
-                    i += 1;
-                }
-                let content = &src[content_start..i];
-                i += 1; // closing quote
-                if content.len() > max {
-                    let (line, col) = line_col(src, start);
-                    diags.push(Diagnostic {
-                        rule: "Layout/MaxIdentifierLength",
-                        message: format!(
-                            "Identifier '{}' is {} characters long; maximum is {}",
-                            content,
-                            content.len(),
-                            max
-                        ),
-                        line,
-                        col,
-                    });
-                }
-                continue;
-            }
-
-            // Unquoted identifiers: start with letter or underscore.
-            if ch.is_ascii_alphabetic() || ch == b'_' {
-                let start = i;
-                while i < len && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_') {
-                    i += 1;
-                }
-                let ident = &src[start..i];
-                // Skip SQL keywords.
-                if !is_keyword(ident) && ident.len() > max {
-                    let (line, col) = line_col(src, start);
-                    diags.push(Diagnostic {
-                        rule: "Layout/MaxIdentifierLength",
-                        message: format!(
-                            "Identifier '{}' is {} characters long; maximum is {}",
-                            ident,
-                            ident.len(),
-                            max
-                        ),
-                        line,
-                        col,
-                    });
-                }
-                continue;
-            }
-
-            i += 1;
         }
-
         diags
+    }
+}
+
+/// The identifiers a token holds. BigQuery can have a whole path in one pair of
+/// backticks, `project.dataset.table`, and then the limit is for each part.
+fn names_in<'a>(token: &Token, source: &'a str) -> Vec<&'a str> {
+    let text = token.text(source);
+    match token.kind {
+        TokenKind::Word if is_keyword(text) || text.starts_with(|c: char| c.is_ascii_digit()) => {
+            Vec::new()
+        }
+        TokenKind::Word => vec![text],
+        // How long `"{{ target.database }}"` gets is only known after dbt ran.
+        TokenKind::QuotedIdentifier if text.contains('{') => Vec::new(),
+        TokenKind::QuotedIdentifier if text.starts_with('`') => {
+            text.trim_matches('`').split('.').collect()
+        }
+        TokenKind::QuotedIdentifier => vec![text.trim_matches('"')],
+        TokenKind::String | TokenKind::Symbol | TokenKind::Jinja => Vec::new(),
     }
 }
 
