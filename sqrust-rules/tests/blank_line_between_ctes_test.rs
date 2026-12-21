@@ -149,3 +149,51 @@ fn cte_with_nested_parens_no_false_positive() {
     let diags = check(sql);
     assert!(diags.is_empty());
 }
+
+#[test]
+fn with_that_starts_no_cte_no_violation() {
+    for sql in [
+        "CREATE TABLE users (\n  created_at TIMESTAMP WITH TIME ZONE DEFAULT now(),\n  updated_at TIMESTAMP WITH TIME ZONE DEFAULT now()\n);\n",
+        "SELECT a\nFROM t WITH (NOLOCK), u WITH (NOLOCK)\n",
+        "SELECT a\nFROM UNNEST(b) WITH ORDINALITY AS x(a, i), f(1), g(2)\n",
+    ] {
+        assert!(check(sql).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn blank_line_before_a_leading_comma_no_violation() {
+    assert!(check("WITH a AS (\n  SELECT 1\n)\n\n, b AS (\n  SELECT 2\n)\n\nSELECT * FROM a").is_empty());
+}
+
+#[test]
+fn blank_line_around_a_comment_no_violation() {
+    assert!(check("WITH a AS (\n  SELECT 1\n), -- one\n\n-- two\nb AS (\n  SELECT 2\n)\n\nSELECT * FROM a").is_empty());
+}
+
+#[test]
+fn blank_line_inside_a_comment_is_not_enough() {
+    assert_eq!(check("WITH a AS (\n  SELECT 1\n), /* x\n\ny */\nb AS (\n  SELECT 2\n)\nSELECT * FROM a").len(), 1);
+}
+
+#[test]
+fn all_forms_of_a_cte_are_recognised() {
+    for sql in [
+        "WITH RECURSIVE a (x, y) AS (\n  SELECT 1, 2\n),\nb AS (\n  SELECT 2\n)\nSELECT * FROM a",
+        "WITH a AS MATERIALIZED (\n  SELECT 1\n),\n\"b\" AS NOT MATERIALIZED (\n  SELECT 2\n)\nSELECT * FROM a",
+        "WITH a AS (\n  SELECT 1\n),\nb_{{ x }} AS (\n  SELECT 2\n)\nSELECT * FROM a",
+    ] {
+        let diags = check(sql);
+        assert_eq!(diags.len(), 1, "{sql}");
+        assert_eq!((diags[0].line, diags[0].col), (3, 2), "{sql}");
+    }
+}
+
+#[test]
+fn cte_from_a_dbt_macro_is_a_cte() {
+    let sql = "WITH a AS (\n  SELECT 1\n),\n{{ b('c') }},\n\nd AS (\n  SELECT 2\n)\n\nSELECT * FROM a";
+    let diags = check(sql);
+    assert_eq!(diags.len(), 1);
+    assert_eq!((diags[0].line, diags[0].col), (3, 2));
+    assert_eq!(check("WITH {{ a() }},\nb AS (\n  SELECT 1\n)\n\nSELECT * FROM b").len(), 1);
+}

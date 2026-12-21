@@ -1,4 +1,5 @@
-use sqrust_core::{is_word_byte, line_col, Diagnostic, FileContext, Rule, SkipMap};
+use super::blank_line_between_statements::has_blank_line_before;
+use sqrust_core::{line_col, Diagnostic, FileContext, Rule, TokenKind};
 
 pub struct BlankLineBetweenCTEs;
 
@@ -7,170 +8,110 @@ impl Rule for BlankLineBetweenCTEs {
         "Layout/BlankLineBetweenCTEs"
     }
 
+    /// The blank line may be on either side of the comma.
     fn check(&self, ctx: &FileContext) -> Vec<Diagnostic> {
-        find_violations(&ctx.source, ctx.skip_map(), self.name())
-    }
-}
-
-fn find_violations(source: &str, skip: &SkipMap, rule_name: &'static str) -> Vec<Diagnostic> {
-    let bytes = source.as_bytes();
-    let len = bytes.len();
-
-    if len == 0 {
-        return Vec::new();
-    }
-
-    let mut diags = Vec::new();
-    let mut i = 0;
-
-    while i < len {
-        // Skip strings and comments.
-        if skip[i] {
-            i += 1;
-            continue;
-        }
-
-        // Find standalone WITH keyword.
-        if !is_word_byte(bytes[i]) || (i > 0 && is_word_byte(bytes[i - 1])) {
-            i += 1;
-            continue;
-        }
-
-        // Read the word starting at i.
-        let ws = i;
-        let mut we = i;
-        while we < len && is_word_byte(bytes[we]) {
-            we += 1;
-        }
-        let word = &bytes[ws..we];
-
-        if !word.eq_ignore_ascii_case(b"WITH") {
-            i = we;
-            continue;
-        }
-
-        // Found WITH — scan CTE definitions.
-        i = we;
-        scan_ctes(bytes, len, skip, &mut i, source, rule_name, &mut diags);
-    }
-
-    diags
-}
-
-fn scan_ctes(
-    bytes: &[u8],
-    len: usize,
-    skip: &[bool],
-    pos: &mut usize,
-    source: &str,
-    rule: &'static str,
-    diags: &mut Vec<Diagnostic>,
-) {
-    loop {
-        // Skip to the opening `(` of the CTE body (past CTE name and AS keyword).
-        skip_to_open_paren(bytes, len, skip, pos);
-        if *pos >= len {
-            break;
-        }
-        if bytes[*pos] != b'(' {
-            break;
-        }
-
-        // Track paren depth to find the matching closing `)`.
-        let mut depth = 0usize;
-        while *pos < len {
-            if !skip[*pos] {
-                if bytes[*pos] == b'(' {
-                    depth += 1;
-                } else if bytes[*pos] == b')' {
-                    if depth > 0 {
-                        depth -= 1;
-                    }
-                    if depth == 0 {
-                        *pos += 1;
-                        break;
-                    }
+        let tokens = ctx.tokens();
+        cte_lists(ctx)
+            .flat_map(|list| list.commas)
+            .filter(|&comma| {
+                !has_blank_line_before(ctx, comma) && !has_blank_line_before(ctx, comma + 1)
+            })
+            .map(|comma| {
+                let (line, col) = line_col(&ctx.source, tokens[comma].start);
+                Diagnostic {
+                    rule: self.name(),
+                    message: "Missing blank line between CTE definitions — add a blank line after the ',' to improve readability".to_string(),
+                    line,
+                    col,
                 }
-            }
-            *pos += 1;
-        }
+            })
+            .collect()
+    }
+}
 
-        // After the closing `)`, skip whitespace to find comma or end.
-        while *pos < len && is_whitespace(bytes[*pos]) {
-            *pos += 1;
-        }
+/// The CTEs of one `WITH`, as token indexes.
+pub(super) struct CteList {
+    /// The commas between two CTEs.
+    pub commas: Vec<usize>,
+    /// The token after the last CTE. It can be past the end.
+    pub end: usize,
+}
 
-        // If next non-whitespace char is not `,` then no more CTEs.
-        if *pos >= len || bytes[*pos] != b',' {
+/// The CTE list of every `WITH` that has one. `WITH TIME ZONE` hasn't.
+pub(super) fn cte_lists(ctx: &FileContext) -> impl Iterator<Item = CteList> + '_ {
+    let tokens = ctx.tokens();
+    (0..tokens.len())
+        .filter(|&i| tokens[i].is_word(&ctx.source, "WITH"))
+        .filter_map(|with| cte_list_after(ctx, with))
+}
+
+fn cte_list_after(ctx: &FileContext, with: usize) -> Option<CteList> {
+    let tokens = ctx.tokens();
+    let is_recursive = tokens.get(with + 1)?.is_word(&ctx.source, "RECURSIVE");
+    let first = with + if is_recursive { 2 } else { 1 };
+
+    let mut end = cte_end(ctx, first)?;
+    let mut commas = Vec::new();
+    while tokens.get(end).is_some_and(|token| token.is_symbol(&ctx.source, ',')) {
+        let Some(next_end) = cte_end(ctx, end + 1) else {
             break;
-        }
-
-        let comma_pos = *pos;
-        *pos += 1; // skip comma
-
-        // Scan the gap from after the comma to the next opening `(`.
-        // Find where the next CTE body `(` is.
-        let gap_start = *pos;
-        let mut j = *pos;
-        while j < len {
-            if !skip[j] && bytes[j] == b'(' {
-                break;
-            }
-            j += 1;
-        }
-        let gap = &bytes[gap_start..j.min(len)];
-
-        // Check if the gap contains a blank line (at least two newlines with only
-        // whitespace between them).
-        if !has_blank_line(gap) {
-            let (line, col) = line_col(source, comma_pos);
-            diags.push(Diagnostic {
-                rule,
-                message: "Missing blank line between CTE definitions — add a blank line after the ',' to improve readability".to_string(),
-                line,
-                col,
-            });
-        }
-
-        // pos is past the comma; the next iteration will call skip_to_open_paren
-        // which will find the `(` of the next CTE body.
+        };
+        commas.push(end);
+        end = next_end;
     }
+    Some(CteList { commas, end })
 }
 
-fn skip_to_open_paren(bytes: &[u8], len: usize, skip: &[bool], pos: &mut usize) {
-    while *pos < len {
-        if !skip[*pos] && bytes[*pos] == b'(' {
-            return;
-        }
-        *pos += 1;
-    }
+/// The token after the CTE that starts at `i`, or `None` if none does.
+fn cte_end(ctx: &FileContext, i: usize) -> Option<usize> {
+    named_cte_end(ctx, i).or_else(|| {
+        let tokens = ctx.tokens();
+        let is_comma = |i: usize| tokens.get(i).is_some_and(|token| token.is_symbol(&ctx.source, ','));
+        // A dbt macro can write a whole CTE: `WITH a AS (...), {{ b() }}`.
+        let is_macro = tokens.get(i)?.kind == TokenKind::Jinja;
+        (is_macro && (is_comma(i - 1) || is_comma(i + 1))).then_some(i + 1)
+    })
 }
 
-#[inline]
-fn is_whitespace(b: u8) -> bool {
-    b == b' ' || b == b'\t' || b == b'\n' || b == b'\r'
-}
-
-/// Returns true if `bytes` contains at least one blank line.
-/// A blank line is a line containing only whitespace (spaces/tabs) between two newlines,
-/// OR the sequence \n\n (two consecutive newlines with nothing between them).
-fn has_blank_line(bytes: &[u8]) -> bool {
-    let mut i = 0;
-    let len = bytes.len();
-    while i < len {
-        if bytes[i] == b'\n' {
-            // Look ahead: skip spaces and tabs, then see if we hit another \n.
-            let mut j = i + 1;
-            while j < len && (bytes[j] == b' ' || bytes[j] == b'\t' || bytes[j] == b'\r') {
-                j += 1;
-            }
-            if j < len && bytes[j] == b'\n' {
-                return true;
-            }
-            i = j;
-        } else {
-            i += 1;
+/// The token after a CTE of the form
+/// `name [(columns)] AS [[NOT] MATERIALIZED] (query)`.
+fn named_cte_end(ctx: &FileContext, i: usize) -> Option<usize> {
+    let tokens = ctx.tokens();
+    let mut next = name_end(ctx, i)?;
+    if tokens.get(next)?.is_symbol(&ctx.source, '(') {
+        next = after_parentheses(ctx, next);
+    }
+    if !tokens.get(next)?.is_word(&ctx.source, "AS") {
+        return None;
+    }
+    next += 1;
+    for word in ["NOT", "MATERIALIZED"] {
+        if tokens.get(next)?.is_word(&ctx.source, word) {
+            next += 1;
         }
     }
-    false
+    let is_query = tokens.get(next)?.is_symbol(&ctx.source, '(');
+    is_query.then(|| after_parentheses(ctx, next))
+}
+
+/// The token after the name that starts at `i`. In a template a name can have
+/// several parts, as in `orders_{{ year }}`.
+fn name_end(ctx: &FileContext, i: usize) -> Option<usize> {
+    let tokens = ctx.tokens();
+    let is_name = |i: usize| tokens.get(i).is_some_and(|token| {
+        matches!(token.kind, TokenKind::Word | TokenKind::QuotedIdentifier | TokenKind::Jinja)
+    });
+    let mut end = i;
+    while is_name(end) && (end == i || tokens[end - 1].end == tokens[end].start) {
+        end += 1;
+    }
+    (end > i).then_some(end)
+}
+
+/// The token after the parenthesis that closes the one at `open`.
+fn after_parentheses(ctx: &FileContext, open: usize) -> usize {
+    let tokens = ctx.tokens();
+    (open + 1..tokens.len())
+        .find(|&i| tokens[i].depth <= tokens[open].depth)
+        .map_or(tokens.len(), |close| close + 1)
 }
