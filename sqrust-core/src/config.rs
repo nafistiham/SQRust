@@ -183,22 +183,14 @@ fn absolute(path: &Path) -> Option<PathBuf> {
 /// directory would never be found when the tool is run from a subdirectory.
 fn find_config(start: &Path) -> Option<PathBuf> {
     let absolute = absolute(start)?;
-    let mut dir = if absolute.is_file() {
-        absolute.parent()?.to_path_buf()
+    let dir = if absolute.is_file() {
+        absolute.parent()?
     } else {
-        absolute
+        &absolute
     };
-
-    loop {
-        let candidate = dir.join("sqrust.toml");
-        if candidate.exists() {
-            return Some(candidate);
-        }
-        match dir.parent() {
-            Some(parent) => dir = parent.to_path_buf(),
-            None => return None,
-        }
-    }
+    dir.ancestors()
+        .map(|dir| dir.join("sqrust.toml"))
+        .find(|candidate| candidate.exists())
 }
 
 #[cfg(test)]

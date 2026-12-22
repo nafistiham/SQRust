@@ -201,11 +201,11 @@ impl Mask<'_> {
                     hidden_from: Some(tag.end),
                     has_kept: true,
                 }),
-                "endif" | "endfor" | "endset" => {
-                    if open.last().is_some_and(|block| name[3..] == *block.name) {
-                        if let Some(from) = open.pop().and_then(|block| block.hidden_from) {
-                            self.blank(from, tag.start);
-                        }
+                "endif" | "endfor" | "endset"
+                    if open.last().is_some_and(|block| name[3..] == *block.name) =>
+                {
+                    if let Some(from) = open.pop().and_then(|block| block.hidden_from) {
+                        self.blank(from, tag.start);
                     }
                 }
                 _ => {}

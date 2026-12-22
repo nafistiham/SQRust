@@ -28,7 +28,7 @@ impl Rule for CommentStyle {
 fn block_comments(ctx: &FileContext) -> impl Iterator<Item = Range<usize>> + '_ {
     let skip = ctx.skip_map();
     let next_region = |&at: &usize| Some(skip.region_end(at)).filter(|&end| end < ctx.source.len());
-    let first = Some(0).filter(|_| !ctx.source.is_empty());
+    let first = (!ctx.source.is_empty()).then_some(0);
     std::iter::successors(first, next_region)
         .filter(|&at| skip.region(at) == Some(Region::BlockComment))
         .map(|at| at..skip.region_end(at))
