@@ -17,8 +17,14 @@ let outputChannel: vscode.OutputChannel;
 /** Pending debounce timers keyed by file URI string. */
 const debounceTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
-/** Active child processes keyed by file URI string (or "folder:" and one). */
-const activeProcs = new Map<string, child_process.ChildProcess>();
+/** Runs in progress keyed by file URI string (or "folder:" and one). */
+const activeRuns = new Map<string, { cancel(): void }>();
+
+/** Counts runs, so that an old result never replaces a newer one. */
+let runCount = 0;
+
+/** The number of the last run for each open file, by URI string. */
+const lastFileRun = new Map<string, number>();
 
 /** Failures the user has been told about. */
 const shownFailures = new Set<string>();
@@ -54,6 +60,7 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     vscode.workspace.onDidCloseTextDocument((doc) => {
       cancelPending(doc.uri.toString());
+      lastFileRun.delete(doc.uri.toString());
       diagnosticCollection.delete(doc.uri);
     })
   );
@@ -82,6 +89,7 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     vscode.workspace.onDidChangeConfiguration((event) => {
       if (event.affectsConfiguration("sqrust")) {
+        cancelAll();
         shownFailures.clear();
         diagnosticCollection.clear();
         lintOpenDocuments();
@@ -99,17 +107,7 @@ function lintOpenDocuments(): void {
 }
 
 export function deactivate(): void {
-  // Cancel all pending timers and kill active processes.
-  for (const timer of debounceTimers.values()) {
-    clearTimeout(timer);
-  }
-  debounceTimers.clear();
-
-  for (const proc of activeProcs.values()) {
-    proc.kill();
-  }
-  activeProcs.clear();
-
+  cancelAll();
   diagnosticCollection?.dispose();
   outputChannel?.dispose();
 }
@@ -135,10 +133,13 @@ function cancelPending(key: string): void {
     clearTimeout(timer);
     debounceTimers.delete(key);
   }
-  const proc = activeProcs.get(key);
-  if (proc !== undefined) {
-    proc.kill();
-    activeProcs.delete(key);
+  activeRuns.get(key)?.cancel();
+  activeRuns.delete(key);
+}
+
+function cancelAll(): void {
+  for (const key of [...debounceTimers.keys(), ...activeRuns.keys()]) {
+    cancelPending(key);
   }
 }
 
@@ -147,6 +148,7 @@ function cancelPending(key: string): void {
 async function lintDocument(doc: vscode.TextDocument): Promise<void> {
   const key = doc.uri.toString();
   cancelPending(key);
+  lastFileRun.set(key, ++runCount);
 
   const result = await runSqrust(doc.uri.fsPath, key);
   if (result.kind === "ok") {
@@ -180,6 +182,10 @@ function lintWorkspace(): void {
 async function lintFolder(folder: vscode.WorkspaceFolder): Promise<void> {
   const key = `folder:${folder.uri.toString()}`;
   cancelPending(key);
+  const run = ++runCount;
+  // A file saved since then has a result of its own, or will have one soon.
+  const isNewer = (uri: vscode.Uri) =>
+    (lastFileRun.get(uri.toString()) ?? 0) > run;
 
   const result = await runSqrust(folder.uri.fsPath, key);
   if (result.kind === "failed") {
@@ -191,7 +197,7 @@ async function lintFolder(folder: vscode.WorkspaceFolder): Promise<void> {
 
   // Drop what this folder showed before, so fixed files don't stay marked.
   diagnosticCollection.forEach((uri) => {
-    if (vscode.workspace.getWorkspaceFolder(uri) === folder) {
+    if (vscode.workspace.getWorkspaceFolder(uri) === folder && !isNewer(uri)) {
       diagnosticCollection.delete(uri);
     }
   });
@@ -202,7 +208,10 @@ async function lintFolder(folder: vscode.WorkspaceFolder): Promise<void> {
     byFile.set(violation.file, diagnostics);
   }
   for (const [file, diagnostics] of byFile) {
-    diagnosticCollection.set(vscode.Uri.file(file), diagnostics);
+    const uri = vscode.Uri.file(file);
+    if (!isNewer(uri)) {
+      diagnosticCollection.set(uri, diagnostics);
+    }
   }
 }
 
@@ -229,7 +238,15 @@ function runSqrust(targetPath: string, key: string): Promise<RunResult> {
       buildArgs(targetPath),
       { cwd: os.homedir() }
     );
-    activeProcs.set(key, proc);
+    // `proc.killed` stays false for a process that has just ended by itself.
+    let isCancelled = false;
+    const run = {
+      cancel: () => {
+        isCancelled = true;
+        proc.kill();
+      },
+    };
+    activeRuns.set(key, run);
 
     // Decode at the end. A character can be split between two chunks.
     const stdout: Buffer[] = [];
@@ -239,17 +256,16 @@ function runSqrust(targetPath: string, key: string): Promise<RunResult> {
 
     const finish = (result: RunResult) => {
       // A newer run may have taken this key already.
-      if (activeProcs.get(key) === proc) {
-        activeProcs.delete(key);
+      if (activeRuns.get(key) === run) {
+        activeRuns.delete(key);
       }
-      resolve(result);
+      resolve(isCancelled ? { kind: "cancelled" } : result);
     };
 
     proc.on("error", (error) => finish({ kind: "failed", error }));
     proc.on("close", (code) => {
-      // `killed` is set on every platform. Windows also reports an exit code
-      // for a killed process, so the code alone can't tell.
-      if (proc.killed || code === null) {
+      // There is no code if something else ended the process.
+      if (isCancelled || code === null) {
         finish({ kind: "cancelled" });
         return;
       }
