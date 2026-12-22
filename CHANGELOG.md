@@ -23,9 +23,12 @@ All notable changes to SQRust are documented here.
 - Parse errors are reported at their line.
 - `exclude` patterns work on Windows. They no longer match folders above the one that holds `sqrust.toml`, and a pattern that can't be read prints a warning.
 - `sqrust check ../other` no longer picks up the `sqrust.toml` of the current folder.
+- `sqrust fmt` keeps the comma before a name that starts like a keyword, such as `limit.val`, never edits the inside of a Jinja tag, and leaves `NOT (a IS NULL) = b` alone.
+- `sqrust rules --enable` finds a rule that `sqrust.toml` disables by its old name.
+- The VS Code extension no longer shows results of a cancelled run, or old results for a file saved during a workspace check.
 - Output piped into a program that stops reading, such as `head`, no longer panics.
 - `sqrust rules` reports a broken `sqrust.toml` instead of ignoring it.
-- `install.sh` works on a Mac without `/usr/local/bin`, verifies the checksum of releases that have one, and can install a given version with `SQRUST_VERSION`.
+- `install.sh` works on a Mac without `/usr/local/bin`, verifies the checksum of releases that have one, stops if it can't be downloaded, and can install a given version with `SQRUST_VERSION`.
 - **`sqrust fmt` no longer corrupts files.** Three separate data-loss bugs, each of which could rewrite a file that had no violations at all:
   - `Convention/NotEqual` panicked (exit 101) on any file containing two or more string literals or comments — i.e. most real SQL.
   - `Layout/WhitespaceBeforeSemicolon` mangled multi-byte UTF-8, turning `café` into `cafÃ©`.
