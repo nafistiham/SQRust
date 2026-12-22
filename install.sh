@@ -36,7 +36,6 @@ main() {
     fail "could not download ${url}/${archive}"
   verify "$url" "$archive" "$work"
   tar -xzf "${work}/${archive}" -C "$work"
-  chmod +x "${work}/${BIN}"
 
   echo "Installing to ${INSTALL_DIR}/${BIN}..."
   # /usr/local/bin doesn't exist on a new Mac.
@@ -47,7 +46,8 @@ main() {
     as_needed="sudo"
     sudo mkdir -p "$INSTALL_DIR"
   fi
-  $as_needed mv "${work}/${BIN}" "${INSTALL_DIR}/${BIN}"
+  # Not `mv`, which would leave the file in /usr/local/bin owned by this user.
+  $as_needed install -m 755 "${work}/${BIN}" "${INSTALL_DIR}/${BIN}"
 
   echo ""
   "${INSTALL_DIR}/${BIN}" --version || fail "the installed binary does not run here"
@@ -87,12 +87,16 @@ detect_target() {
 }
 
 # Compare the archive with the checksum published beside it. Releases up to
-# v0.1.4 have none.
+# v0.1.4 have none, which shows as a 404. Any other failure stops here.
 verify() {
-  if ! curl -sSfL "$1/$2.sha256" -o "$3/$2.sha256" 2>/dev/null; then
+  status="$(curl -sSL -w '%{http_code}' "$1/$2.sha256" -o "$3/$2.sha256")" ||
+    fail "could not download the checksum of $2; nothing was installed"
+  if [ "$status" = "404" ]; then
     echo "This release has no checksum, so the download was not verified."
     return
   fi
+  [ "$status" = "200" ] ||
+    fail "could not download the checksum of $2 (HTTP ${status}); nothing was installed"
   expected="$(cut -d ' ' -f 1 "$3/$2.sha256")"
   if command -v sha256sum >/dev/null 2>&1; then
     actual="$(sha256sum "$3/$2" | cut -d ' ' -f 1)"
