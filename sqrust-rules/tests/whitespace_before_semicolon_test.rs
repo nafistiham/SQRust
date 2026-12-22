@@ -142,3 +142,14 @@ fn semicolon_in_a_double_quoted_string_is_left_alone() {
     assert!(WhitespaceBeforeSemicolon.check(&c).is_empty());
     assert_eq!(WhitespaceBeforeSemicolon.fix(&c), None);
 }
+
+#[test]
+fn the_delimiter_command_of_the_mysql_client_keeps_its_space() {
+    let sql = "DELIMITER //\nSELECT 1 ;\n//\ndelimiter ;\n";
+    let ctx = FileContext::from_source(sql, "test.sql");
+    assert_eq!(WhitespaceBeforeSemicolon.check(&ctx).len(), 1);
+    assert_eq!(
+        WhitespaceBeforeSemicolon.fix(&ctx).as_deref(),
+        Some("DELIMITER //\nSELECT 1;\n//\ndelimiter ;\n")
+    );
+}

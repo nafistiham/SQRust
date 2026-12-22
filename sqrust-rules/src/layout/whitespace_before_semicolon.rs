@@ -38,4 +38,12 @@ fn find_whitespace(ctx: &FileContext) -> impl Iterator<Item = Range<usize>> + '_
             let start = ctx.source[..offset].trim_end_matches([' ', '\t']).len();
             (start < offset).then_some(start..offset)
         })
+        .filter(|range| !ends_with_delimiter_command(&ctx.source[..range.start]))
+}
+
+/// True for the start of `DELIMITER ;`. That line is for the MySQL client,
+/// which does not know the command without the space.
+fn ends_with_delimiter_command(before: &str) -> bool {
+    let line = before.rsplit('\n').next().unwrap_or(before);
+    line.trim().eq_ignore_ascii_case("DELIMITER")
 }

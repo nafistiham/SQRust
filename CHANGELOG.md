@@ -19,6 +19,7 @@ All notable changes to SQRust are documented here.
 - About 150 wrong or missing reports in more than 100 rules, each with a test. Among the most common: assignments taken for comparisons, reports from inside comments and Jinja tags, `o.id` and `c.id` taken for duplicates, valid `HAVING COUNT(*) > 1`, and positions that pointed at line 1 or at an earlier match.
 - Strings and comments are recognised the way the selected dialect defines them. Rules had about 100 private versions of this, which disagreed.
 - Columns count characters, so a position after an accented letter is right.
+- `sqrust fmt` keeps the space in `DELIMITER ;`. Without it the MySQL client ignores the line.
 - Parse errors are reported at their line.
 - `exclude` patterns work on Windows. They no longer match folders above the one that holds `sqrust.toml`, and a pattern that can't be read prints a warning.
 - `sqrust check ../other` no longer picks up the `sqrust.toml` of the current folder.
